@@ -84,20 +84,34 @@ def main():
         print("unpacked %s: script.txt, zImage, rootfs.sqfs" % out)
     elif cmd == "pack":
         script, kimg, fsimg, out = sys.argv[2:6]
+        stamp = int(sys.argv[6], 0) if len(sys.argv) > 6 else 0   # uImage time field
         s = open(script, "rb").read()
-        if not s.startswith(b"#"):
+        # PSPU-Boot script prefix: u16 0, u16 len(text), u32 0
+        if not (s[:2] == b"\x00\x00" and len(s) > 8
+                and struct.unpack(">H", s[2:4])[0] == len(s) - 8):
             s = struct.pack(">HHI", 0, len(s), 0) + s
         k = open(kimg, "rb").read()
         f = open(fsimg, "rb").read()
+        import zlib
         img = bytearray()
-        for name, typ, data in ((b"Boot Script File", 6, s),
-                                (b"Multi Image File", 4,
-                                 struct.pack(">III", len(k), len(f), 0) + k + f)):
+        # layout copied from the factory images:
+        #   script: load=0 ep=0 arch=7 ; multi: load=ep=0x80A00000 arch=2
+        for name, typ, arch, addr, data in (
+                (b"Boot Script File", 6, 7, 0, s),
+                (b"Multi Image File", 4, 2, 0x80A00000,
+                 struct.pack(">III", len(k), len(f), 0) + k + f)):
             hdr = bytearray(64)
-            struct.pack_into(">7I4B", hdr, 0, 0x27051956, 0, 0, len(data),
-                             0x80A00000 if typ == 4 else 0, 0, 0, 5, 7, typ, 0)
+            struct.pack_into(">7I4B", hdr, 0, 0x27051956, 0, stamp, len(data),
+                             addr, addr, zlib.crc32(data) & 0xFFFFFFFF,
+                             5, arch, typ, 0)
             hdr[32:32 + len(name)] = name
+            hcrc = zlib.crc32(bytes(hdr[:4]) + b"\0\0\0\0" + bytes(hdr[8:])) & 0xFFFFFFFF
+            struct.pack_into(">I", hdr, 4, hcrc)
             img += hdr + data
+        if len(k) > 0xC70E8:
+            sys.stderr.write("warning: kernel %d bytes > kernel slot 0xC70E8\n" % len(k))
+        if len(img) > 0x3B0000:
+            sys.stderr.write("warning: image %d bytes > UBFI slot 0x3B0000\n" % len(img))
         open(out, "wb").write(img)
         print("wrote %s (%d bytes)" % (out, len(img)))
     elif cmd == "kerneldec":
