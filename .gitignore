@@ -7,6 +7,5 @@
 __pycache__/
 *.pyc
 
-# 生成物（含设备 nvram 证书，不入库）
-firmware/
+# 临时备份
 *.bak
