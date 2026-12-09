@@ -196,8 +196,9 @@ class Sqfs3:
 
     # ---- directories --------------------------------------------------
     def read_dir(self, ino):
-        dt = MetaStream(self.fs, self.directory_table_start,
-                        self.fragment_table_start)
+        # when there are no fragments makefragment_table_start is 0
+        end = self.fragment_table_start or self.bytes_used or None
+        dt = MetaStream(self.fs, self.directory_table_start, end)
         base = dt.pos(ino["start"]) + ino["offset"]
         buf = dt.buf
         end = min(base + ino["size"], len(buf))

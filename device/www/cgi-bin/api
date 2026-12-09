@@ -1,0 +1,175 @@
+#!/bin/sh
+# ---------------------------------------------------------------------------
+# SB6120 web console backend (CGI for the factory ti_webserver)
+#
+#   ti_webserver -plugin libhttp_plugin.so -d /nvram/www -c cgi-bin
+#
+# All responses are text/plain "key=value" lines unless noted, so the frontend
+# can parse them without a JSON library on either side.
+# ---------------------------------------------------------------------------
+PATH=/nvram/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+UPFILE=/var/tmp/upload.bin
+LOG=/var/tmp/api.log
+
+# ---- tiny helpers ---------------------------------------------------------
+hdr() {                          # hdr <content-type> [extra header]
+    printf 'Content-Type: %s\r\n' "$1"
+    [ -n "$2" ] && printf '%s\r\n' "$2"
+    printf 'Cache-Control: no-store\r\n\r\n'
+}
+fail() { hdr text/plain; printf 'ok=0\nerror=%s\n' "$1"; exit 0; }
+ok()   { hdr text/plain; printf 'ok=1\n'; }
+getp() {                         # getp <name>  -> value of ?name=...
+    printf '%s' "$QS" | tr '&' '\n' | sed -n "s/^$1=//p" | head -n1
+}
+udec() {                         # percent-decode: "%41" -> "A", "+" -> " "
+    printf '%s' "$1" | awk '
+        BEGIN { for (i = 0; i <= 9; i++) h[sprintf("%d", i)] = i
+                split("A B C D E F", u, " ")
+                for (i = 1; i <= 6; i++) { h[u[i]] = 9 + i; h[tolower(u[i])] = 9 + i } }
+        { s = $0; out = ""; n = length(s)
+          for (i = 1; i <= n; i++) {
+              c = substr(s, i, 1)
+              if (c == "+") { out = out " " }
+              else if (c == "%" && i + 2 <= n) {
+                  a = substr(s, i + 1, 1); b = substr(s, i + 2, 1)
+                  if ((a in h) && (b in h)) { out = out sprintf("%c", h[a] * 16 + h[b]); i += 2 }
+                  else out = out c
+              } else out = out c
+          }
+          printf "%s", out }'
+}
+mtdnum() {                       # mtdnum UBFI1 -> partition number
+    awk -v want="$1" -F': ' '{split($2,a," "); if (a[1]==want) {sub("mtd","",$1); print $1}}' /proc/mtd
+}
+
+QS="$QUERY_STRING"
+[ -z "$QS" ] && QS="$PATH_INFO"
+CMD=$(getp cmd)
+[ -z "$CMD" ] && CMD="$1"
+echo "$(date 2>/dev/null) cmd=$CMD qs=$QS" >>"$LOG" 2>/dev/null
+
+# ---- commands -------------------------------------------------------------
+case "$CMD" in
+
+status)
+    hdr text/plain
+    VER=$(cat /etc/versions 2>/dev/null | sed -n 's/^VERSION=//p')
+    [ -z "$VER" ] && VER=$(uname -r)
+    printf 'version=%s\n' "$VER"
+    printf 'kernel=%s\n' "$(uname -srv 2>/dev/null | tr -s ' ')"
+    UP=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+    printf 'uptime=%s 秒 (%s 分钟)\n' "$UP" "$((UP/60 ))"
+    MT=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null)
+    MF=$(awk '/MemFree/{print $2}' /proc/meminfo 2>/dev/null)
+    [ -n "$MT" ] && printf 'mem=%s KB 总 / %s KB 空闲\n' "$MT" "$MF"
+    ACT=$(printenv ACTIMAGE 2>/dev/null)
+    [ -z "$ACT" ] && ACT=$(fw_printenv -n ACTIMAGE 2>/dev/null)
+    printf 'actimage=%s\n' "$ACT"
+    IP=$(ifconfig eth0 2>/dev/null | awk '/inet addr/{print $2}' | sed 's/addr://')
+    printf 'ip=%s\n' "$IP"
+    printf 'mac=%s\n' "$(printenv ethaddr0 2>/dev/null)"
+    printf 'mtd=%s 个分区\n' "$(grep -c . /proc/mtd 2>/dev/null)"
+    printf 'extra=%s\n' "$(cat /proc/version 2>/dev/null | cut -c1-80)"
+    ;;
+
+parts)
+    hdr text/plain
+    i=0
+    while read -r line; do
+        case "$line" in mtd*) ;; *) continue ;; esac
+        n=$(printf '%s' "$line" | cut -d: -f1 | sed 's/mtd//')
+        name=$(printf '%s' "$line" | cut -d: -f2 | awk '{print $1}' | tr -d '"')
+        sz=$(printf '%s' "$line" | cut -d: -f2 | awk '{print $2}')
+        er=$(printf '%s' "$line" | cut -d: -f2 | awk '{print $3}')
+        printf '%s|%s|%s 字节 (%s 个擦除块)\n' "$n" "$name" "$sz" "$er"
+    done </proc/mtd
+    ;;
+
+env)
+    hdr text/plain
+    printenv 2>/dev/null || fw_printenv 2>/dev/null
+    ;;
+
+envset)
+    K=$(udec "$(getp k)"); V=$(udec "$(getp v)")
+    [ -z "$K" ] && fail "缺少参数 k"
+    if command -v setenv >/dev/null 2>&1; then
+        if setenv "$K" "$V" >/dev/null 2>&1; then ok; else fail "setenv 失败（$K）"; fi
+    elif command -v fw_setenv >/dev/null 2>&1; then
+        if fw_setenv "$K" "$V" >/dev/null 2>&1; then ok; else fail "fw_setenv 失败"; fi
+    else
+        fail "板上没有 setenv/fw_setenv"
+    fi
+    ;;
+
+backup)
+    P=$(getp part)
+    [ -z "$P" ] && fail "缺少参数 part"
+    [ -c "/dev/mtd$P" ] || fail "/dev/mtd$P 不存在"
+    hdr application/octet-stream "Content-Disposition: attachment; filename=mtd$P.bin"
+    dd if="/dev/mtd$P" bs=8192 2>/dev/null
+    ;;
+
+upload)
+    # body is the raw image (frontend sends the File object)
+    rm -f "$UPFILE"
+    cat > "$UPFILE" || fail "写入 $UPFILE 失败"
+    SZ=$(wc -c < "$UPFILE" 2>/dev/null || echo 0)
+    [ "$SZ" -lt 100000 ] && fail "上传文件太小（$SZ 字节），不像固件"
+    if command -v sbflash >/dev/null 2>&1; then
+        OUT=$(sbflash verify "$UPFILE" 2>&1)
+        if [ $? -ne 0 ]; then fail "校验失败：$OUT"; fi
+        hdr text/plain
+        printf 'ok=%s\nsize=%s\n%s\n' 1 "$SZ" "$(printf '%s' "$OUT" | grep '=' )"
+    else
+        # fallback: only the uImage magic can be checked in shell
+        MAGIC=$(dd if="$UPFILE" bs=1 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+        if [ "$MAGIC" != "27051956" ]; then fail "不是 uImage/UBFI 镜像（magic=$MAGIC）"; fi
+        hdr text/plain
+        printf 'ok=1\nsize=%s\nnote=%s\n' "$SZ" "未找到 sbflash，仅校验了 uImage magic"
+    fi
+    ;;
+
+flash)
+    SLOT=$(getp slot)
+    [ -z "$SLOT" ] && fail "缺少参数 slot"
+    [ -s "$UPFILE" ] || fail "还没有上传镜像"
+    command -v sbflash >/dev/null 2>&1 || fail "板上没有 sbflash（见 device/src 编译）"
+    PART=$(mtdnum "UBFI$SLOT")
+    [ -z "$PART" ] && fail "找不到 UBFI$SLOT 分区"
+    ACT=$(printenv ACTIMAGE 2>/dev/null)
+    if [ "$ACT" = "$SLOT" ]; then fail "UBFI$SLOT 正在运行，不能写入（请选另一份）"; fi
+    OUT=$(sbflash write "$PART" "$UPFILE" 2>&1) || fail "写入失败：$OUT"
+    if printenv ACTIMAGE 2>/dev/null | grep -q .; then
+        setenv ACTIMAGE "$SLOT" >/dev/null 2>&1 || fw_setenv ACTIMAGE "$SLOT" >/dev/null 2>&1
+    else
+        fw_setenv ACTIMAGE "$SLOT" >/dev/null 2>&1
+    fi
+    hdr text/plain
+    printf 'ok=1\nslot=%s\npart=%s\nlog=%s\n' "$SLOT" "$PART" "$(printf '%s' "$OUT" | tr '\n' ' ')"
+    ;;
+
+log)
+    hdr text/plain
+    dmesg 2>/dev/null | tail -n 120 || cat /var/log/messages 2>/dev/null | tail -n 120
+    ;;
+
+reboot)
+    hdr text/plain
+    printf 'ok=1\nrebooting=1\n'
+    (sleep 1; reboot) >/dev/null 2>&1 &
+    ;;
+
+"")
+    hdr text/plain
+    printf 'ok=1\nusage=cmd=status|parts|env|envset|backup|upload|flash|log|reboot\n'
+    ;;
+
+*)
+    fail "未知命令：$CMD"
+    ;;
+esac
+exit 0

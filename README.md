@@ -10,6 +10,10 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[analysis/SB6120-研究报告.md](analysis/SB6120-研究报告.md)** | 总报告：平台确认、flash 分区、UBFI 封装、内核、SquashFS 3.1 解包、`/nvram`、可行性与四条实操路线 |
 | **[docs/hardware.md](docs/hardware.md)** | **硬件资料汇编**：BOM、串口/SPI flash 引脚与测试点、JTAG、地址空间、**内存升级（→64/128 MB）**、**Flash 升级（→16/32 MB，含 U-Boot 支持的型号表）**、外设能力边界、官方/社区资料索引 |
 | **[docs/webui-port.md](docs/webui-port.md)** | 把 `uboot-qsdk12.5-build`（uBootKit）的 Web 救援界面搬到本机的可行性：U-Boot 内不可行、Linux 侧用 `ti_webserver` + CGI 完全可行，含接口对照表与工作量 |
+| **[device/README.md](device/README.md)** | **已实现**的 Linux 侧 Web 控制台：状态 / 环境变量 / 分区备份 / 一键刷 UBFI / 日志 / 重启 |
+| **[docs/使用指南.md](docs/使用指南.md)** | 端到端操作手册：备份 → 解包 → 改 rootfs → 重打包 → 刷入 → 回滚 → 装 Web 控制台 |
+| **[docs/tools.md](docs/tools.md)** | 四个工具的用法、私有 squashfs 格式细节、往返验证结果 |
+| **[docs/kernel.md](docs/kernel.md)** | 内核能不能换：为什么"只能用原厂内核"是过强的说法、TG862 提供的 Puma5 BSP、换内核的收益与代价 |
 | [analysis/bootscript.txt](analysis/bootscript.txt) | UBFI 里那份 7208 字节 U-Boot 启动脚本原文 |
 | [analysis/rootfs-1.0.6.14-filelist.txt](analysis/rootfs-1.0.6.14-filelist.txt) | 根文件系统完整清单 |
 | [analysis/rootfs-diff-1.0.6.12-vs-1.0.6.14.txt](analysis/rootfs-diff-1.0.6.12-vs-1.0.6.14.txt) | 两份固件逐文件差异（25 个文件，全是 DOCSIS 栈/CLI/SNMP） |
@@ -25,9 +29,13 @@ python3 tools/ubfi_tool.py kerneldec out/zImage vmlinux.bin     # 裸 LZMA，lc3
 
 # SquashFS 3.1 大端 + 每块 LZMA + 私有 magic 'qshs'
 python3 tools/sqfs3_extract.py out/rootfs.sqfs 0 $(stat -c%s out/rootfs.sqfs) rootfs/
+python3 tools/sqfs3_pack.py    rootfs/ rootfs-new.sqfs --mkfs-time 1394099822   # 重打包
 ```
 
-`pack` 的产出与原厂镜像**逐字节一致**（uImage header/data CRC 都正确重算，`bootm` 会校验）。
+`ubfi_tool.py pack` 的产出与原厂镜像**逐字节一致**（uImage header/data CRC 都正确重算，`bootm` 会校验）。
+
+`sqfs3_pack.py` 已验证 **pack → extract 往返一致**（280 文件 / 80 符号链接 / 2 设备节点，
+内容全同，402 inode），见 `docs/tools.md`。
 
 ## 已入库的提取产物（全部由 `SB6120.bin` 生成，可复现）
 
@@ -50,9 +58,12 @@ extracted/
 
 ## 一句话结论
 
-能刷自己的固件（U-Boot + TFTP 双镜像回滚，工具已就绪）、能换内存到 64/128 MB（U-Boot 自适应）、
-能换 16 MB flash（限 U-Boot 识别表内的型号）、能加 I²C/第二串口外设；
-**不能**刷 OpenWrt、不能自编内核（TI BSP 不公开）、不能加 USB 主机、不能用 initramfs。
+能刷自己的固件（U-Boot + TFTP/网页双镜像回滚，工具已就绪）、能解包并**重打包** rootfs、
+能换内存到 64/128 MB（U-Boot 自适应）、能换 16 MB flash（限 U-Boot 识别表内的型号）、能加 I²C/第二串口外设；
+原厂 2.6.18 内核不支持 USB 主机 / netfilter / initramfs —— 这些要靠自编内核，
+而 Puma5 的 BSP（`arch/arm/mach-avalanche` + `puma5` defconfig + 工具链）在 ARRIS TG862 的 GPL 发布里是公开的，
+所以"能编、要移植"，不是"不可能"（详见 `docs/kernel.md`）。
+**不能**刷 OpenWrt（没有 Avalanche 目标），也不能靠换内核恢复 DOCSIS 猫功能。
 
 > 说明：本项目只做分析与工具，**不包含**用于盗用有线电视网络服务（改 MAC/证书/配置）的任何内容。
 > `/nvram` 中含设备 DOCSIS 证书与私钥，未纳入仓库，请勿公开。

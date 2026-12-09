@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SB6120 控制台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f5f7;color:#1d2129}
+header{background:#1f2937;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:600}
+header .tag{font-size:12px;background:#374151;border-radius:10px;padding:2px 8px}
+nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid #e5e7eb;padding:0 10px;overflow:auto}
+nav button{background:none;border:0;padding:10px 14px;font:inherit;color:#4b5563;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:#111827;border-bottom-color:#2563eb;font-weight:600}
+main{max-width:900px;margin:14px auto;padding:0 12px 60px}
+section{display:none;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px;margin-bottom:14px}
+section.on{display:block}
+h2{font-size:15px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top;word-break:break-all}
+th{color:#6b7280;font-weight:500;width:34%}
+button.act{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+button.act:disabled{background:#9ca3af;cursor:default}
+button.warn{background:#dc2626}
+button.ghost{background:#fff;border:1px solid #d1d5db;color:#374151;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+input[type=text],input[type=file],textarea{width:100%;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;font:inherit;background:#fff}
+textarea{min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:6px;overflow:auto;font-size:12px;max-height:340px;margin:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.hint{color:#6b7280;font-size:12px;margin-top:6px}
+.msg{padding:8px 10px;border-radius:6px;font-size:13px;margin:10px 0;display:none}
+.msg.ok{display:block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+.msg.err{display:block;background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.msg.info{display:block;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
+.bar{height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin:8px 0}
+.bar>i{display:block;height:100%;width:0;background:#2563eb;transition:width .2s}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SB6120 控制台</h1>
+  <span class="tag" id="hdr-ver">-</span>
+  <span class="tag" id="hdr-act">-</span>
+</header>
+<nav>
+  <button data-tab="status" class="on">状态</button>
+  <button data-tab="env">环境变量</button>
+  <button data-tab="backup">备份</button>
+  <button data-tab="flash">刷写固件</button>
+  <button data-tab="log">日志</button>
+  <button data-tab="sys">系统</button>
+</nav>
+<main>
+
+<section id="tab-status" class="on">
+  <h2>系统状态</h2>
+  <table id="t-status"><tr><th>读取中…</th><td></td></tr></table>
+  <div class="row"><button class="ghost" onclick="loadStatus()">刷新</button></div>
+  <div class="hint">数据来自 <code>/proc</code>、U-Boot 环境变量（<code>printenv</code>）与 <code>/proc/mtd</code>。</div>
+</section>
+
+<section id="tab-env">
+  <h2>U-Boot 环境变量</h2>
+  <div id="env-msg" class="msg"></div>
+  <textarea id="env-text" spellcheck="false"></textarea>
+  <div class="row">
+    <button class="act" onclick="envSave()">保存到 flash</button>
+    <button class="ghost" onclick="loadEnv()">重新读取</button>
+  </div>
+  <div class="hint">
+    编辑 <code>KEY=VALUE</code> 一行一个，保存时只写入改动过的变量（调用 <code>/usr/sbin/setenv</code>）。
+    写环境变量失败可能导致 U-Boot 用回 env2 备份，风险已由双备份兜住。
+  </div>
+</section>
+
+<section id="tab-backup">
+  <h2>分区备份</h2>
+  <table id="t-parts"><tr><th>读取中…</th><td></td></tr></table>
+  <div class="hint">备份文件会直接下载到电脑，建议在刷机前先备份 <code>mtd0</code>（U-Boot）与整片 flash。</div>
+  <div id="bk-msg" class="msg"></div>
+</section>
+
+<section id="tab-flash">
+  <h2>刷写固件（UBFI）</h2>
+  <div id="fl-msg" class="msg"></div>
+  <div class="row">
+    <input type="file" id="file" accept=".bin,.ubfi,*/*">
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="row">
+    <button class="act" onclick="upload()">1. 上传并校验</button>
+    <button class="act" id="btn-write" onclick="writeSlot()" disabled>2. 写入并切换</button>
+  </div>
+  <div class="row">
+    <span>目标分区：</span>
+    <label><input type="radio" name="slot" value="1" checked> UBFI1 (<code id="s1">-</code>)</label>
+    <label><input type="radio" name="slot" value="2"> UBFI2 (<code id="s2">-</code>)</label>
+  </div>
+  <div class="hint">
+    只能写入“当前没有在运行”的那一份镜像。写完后 <code>ACTIMAGE</code> 会指向新镜像并重启；
+    新镜像起不来时 U-Boot 会自动回退到另一份（这就是原厂的双镜像回滚机制）。
+    镜像必须是本机格式（<code>puma5_ubfi</code>：Boot Script + Multi Image + LZMA kernel + SquashFS）。
+  </div>
+</section>
+
+<section id="tab-log">
+  <h2>内核日志</h2>
+  <div class="row"><button class="ghost" onclick="loadLog()">刷新</button></div>
+  <pre id="log">…</pre>
+</section>
+
+<section id="tab-sys">
+  <h2>系统操作</h2>
+  <div id="sys-msg" class="msg"></div>
+  <div class="row">
+    <button class="warn act" onclick="reboot()">重启设备</button>
+  </div>
+  <div class="hint">重启会断开当前连接，约 40 秒后恢复。</div>
+</section>
+
+</main>
+<script>
+var state = {env:null, up:null};
+
+function $(id){return document.getElementById(id);}
+function msg(id, cls, text){var e=$(id); e.className='msg '+cls; e.textContent=text;}
+function api(q, opt){
+  return fetch('cgi-bin/api?'+q, opt||{cache:'no-store'})
+    .then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.text();
+    });
+}
+function kv(text){
+  var o={};
+  text.split('\n').forEach(function(l){
+    if(!l) return;
+    var i=l.indexOf('=');
+    if(i>0) o[l.slice(0,i)]=l.slice(i+1); else o[l]='';
+  });
+  return o;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+// ---- tabs ----
+document.querySelectorAll('nav button').forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on');});
+    document.querySelectorAll('section').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); $('tab-'+b.dataset.tab).classList.add('on');
+    if(b.dataset.tab==='log') loadLog();
+  };
+});
+
+// ---- status ----
+function loadStatus(){
+  api('cmd=status').then(function(t){
+    var d=kv(t), rows='';
+    var map=[['固件版本','version'],['内核','kernel'],['运行时间','uptime'],
+             ['内存','mem'],['当前启动镜像','actimage'],['IP 地址','ip'],
+             ['设备 MAC（env）','mac'],['Flash 分区','mtd'],['温度/其它','extra']];
+    map.forEach(function(p){ if(d[p[1]]) rows+='<tr><th>'+p[0]+'</th><td>'+esc(d[p[1]])+'</td></tr>'; });
+    $('t-status').innerHTML=rows||'<tr><th>无数据</th><td></td></tr>';
+    $('hdr-ver').textContent=d.version||'SB6120';
+    $('hdr-act').textContent='ACTIMAGE='+(d.actimage||'?');
+    loadParts();
+  }).catch(function(e){ msg('bk-msg','err','状态读取失败：'+e.message); });
+}
+function loadParts(){
+  api('cmd=parts').then(function(t){
+    var rows='', d=t.split('\n'), names={};
+    d.forEach(function(l){
+      if(!l) return;
+      var f=l.split('|'); if(f.length<4) return;
+      names[f[0]]=f[1];
+      rows+='<tr><th>mtd'+f[0]+' <code>'+esc(f[1])+'</code></th><td>'+esc(f[2])+
+            ' <button class="ghost" onclick="dl('+f[0]+')">下载</button></td></tr>';
+    });
+    $('t-parts').innerHTML=rows||'<tr><th>无分区</th><td></td></tr>';
+    $('s1').textContent=(names['3']||'?')+' '+(d[3]||'');
+    $('s2').textContent=(names['4']||'?');
+  });
+}
+// ---- env ----
+function loadEnv(){
+  api('cmd=env').then(function(t){
+    state.env={}; t.split('\n').forEach(function(l){
+      if(!l) return; var i=l.indexOf('='); if(i>0) state.env[l.slice(0,i)]=l.slice(i+1);
+    });
+    $('env-text').value=t.replace(/\n$/,'');
+    msg('env-msg','info','已读取 '+Object.keys(state.env).length+' 个变量');
+  }).catch(function(e){ msg('env-msg','err','读取失败：'+e.message); });
+}
+function envSave(){
+  var now={}; $('env-text').value.split('\n').forEach(function(l){
+    l=l.replace(/\s+$/,''); if(!l) return;
+    var i=l.indexOf('='); if(i>0) now[l.slice(0,i)]=l.slice(i+1);
+  });
+  var diff=[]; Object.keys(now).forEach(function(k){
+    if(state.env[k]!==now[k]) diff.push(k);
+  });
+  if(!diff.length){ msg('env-msg','info','没有改动'); return; }
+  msg('env-msg','info','写入 '+diff.length+' 个变量…');
+  var i=0;
+  (function step(){
+    if(i>=diff.length){
+      msg('env-msg','ok','已写入：'+diff.join(', ')+'（重启后由 U-Boot 读取）');
+      loadEnv(); return;
+    }
+    var k=diff[i++];
+    api('cmd=envset&k='+encodeURIComponent(k)+'&v='+encodeURIComponent(now[k]))
+      .then(function(t){
+        var d=kv(t);
+        if(d.ok==='1') step();
+        else { msg('env-msg','err','写入 '+k+' 失败：'+(d.error||'未知')); }
+      }).catch(function(e){ msg('env-msg','err','写入失败：'+e.message); });
+  })();
+}
+// ---- backup ----
+function dl(n){ window.location='cgi-bin/api?cmd=backup&part='+n; }
+// ---- flash ----
+function upload(){
+  var f=$('file').files[0];
+  if(!f){ msg('fl-msg','err','先选择文件'); return; }
+  msg('fl-msg','info','上传中（'+Math.round(f.size/1024)+' KB）…');
+  $('prog').style.width='0%';
+  var xhr=new XMLHttpRequest();
+  xhr.open('POST','cgi-bin/api?cmd=upload');
+  xhr.upload.onprogress=function(e){
+    if(e.lengthComputable) $('prog').style.width=(100*e.loaded/e.total).toFixed(1)+'%';
+  };
+  xhr.onload=function(){
+    var d=kv(xhr.responseText);
+    if(d.ok==='1'){
+      state.up=d;
+      $('prog').style.width='100%';
+      msg('fl-msg','ok','校验通过：'+d.size+' 字节，uImage CRC 正确，可写入。');
+      $('btn-write').disabled=false;
+    } else {
+      msg('fl-msg','err','校验失败：'+(d.error||xhr.responseText));
+    }
+  };
+  xhr.onerror=function(){ msg('fl-msg','err','上传失败（网络或服务器错误）'); };
+  xhr.send(f);
+}
+function writeSlot(){
+  var slot=document.querySelector('input[name=slot]:checked').value;
+  if(!state.up){ msg('fl-msg','err','请先上传'); return; }
+  if(!confirm('将写入 UBFI'+slot+' 并重启，继续？')) return;
+  msg('fl-msg','info','正在擦除并写入 UBFI'+slot+'，请勿断电…');
+  api('cmd=flash&slot='+slot).then(function(t){
+    var d=kv(t);
+    if(d.ok==='1'){ msg('fl-msg','ok','写入完成，正在重启…'); setTimeout(function(){location.href='/';},4000); }
+    else msg('fl-msg','err','写入失败：'+(d.error||t));
+  }).catch(function(e){ msg('fl-msg','err','写入失败：'+e.message); });
+}
+// ---- log / sys ----
+function loadLog(){
+  api('cmd=log').then(function(t){ $('log').textContent=t||'(空)'; })
+    .catch(function(e){ $('log').textContent='读取失败：'+e.message; });
+}
+function reboot(){
+  if(!confirm('确定重启？')) return;
+  api('cmd=reboot').then(function(){ msg('sys-msg','info','已发送重启命令'); })
+    .catch(function(){ msg('sys-msg','info','已发送重启命令'); });
+}
+
+loadStatus(); loadEnv();
+</script>
+</body>
+</html>

@@ -188,7 +188,7 @@ U-Boot 的现有二进制**会自己认出容量并套用对应时序**，不需
 
 | 想要的 | 结论 | 依据 |
 |---|---|---|
-| USB 主机（U 盘、USB 网卡、USB 转串口） | ❌ **不可能** | `# CONFIG_USB is not set`；只有 gadget（`g_ether`），`USB_MUSB_PERIPHERAL=y`、`USB_MUSB_HOST` 未编 |
+| USB 主机（U 盘、USB 网卡、USB 转串口） | ⚠️ 原厂内核**不行**，自编内核**可行** | 现用内核 `# CONFIG_USB is not set`，只有 gadget（`g_ether`）。SoC 的 MUSB 控制器支持 OTG，TG862 的 BSP 里就有 `defconfig-puma5-puma5evm-BE-psp-uboot-usbhost-squashfs`；但**该 defconfig 实际也没打开 `CONFIG_USB`**，要自己加 `CONFIG_USB=y` + `CONFIG_USB_MUSB_HOST=y`，并且板上要引出 D+/D- 与 5 V（本机无 USB 口，需实测 SoC 对应引脚）。见 `docs/kernel.md` |
 | SATA / MMC / SD / PCIe 设备 | ❌ | `# CONFIG_SCSI / MMC / ATA ... is not set`，硬件也没有 |
 | **I²C 从设备**（温度、EEPROM、RTC、OLED） | ✅ **可以** | `CONFIG_I2C=y`、`I2C_CHARDEV=y`、`I2C_AVALANCHE_CLOCK=400000`；用户态走 `/dev/i2c-N` + ioctl（自己用工具链编个 i2c-tools） |
 | **第二路串口**（RS232/RS485 转接） | ✅ **很可能** | `CONFIG_AVALANCHE_NUM_SER_PORTS=2`，控制台占 UART1，**UART0 (`0x08610E00`) 可能空闲**，需在板上找焊盘 |
@@ -198,7 +198,9 @@ U-Boot 的现有二进制**会自己认出容量并套用对应时序**，不需
 | 千兆网口 | 只有 1 个 | 无 switch 芯片（TG862 那种网关机型才有） |
 
 **所以"加外设"的现实最优解是**：**I²C + 第二串口 + GPIO（若有可用 ioctl 接口）**，
-外接 OLED/温湿度/RTC/继电器都行；USB 与存储类扩展彻底无解。
+外接 OLED/温湿度/RTC/继电器都行。
+存储类扩展（U 盘/SD/SATA）在**原厂内核**下无解；自编内核时可打开 USB host（前提是引出 USB 引脚），
+但 SATA/PCIe/MMC 是**芯片本身没有**，任何内核都变不出来。
 
 ---
 
@@ -255,7 +257,7 @@ U-Boot 的现有二进制**会自己认出容量并套用对应时序**，不需
 3. **换 16 MB flash**（选表里有的型号）→ UBFI 镜像空间翻倍，可以塞更大的 rootfs；
    需要同步改 env 分区参数。
 4. **加 I²C 外设 / 第二路串口** → 让它变成"带壳的 Linux 采集器"，不需要动 flash。
-5. **不要**指望 USB 主机、SATA、无线网卡、OpenWrt。
+5. **不要**指望 SATA、无线网卡、OpenWrt；USB 主机在原厂内核下不可用，自编内核 + 引线才有可能（`docs/kernel.md`）。
 
 ---
 

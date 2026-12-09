@@ -2,3 +2,7 @@
 /out/
 /scratch/
 /node_modules/
+
+# python
+__pycache__/
+*.pyc

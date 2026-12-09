@@ -1,0 +1,147 @@
+# 工具说明（本仓库的 4 个工具）
+
+所有工具只依赖 Python 3 标准库（`lzma` 模块），无第三方包，Linux/macOS/Windows 都能跑。
+
+| 工具 | 作用 | 状态 |
+|---|---|---|
+| `tools/ubfi_tool.py` | 拆/查/打包 TI UBFI（两层 uImage + 长度表 + kernel + rootfs） | 已验证：拆→打包与原厂**逐字节一致** |
+| `tools/sqfs3_extract.py` | 解 SquashFS 3.1（大端、每块 LZMA、magic 被改成 `qshs`） | 已验证：解出 402 个 inode |
+| `tools/sqfs3_pack.py` | **重打包**同格式 SquashFS（新增） | 已验证：pack→extract 往返一致 |
+| `device/src/sbflash.c` | 设备端/PC 端镜像校验与 MTD 擦写 | 校验逻辑已在 PC 上验证 |
+
+---
+
+## 1. `ubfi_tool.py`
+
+```
+./tools/ubfi_tool.py info   <flash.bin> <offset>
+./tools/ubfi_tool.py unpack <flash.bin> <offset> <outdir>
+./tools/ubfi_tool.py pack   <script.txt> <zImage> <rootfs.sqfs> <out.bin> [mtime]
+```
+
+* `info`：打印两层 uImage 的头、长度表、kernel/rootfs 偏移与大小，并做 CRC 检查。
+* `unpack`：把 `script.txt`（脚本镜像去掉 8 字节前缀后的正文）、`zImage`、`rootfs.sqfs` 写到目录。
+* `pack`：用三份内容重新打一个 `puma5_ubfi`。**重算所有 CRC**，`mtime` 可选（固定可复现）。
+
+示例：
+
+```
+$ ./tools/ubfi_tool.py info SB6120.bin 0x40000
+=== UBFI @ 0x40000 ===
+  uImage @0x0  name='Boot Script File' size=7216 ...
+  uImage @0x1c70  name='Multi Image File' load=0x80a00000 ...
+   kernel @0x1cbc size 778052
+   rootfs @0xbfc00 size 2332672
+```
+
+槽位约束：一个 UBFI 不能超过 `0x3B0000`（3,866,624 B）。
+
+---
+
+## 2. `sqfs3_extract.py`
+
+```
+./tools/sqfs3_extract.py <image> <fs_offset> <fs_size> <outdir>
+```
+
+这个 squashfs 不是标准版，四处改动：
+
+1. **magic 换成了 `qshs`**（`sqhs` 的高低 16 位互换），用来防止标准 unsquashfs 直接读；
+2. **全部大端**（ARM BE 内核）；
+3. **数据块和元数据块前面都有 13 字节 LZMA_alone 头**：`props=0x5d`（lc3 lp0 pb2）、
+   `dict=0x20000`、`u64 原始长度`（小端）；
+4. **元数据块再加 16 位 BE 长度字**（bit15 = 未压缩存放）。
+
+所以标准 `unsquashfs` 和 `jefferson` 都读不了（`jefferson` 能读普通 LZMA squashfs，
+但这里多了自定义头），必须用本工具。解出来的结果：
+
+```
+extracted: {'file': 280, 'symlink': 80, 'dev': 2, 'fifo': 0, 'bytes': 6652231}
+```
+
+设备节点写成占位文件：`dev/console.dev` 内容 `type=chr mode=0644 rdev=0x501`。
+
+---
+
+## 3. `sqfs3_pack.py`（新增）
+
+```
+./tools/sqfs3_pack.py <dir> <out.sqfs> [--mkfs-time SEC] [--block-size N] [--quiet]
+```
+
+生成与原厂结构相同的镜像：
+
+* 大端、magic `qshs`、版本 3.1；
+* 每个数据块（128 KiB）和元数据块（8 KiB）都带 13 字节 LZMA_alone 前缀；
+* 不使用 fragment（原厂用 41 个 fragment 存文件尾巴，我们让每个文件尾巴单独成块，简单且内核同样支持）；
+* 布局 `superblock(0x77) | 数据 | inode 表 | 目录表 | uid | gid`；
+* `.dev` 占位文件会还原成字符/块设备 inode；
+* 目录项用 4 字节打包格式（`offset:13 | type:3 | size:8 | inode:16`），每个目录项单独一个
+  `dir_header`（`count=0` + 32 位基础 inode 号），这是 3.x 允许的合法形式；
+* `--mkfs-time` 固定时间戳，同样输入 → 同样输出（可复现构建）。
+
+### 往返验证（本仓库实测）
+
+```
+$ ./tools/sqfs3_pack.py extracted/rootfs-1.0.6.14 /tmp/test.sqfs --mkfs-time 1394099822
+packed /tmp/test.sqfs: 402 inodes (280 files, 40 dirs), 2512885 bytes
+        [data 2504851, inodes 3810, dirs 4097]
+
+$ ./tools/sqfs3_extract.py /tmp/test.sqfs 0 2512885 /tmp/rt
+extracted: {'file': 280, 'symlink': 80, 'dev': 2, 'fifo': 0, 'bytes': 6652231}
+
+files orig 282 / roundtrip 282
+missing: []   extra: []   content-diff: []
+symlinks 80/80 mismatch []
+```
+
+打包后再用 `ubfi_tool.py pack` 装进 UBFI：3,298,293 字节，占槽位 85.3%，余量 568 KB。
+
+> 注意：**没有在真机上挂载过**。结构与原厂逐字段对齐，第一次刷入前请确保串口可用。
+
+---
+
+## 4. `device/src/sbflash.c`
+
+```
+sbflash info                     # 打印 /proc/mtd
+sbflash dump   <mtdnum> <out>    # 备份分区
+sbflash verify <ubfi-file>       # uImage 头/数据 CRC + UBFI 长度表 + kernel/rootfs 格式
+sbflash write  <mtdnum> <file>   # 擦除 → 写入 → 读回比对
+```
+
+`verify` 输出示例（在 PC 上用 x86 gcc 编译后对真镜像跑）：
+
+```
+script=Boot Script File
+script_bytes=7208
+multi=Multi Image File
+multi_bytes=3290949
+kernel=778052
+rootfs=2512885
+kernel_format=arm-zImage
+rootfs_format=squashfs3-be-lzma
+total=3298293
+status=valid
+```
+
+`write` 的每一步都会往 stdout 打一行（`erased N` / `wrote N` / `verify=ok`），
+所以网页那边能把进度留在日志里。**它不会自己改 `ACTIMAGE`**，切换由上层脚本/CGI 决定。
+
+编译（设备端静态链接）：
+
+```
+cd device/src && CROSS_COMPILE=armeb-linux-uclibceabi- ./build.sh
+```
+
+没有 mtd 头文件时（PC 上验证逻辑用）：
+
+```bash
+mkdir -p /tmp/stub/mtd && cat > /tmp/stub/mtd/mtd-user.h <<'EOF'
+typedef struct { unsigned int type,flags,size,erasesize,writesize,oobsize; } mtd_info_t;
+struct erase_info_user { unsigned int start, length; };
+#define MEMGETINFO 0x80044d01
+#define MEMERASE   0x40084d02
+EOF
+gcc -O2 -I/tmp/stub -o sbflash device/src/sbflash.c
+```

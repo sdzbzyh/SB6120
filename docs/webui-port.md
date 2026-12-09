@@ -2,9 +2,15 @@
 
 > 目标仓库：`https://github.com/sdzbzyh/uboot-qsdk12.5-build`
 > 分析基准：同名上游公开仓库 `chenxin527/uboot-qsdk12.5-build`（uBootKit，IPQ 平台 U-Boot）。
-> ⚠️ 你给的仓库我这边**无法访问**：HTML/API 都返回 404/403，`users/sdzbzyh/repos` 里也没有它
-> （只有 10 个公开仓库）。**请把它设为 public，或把 `failsafe/` 目录打包给我**，
-> 我才能按你的实际改动对齐；下面是基于上游代码的分析，两者差异通常很小。
+> ✅ 你的仓库已公开，我已 `git clone` 逐目录核对：`u-boot-2016/failsafe/` 与上游
+> `chenxin527/uboot-qsdk12.5-build` 的 `failsafe/` **逐字节一致**（`diff -rq` 无输出），
+> 也就是说控件/接口就是**原版 uBootKit**（Qualcomm IPQ 的 U-Boot httpd/tcp/dhcpd/telnetd +
+> `fsdata/` 前端 + `modules/` 的 Qualcomm 专用实现，含 Qualcomm 才有的 `mibib.c`）。
+> 你的仓库额外带了 `pa220-spi-normal.img`、`pa220-uboot-region.bin`、`pa220-uboot-disassembly.txt`、
+> `stage1/stage2.dts`、`build.sh` —— 都是 IPQ/PA220 相关，与 Puma5 无关。
+>
+> 结论不变：**这套东西不能跑在 SB6120 的 U-Boot 里**（原因见 §2），
+> 但它的**界面和功能集合**已经在 Linux 侧实现了一份可直接用的版本：见 [`device/`](../device/README.md)。
 
 ---
 
