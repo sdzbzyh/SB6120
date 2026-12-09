@@ -1,0 +1,9 @@
+# extracted artifacts (regenerate with tools/*.py)
+out/
+rootfs/
+rootfs-*/
+*_rootfs/
+vmlinux*.bin
+zImage
+*.sqfs
+*.jffs2

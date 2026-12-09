@@ -1,0 +1,34 @@
+RootFS UBFI2 (1.0.6.12) vs UBFI1 (1.0.6.14) — 逐文件 MD5 对比
+两个版本文件集合完全相同（402 个条目），257 个文件二进制一致，25 个文件不同。
+
+changed:
+  bin/busybox                    (busybox 被重编)
+  etc/config                     (buildroot/kernel 配置)
+  etc/init.d/rcS                 (版本号/日期横幅)
+  etc/versions                   (1.0.6.12 -> 1.0.6.14)
+  lib/libchdb_rx.so
+  lib/libdocsis_dhcp4plg.so
+  lib/libdocsis_dhcp6plg.so
+  lib/libdocsis_shared_dbs.so
+  lib/libhttp_plugin.so
+  lib/libmot_common_apis.so
+  lib/libnvramstorage.so
+  lib/libqos_internal_db.so
+  lib/libupstream_manager.so
+  lib/libutils_docsis.so
+  mot/web/cmOpenSourceData.htm
+  usr/sbin/bpi_tek
+  usr/sbin/cli
+  usr/sbin/dispatcher
+  usr/sbin/dmg_provisioning
+  usr/sbin/docsis_init_once
+  usr/sbin/docsis_mac_driver
+  usr/sbin/docsis_mac_manager
+  usr/sbin/qos_dsx_sm
+  usr/sbin/snmp_agent_cm
+  var.tar
+
+新增/删除文件: 无
+
+结论: 1.0.6.14 是 1.0.6.12 的维护性更新，改动集中在 DOCSIS 协议栈
+      (docsis_mac_*, dispatcher, snmp_agent_cm, qos, dhcpv4/v6 插件) 与 CLI。
