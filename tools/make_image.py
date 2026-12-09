@@ -11,9 +11,15 @@ a factory dump plus a modified root filesystem.
         --slot 1 --actimage 1 \
         --out firmware/sb6120-web-1.0.6.14.bin
 
+A ready-made SquashFS image can be spliced in instead of packing a directory
+(--rootfs-sqfs).  That is what the released images do: they use the reference
+mksquashfs 3.3 (sqlzma/grml LZMA) in big-endian mode, see
+tools/build-mksquashfs.sh.
+
 What it does:
 
-  1. packs <rootfs> into a SquashFS 3.1 image (tools/sqfs3_pack.py)
+  1. packs <rootfs> into a SquashFS 3.1 image (tools/sqfs3_pack.py), or takes
+     <rootfs-sqfs> as-is
   2. wraps kernel + rootfs into a UBFI (tools/ubfi_tool.py)
   3. copies <base>, writes the UBFI into UBFI1/UBFI2 (0x40000 / 0x3F0000),
      0xFF-pads the rest of that slot and leaves every other region byte-for-byte
@@ -26,6 +32,7 @@ Nothing outside the target slot and the two env copies is modified.
 import argparse
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -62,7 +69,9 @@ def uimage_crcs(blob, off):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True, help="factory 8 MB dump (skeleton)")
-    ap.add_argument("--rootfs", required=True, help="root filesystem directory")
+    ap.add_argument("--rootfs", help="root filesystem directory to pack")
+    ap.add_argument("--rootfs-sqfs",
+                    help="prebuilt SquashFS 3.1 image (overrides --rootfs)")
     ap.add_argument("--script", required=True, help="boot script (from the slot)")
     ap.add_argument("--zImage", required=True, help="kernel zImage (from the slot)")
     ap.add_argument("--slot", type=int, default=1, choices=[1, 2])
@@ -75,6 +84,9 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
+    if not a.rootfs and not a.rootfs_sqfs:
+        ap.error("one of --rootfs / --rootfs-sqfs is required")
+
     act = a.slot if a.actimage is None else a.actimage
     slot_off, slot_size = SLOTS[a.slot]
 
@@ -83,8 +95,12 @@ def main():
     ubfi_path = os.path.join(tmp, "puma5_ubfi")
 
     # 1. squashfs
-    run([sys.executable, os.path.join(HERE, "sqfs3_pack.py"), a.rootfs, sqfs,
-         "--mkfs-time", str(a.mkfs_time)])
+    if a.rootfs_sqfs:
+        shutil.copyfile(a.rootfs_sqfs, sqfs)
+        sys.stderr.write("+ use prebuilt squashfs %s\n" % a.rootfs_sqfs)
+    else:
+        run([sys.executable, os.path.join(HERE, "sqfs3_pack.py"), a.rootfs,
+             sqfs, "--mkfs-time", str(a.mkfs_time)])
     fs_size = os.path.getsize(sqfs)
 
     # 2. UBFI

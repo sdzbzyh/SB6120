@@ -14,6 +14,8 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[device/README.md](device/README.md)** | **已实现**的 Linux 侧 Web 控制台 + `sbflash` 工具（校验/写入/备份/环境变量/网页 API） |
 | **[docs/使用指南.md](docs/使用指南.md)** | 端到端操作手册：备份 → 解包 → 改 rootfs → 重打包 → 刷入 → 回滚 → 装 Web 控制台 |
 | **[docs/tools.md](docs/tools.md)** | 工具用法、私有 squashfs 格式细节、往返验证结果 |
+| **[tools/build-mksquashfs.sh](tools/build-mksquashfs.sh)** | 编译内核同款 squashfs 3.3 + sqlzma LZMA 参考实现（出正式镜像用） |
+| **[tools/build_rootfs_sqfs.py](tools/build_rootfs_sqfs.py)** | 用参考实现打大端 rootfs（还原设备节点、钉死时间戳，可逐字节复现） |
 | **[docs/vendor-src/uboot-pspu-1.2.0/](docs/vendor-src/uboot-pspu-1.2.0/README.md)** | TI PSP U-Boot 1.2.0 的 `board/tnetc550` + `cpu/arm1176/puma5` + 板级配置（重建 U-Boot 的依据） |
 | **[tools/emu_sbflash.py](tools/emu_sbflash.py)** | 用 Unicorn 在 PC 上跑 ARM 大端二进制（无硬件也能测 `sbflash`） |
 | **[docs/kernel.md](docs/kernel.md)** | 内核能不能换：为什么"只能用原厂内核"是过强的说法、TG862 提供的 Puma5 BSP、换内核的收益与代价 |
@@ -32,22 +34,28 @@ python3 tools/ubfi_tool.py kerneldec out/zImage vmlinux.bin     # 裸 LZMA，lc3
 
 # SquashFS 3.1 大端 + 每块 LZMA + 私有 magic 'qshs'
 python3 tools/sqfs3_extract.py out/rootfs.sqfs 0 $(stat -c%s out/rootfs.sqfs) rootfs/
-python3 tools/sqfs3_pack.py    rootfs/ rootfs-new.sqfs --mkfs-time 1394099822   # 重打包
+python3 tools/sqfs3_pack.py    rootfs/ rootfs-new.sqfs --mkfs-time 1394099822   # 仅分析用
+
+# 出正式镜像要用的打包器：内核同款 squashfs 3.3 + sqlzma LZMA（大端）
+./tools/build-mksquashfs.sh                          # 编译参考实现（一次性）
+python3 tools/build_rootfs_sqfs.py rootfs/ rootfs.sqfs   # 还原设备节点 + -be 打包 + 钉死 mkfs_time
 
 # 环境变量（两份一起改，CRC 重算）
 python3 tools/env_tool.py list SB6120.bin
 python3 tools/env_tool.py set  SB6120.bin ACTIMAGE 1 -o out.bin
 
 # 合成一整片可烧录镜像（squashfs → UBFI → 拼进 dump → 改 env → 14 项自检）
-python3 tools/make_image.py --base SB6120.bin --rootfs rootfs/ \
+python3 tools/make_image.py --base SB6120.bin --rootfs-sqfs rootfs.sqfs \
         --script extracted/ubfi1/script.txt --zImage extracted/ubfi1/zImage \
-        --slot 1 --actimage 1 --env bootdelay=5 --out firmware/sb6120-web.bin
+        --slot 1 --actimage 1 --env bootdelay=5 --out firmware/sb6120-web-1.0.6.15.bin
 ```
 
 `ubfi_tool.py pack` 的产出与原厂镜像**逐字节一致**（uImage header/data CRC 都正确重算，`bootm` 会校验）。
 
-`sqfs3_pack.py` 已验证 **pack → extract 往返一致**（280 文件 / 80 符号链接 / 2 设备节点，
-内容全同，402 inode），见 `docs/tools.md`。
+`sqfs3_pack.py` 的经验教训：它能做到 **pack → extract 往返一致**（280 文件 / 80 符号链接 /
+2 设备节点，内容全同，402 inode），但这只说明它和 `sqfs3_extract.py` 互相一致——**内核并不认账**
+（`sb6120-web-1.0.6.14.bin` 真机 panic：`No filesystem could mount root`）。所以正式镜像改用
+内核同款参考实现 `tools/build_rootfs_sqfs.py`，细节见 `docs/固件说明-编程器版.md` 第 0 节。
 
 ## 已入库的提取产物（全部由 `SB6120.bin` 生成，可复现）
 

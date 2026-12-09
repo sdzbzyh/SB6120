@@ -2,6 +2,18 @@
 """
 SquashFS 3.1 (big-endian, per-block LZMA) **packer** for the SB6120 rootfs.
 
+    *** DO NOT USE THIS TO PRODUCE SHIPPED IMAGES ***
+
+    Images built with this packer are self-consistent (tools/sqfs3_extract.py
+    reads them back perfectly) but the stock 2.6.18_pro500 kernel refused to
+    mount one: "No filesystem could mount root, tried: squashfs" ->
+    "Kernel panic - not syncing: VFS: Unable to mount root fs on
+    unknown-block(31,6)", without printing a single SQUASHFS error.
+    Released images are therefore packed with the reference implementation the
+    kernel itself is built from (squashfs 3.3 + sqlzma LZMA, big endian):
+    see tools/build-mksquashfs.sh and tools/build_rootfs_sqfs.py.
+    Kept for round-trip tooling and format experiments.
+
 Inverse of tools/sqfs3_extract.py; produces an image the stock SB6120 kernel
 (Linux 2.6.18_pro500, CONFIG_SQUASHFS_EMBEDDED + LZMA) can mount:
 

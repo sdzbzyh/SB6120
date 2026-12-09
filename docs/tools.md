@@ -1,4 +1,4 @@
-# 工具说明（本仓库的 4 个工具）
+# 工具说明（本仓库的工具）
 
 所有工具只依赖 Python 3 标准库（`lzma` 模块），无第三方包，Linux/macOS/Windows 都能跑。
 
@@ -6,7 +6,9 @@
 |---|---|---|
 | `tools/ubfi_tool.py` | 拆/查/打包 TI UBFI（两层 uImage + 长度表 + kernel + rootfs） | 已验证：拆→打包与原厂**逐字节一致** |
 | `tools/sqfs3_extract.py` | 解 SquashFS 3.1（大端、每块 LZMA、magic 被改成 `qshs`） | 已验证：解出 402 个 inode |
-| `tools/sqfs3_pack.py` | **重打包**同格式 SquashFS（新增） | 已验证：pack→extract 往返一致 |
+| `tools/sqfs3_pack.py` | **重打包**同格式 SquashFS（分析用） | pack→extract 往返一致，但**内核挂不上**，见下 |
+| `tools/build-mksquashfs.sh` | 编译内核同款 squashfs 3.3 + sqlzma LZMA 参考实现 | 官方源码，正式镜像用它 |
+| `tools/build_rootfs_sqfs.py` | 还原设备节点 + `-be` 打包 + 钉死 `mkfs_time` | 正式镜像的 rootfs 就是它打的 |
 | `device/src/sbflash.c` | 设备端/PC 端镜像校验与 MTD 擦写 | 校验逻辑已在 PC 上验证 |
 
 ---
@@ -63,7 +65,7 @@ extracted: {'file': 280, 'symlink': 80, 'dev': 2, 'fifo': 0, 'bytes': 6652231}
 
 ---
 
-## 3. `sqfs3_pack.py`（新增）
+## 3. `sqfs3_pack.py`（分析用，**不要用来出正式镜像**）
 
 ```
 ./tools/sqfs3_pack.py <dir> <out.sqfs> [--mkfs-time SEC] [--block-size N] [--quiet]
@@ -97,7 +99,11 @@ symlinks 80/80 mismatch []
 
 打包后再用 `ubfi_tool.py pack` 装进 UBFI：3,298,293 字节，占槽位 85.3%，余量 568 KB。
 
-> 注意：**没有在真机上挂载过**。结构与原厂逐字段对齐，第一次刷入前请确保串口可用。
+> **真机结果（重要）**：用本打包器生成的 `sb6120-web-1.0.6.14.bin` 在真机上
+> `No filesystem could mount root, tried: squashfs` → `Kernel panic ... unknown-block(31,6)`，
+> 连一条 `SQUASHFS error:` 都没打出来。往返一致只证明 packer 和 extractor 互相自洽，
+> 不能证明内核认可。正式镜像改用 `tools/build_rootfs_sqfs.py`（参考实现 mksquashfs 3.3
+> + sqlzma，`-be`），见 `docs/固件说明-编程器版.md` 第 0 节。
 
 ---
 

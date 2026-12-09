@@ -728,7 +728,7 @@ static void cmd_status(void)
     if (n > 0 && pick(tmp, "VERSION", v, sizeof(v)) > 0) {
         oputs("version="); oputs(v); oputs("\n");
     } else {
-        oputs("version=1.0.6.14\n");
+        oputs("version=1.0.6.15\n");
     }
     n = file_read_all("/proc/version", (u8 *)tmp, sizeof(tmp));
     if (n > 0) {
