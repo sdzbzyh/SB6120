@@ -1,0 +1,27 @@
+#!/bin/sh
+# Start / stop the SB6120 web console.
+#
+# The factory web server is spawned by the DOCSIS application and holds
+# port 80, so we stop it first and serve our own document root on the same
+# port.  Everything under /www is ours; the DOCSIS pages in /mot/web are
+# left untouched on disk.
+case "$1" in
+  stop)
+    for p in $(ps | grep ti_webserver | grep -v grep | while read a b; do echo $a; done); do
+        kill $p 2>/dev/null
+    done
+    ;;
+  start|"")
+    [ -d /www ] || exit 0
+    for p in $(ps | grep ti_webserver | grep -v grep | while read a b; do echo $a; done); do
+        kill $p 2>/dev/null
+    done
+    sleep 1
+    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /www -c cgi-bin \
+        >/var/tmp/websrv.log 2>&1 &
+    echo "websrv: started (log: /var/tmp/websrv.log)"
+    ;;
+  *)
+    echo "usage: $0 start|stop"
+    ;;
+esac

@@ -10,9 +10,11 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[analysis/SB6120-研究报告.md](analysis/SB6120-研究报告.md)** | 总报告：平台确认、flash 分区、UBFI 封装、内核、SquashFS 3.1 解包、`/nvram`、可行性与四条实操路线 |
 | **[docs/hardware.md](docs/hardware.md)** | **硬件资料汇编**：BOM、串口/SPI flash 引脚与测试点、JTAG、地址空间、**内存升级（→64/128 MB）**、**Flash 升级（→16/32 MB，含 U-Boot 支持的型号表）**、外设能力边界、官方/社区资料索引 |
 | **[docs/webui-port.md](docs/webui-port.md)** | 把 `uboot-qsdk12.5-build`（uBootKit）的 Web 救援界面搬到本机的可行性：U-Boot 内不可行、Linux 侧用 `ti_webserver` + CGI 完全可行，含接口对照表与工作量 |
-| **[device/README.md](device/README.md)** | **已实现**的 Linux 侧 Web 控制台：状态 / 环境变量 / 分区备份 / 一键刷 UBFI / 日志 / 重启 |
+| **[docs/固件说明-编程器版.md](docs/固件说明-编程器版.md)** | **可烧录的 8 MB 编程器固件**：改了什么、怎么烧（flashrom/USBJTAG NT）、第一次上电预期、失败回滚、如何自己重建 |
+| **[device/README.md](device/README.md)** | **已实现**的 Linux 侧 Web 控制台 + `sbflash` 工具（校验/写入/备份/环境变量/网页 API） |
 | **[docs/使用指南.md](docs/使用指南.md)** | 端到端操作手册：备份 → 解包 → 改 rootfs → 重打包 → 刷入 → 回滚 → 装 Web 控制台 |
-| **[docs/tools.md](docs/tools.md)** | 四个工具的用法、私有 squashfs 格式细节、往返验证结果 |
+| **[docs/tools.md](docs/tools.md)** | 工具用法、私有 squashfs 格式细节、往返验证结果 |
+| **[tools/emu_sbflash.py](tools/emu_sbflash.py)** | 用 Unicorn 在 PC 上跑 ARM 大端二进制（无硬件也能测 `sbflash`） |
 | **[docs/kernel.md](docs/kernel.md)** | 内核能不能换：为什么"只能用原厂内核"是过强的说法、TG862 提供的 Puma5 BSP、换内核的收益与代价 |
 | [analysis/bootscript.txt](analysis/bootscript.txt) | UBFI 里那份 7208 字节 U-Boot 启动脚本原文 |
 | [analysis/rootfs-1.0.6.14-filelist.txt](analysis/rootfs-1.0.6.14-filelist.txt) | 根文件系统完整清单 |
@@ -30,6 +32,15 @@ python3 tools/ubfi_tool.py kerneldec out/zImage vmlinux.bin     # 裸 LZMA，lc3
 # SquashFS 3.1 大端 + 每块 LZMA + 私有 magic 'qshs'
 python3 tools/sqfs3_extract.py out/rootfs.sqfs 0 $(stat -c%s out/rootfs.sqfs) rootfs/
 python3 tools/sqfs3_pack.py    rootfs/ rootfs-new.sqfs --mkfs-time 1394099822   # 重打包
+
+# 环境变量（两份一起改，CRC 重算）
+python3 tools/env_tool.py list SB6120.bin
+python3 tools/env_tool.py set  SB6120.bin ACTIMAGE 1 -o out.bin
+
+# 合成一整片可烧录镜像（squashfs → UBFI → 拼进 dump → 改 env → 14 项自检）
+python3 tools/make_image.py --base SB6120.bin --rootfs rootfs/ \
+        --script extracted/ubfi1/script.txt --zImage extracted/ubfi1/zImage \
+        --slot 1 --actimage 1 --env bootdelay=5 --out firmware/sb6120-web.bin
 ```
 
 `ubfi_tool.py pack` 的产出与原厂镜像**逐字节一致**（uImage header/data CRC 都正确重算，`bootm` 会校验）。

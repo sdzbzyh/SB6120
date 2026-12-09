@@ -1,0 +1,1023 @@
+/*
+ * sbflash-fw.c - freestanding (no libc) build of sbflash for the SB6120.
+ *
+ * The SB6120 runs Linux 2.6.18 on an ARM1176 in big-endian mode with uClibc
+ * 0.9.29.  To avoid any dependency on that old libc (and on the toolchain the
+ * user does not have), this variant talks to the kernel through raw EABI
+ * syscalls only.  Result: a ~14 KB static ELF with no interpreter, no libc,
+ * no relocation - it runs on any ARMv6+ EABI kernel from 2.6.x onwards.
+ *
+ * Same CLI as sbflash.c:
+ *   sbflash info | dump <n> <out> | verify <file> | write <n> <file>
+ */
+typedef unsigned int   u32;
+typedef unsigned char  u8;
+typedef unsigned long  ulong;
+
+/* ---- syscalls (ARM EABI: number in r7, args in r0..r3, svc #0) ---------- */
+#define SYS_exit   1
+#define SYS_read   3
+#define SYS_write  4
+#define SYS_open   5
+#define SYS_close  6
+#define SYS_lseek  19
+#define SYS_ioctl  54
+#define SYS_reboot 88
+
+static long sc4(long n, long a, long b, long c, long d)
+{
+    register long r0 __asm__("r0") = a;
+    register long r1 __asm__("r1") = b;
+    register long r2 __asm__("r2") = c;
+    register long r3 __asm__("r3") = d;
+    register long r7 __asm__("r7") = n;
+    __asm__ volatile("svc #0"
+                     : "+r"(r0)
+                     : "r"(r1), "r"(r2), "r"(r3), "r"(r7)
+                     : "memory");
+    return r0;
+}
+#define sys_open(p, f)        sc4(SYS_open, (long)(p), (f), 0, 0)
+#define sys_read(fd, b, n)    sc4(SYS_read, (long)(fd), (long)(b), (n), 0)
+#define sys_write(fd, b, n)   sc4(SYS_write, (long)(fd), (long)(b), (n), 0)
+#define sys_close(fd)         sc4(SYS_close, (long)(fd), 0, 0, 0)
+#define sys_lseek(fd, o, w)   sc4(SYS_lseek, (long)(fd), (o), (w), 0)
+#define sys_ioctl(fd, r, a)   sc4(SYS_ioctl, (long)(fd), (r), (long)(a), 0)
+#define sys_exit(c)           sc4(SYS_exit, (c), 0, 0, 0)
+
+#define O_RDONLY 0
+#define O_WRONLY 1
+#define O_RDWR   2
+#define O_CREAT  0100
+#define O_TRUNC  01000
+#define SEEK_SET 0
+#define SEEK_CUR 1
+
+#define MEMGETINFO 0x80044d01u
+#define MEMERASE   0x40084d02u
+
+struct mtd_info_user {
+    u8  type;
+    u32 flags;
+    u32 size;
+    u32 erasesize;
+    u32 writesize;
+    u32 oobsize;
+};
+
+struct erase_info_user {
+    u32 start;
+    u32 length;
+};
+
+/* ---- tiny output layer -------------------------------------------------- */
+static char obuf[512];
+static int  olen;
+
+static void oflush(void)
+{
+    int off = 0;
+    while (off < olen) {
+        long w = sys_write(1, obuf + off, olen - off);
+        if (w <= 0) break;
+        off += (int)w;
+    }
+    olen = 0;
+}
+static void oputs(const char *s)
+{
+    while (*s) {
+        if (olen >= (int)sizeof(obuf) - 1) oflush();
+        obuf[olen++] = *s++;
+    }
+}
+static void oputc(char c)
+{
+    if (olen >= (int)sizeof(obuf) - 1) oflush();
+    obuf[olen++] = c;
+}
+static void oputdec(u32 v)
+{
+    char t[12];
+    int i = 0;
+    if (!v) { oputc('0'); return; }
+    while (v) { t[i++] = (char)('0' + v % 10); v /= 10; }
+    while (i) oputc(t[--i]);
+}
+static void oputhex(u32 v, int digits)
+{
+    const char *h = "0123456789abcdef";
+    int i;
+    oputs("0x");
+    for (i = digits - 1; i >= 0; i--) oputc(h[(v >> (i * 4)) & 0xF]);
+}
+static void errputs(const char *s) { oputs("sbflash: "); oputs(s); oputs("\n"); oflush(); }
+
+/* ---- string / number helpers ------------------------------------------- */
+static int streq(const char *a, const char *b)
+{
+    while (*a && *a == *b) { a++; b++; }
+    return *a == *b;
+}
+static int atoi_(const char *s)
+{
+    int v = 0;
+    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    return v;
+}
+static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
+static u32 be32(const u8 *p)
+{
+    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
+}
+
+/* ---- CRC32 (same polynomial as uImage / zlib) --------------------------- */
+static u32 crc_table[256];
+static void crc_init(void)
+{
+    u32 i, j, c;
+    for (i = 0; i < 256; i++) {
+        c = i;
+        for (j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+        crc_table[i] = c;
+    }
+}
+static u32 crc32_upd(u32 c, const u8 *b, int len)
+{
+    int i;
+    for (i = 0; i < len; i++) c = crc_table[(c ^ b[i]) & 0xFF] ^ (c >> 8);
+    return c;
+}
+/* crc over one block, with the zlib/uImage init and final xor applied */
+static u32 crc32_of(const u8 *b, int len)
+{
+    return crc32_upd(0xFFFFFFFFu, b, len) ^ 0xFFFFFFFFu;
+}
+
+/* ---- io helpers --------------------------------------------------------- */
+static u8 buf[96 * 1024];
+static u8 vbuf[64 * 1024];
+static u8 envbuf[64 * 1024];        /* one U-Boot env partition (64 KB) */
+static u8 envnew[64 * 1024];
+
+/* read exactly n bytes at absolute offset; returns bytes read */
+static long pread_all(int fd, u8 *out, long n, long off)
+{
+    long got = 0;
+    if (sys_lseek(fd, off, SEEK_SET) < 0) return -1;
+    while (got < n) {
+        long r = sys_read(fd, out + got, n - got);
+        if (r <= 0) break;
+        got += r;
+    }
+    return got;
+}
+
+/* ---- verify ------------------------------------------------------------- */
+static int read_hdr(int fd, long off, u8 *h)
+{
+    if (pread_all(fd, h, 64, off) != 64) { errputs("short read (header)"); return -1; }
+    if (be32(h) != 0x27051956u) {
+        oputs("bad uImage magic at "); oputhex(off, 8); oputs("\n"); oflush();
+        return -1;
+    }
+    return 0;
+}
+
+/* returns 64+size on success, -1 on failure; also reports payload size */
+static long check_image(int fd, long off, u32 *payload)
+{
+    u8 h[64];
+    u32 hcrc, dcrc, size, c;
+    long done;
+    if (read_hdr(fd, off, h)) return -1;
+    hcrc = be32(h + 4);
+    size = be32(h + 12);
+    dcrc = be32(h + 24);
+    h[4] = h[5] = h[6] = h[7] = 0;
+    if (crc32_of(h, 64) != hcrc) {
+        oputs("header CRC mismatch\n"); oflush(); return -1;
+    }
+    /* stream the payload through the CRC engine */
+    c = 0xFFFFFFFFu;
+    done = 0;
+    if (sys_lseek(fd, off + 64, SEEK_SET) < 0) return -1;
+    while (done < (long)size) {
+        long want = (long)size - done;
+        long r;
+        if (want > (long)sizeof(buf)) want = (long)sizeof(buf);
+        r = sys_read(fd, buf, want);
+        if (r <= 0) { oputs("short read (payload)\n"); oflush(); return -1; }
+        c = crc32_upd(c, buf, (int)r);
+        done += r;
+    }
+    if ((c ^ 0xFFFFFFFFu) != dcrc) { oputs("data CRC mismatch\n"); oflush(); return -1; }
+    *payload = size;
+    return 64 + (long)size;
+}
+
+static int do_verify(const char *path)
+{
+    int fd = (int)sys_open(path, O_RDONLY);
+    u32 pay1 = 0, pay2 = 0, k, f, z;
+    long total1, total2, uboff;
+    u8 h[64];
+
+    if (fd < 0) { errputs("cannot open image"); return 1; }
+    total1 = check_image(fd, 0, &pay1);
+    if (total1 < 0) goto bad;
+    oputs("script=Boot Script File\nscript_bytes=");
+    oputdec(pay1 - 8); oputs("\n");
+
+    total2 = check_image(fd, total1, &pay2);
+    if (total2 < 0) goto bad;
+    oputs("multi=Multi Image File\nmulti_bytes=");
+    oputdec(pay2); oputs("\n");
+
+    uboff = total1 + 64;
+    if (pread_all(fd, h, 12, uboff) != 12) { errputs("short read (table)"); goto bad; }
+    k = be32(h);
+    f = be32(h + 4);
+    z = be32(h + 8);
+    if (!k || !f) { errputs("empty length table"); goto bad; }
+    if (12 + k + f > pay2) { errputs("length table overruns payload"); goto bad; }
+    oputs("kernel="); oputdec(k);
+    oputs("\nrootfs="); oputdec(f); oputs("\n");
+    (void)z;
+
+    if (pread_all(fd, h, 4, uboff + 12 + 0x24) != 4) { errputs("short read (kernel)"); goto bad; }
+    if (be32(h) == 0x016f2818u) {
+        oputs("kernel_format=arm-zImage\n");
+        if (pread_all(fd, h, 8, uboff + 12 + 0x28) == 8) {
+            oputs("kernel_start="); oputdec(be32(h));
+            oputs("\nkernel_end="); oputdec(be32(h + 4)); oputs("\n");
+        }
+    } else if (be32(h) == 0x27051956u) {
+        oputs("kernel_format=uImage\n");
+    } else {
+        oputs("kernel_format=unknown\n");
+    }
+    if (pread_all(fd, h, 4, uboff + 12 + k) != 4) { errputs("short read (rootfs)"); goto bad; }
+    if (h[0] == 'q' && h[1] == 's' && h[2] == 'h' && h[3] == 's')
+        oputs("rootfs_format=squashfs3-be-lzma\n");
+    else { oputs("rootfs_format=unknown\n"); }
+
+    /* total file size */
+    oputs("total=");
+    {
+        long sz = sys_lseek(fd, 0, 2);
+        oputdec((u32)sz);
+    }
+    oputs("\nstatus=valid\n");
+    oflush();
+    sys_close(fd);
+    return 0;
+bad:
+    oflush();
+    sys_close(fd);
+    return 1;
+}
+
+static char pathbuf[32];
+static void mkpath(const char *pre, int n)
+{
+    int i = 0;
+    while (pre[i]) { pathbuf[i] = pre[i]; i++; }
+    if (n >= 10) { pathbuf[i++] = (char)('0' + n / 10 % 10); }
+    pathbuf[i++] = (char)('0' + n % 10);
+    pathbuf[i] = 0;
+}
+
+/* ---- U-Boot environment (on-flash format) -------------------------------
+ * Each env partition is 64 KB:
+ *     u32 crc (big endian) | u8 flags | "k=v\0k=v\0...\0" + zero padding,
+ * where crc = crc32(bytes[5 .. 0x10000])  -- verified against both factory
+ * copies in the dump.
+ */
+#define ENV_SIZE 0x10000
+#define ENV_HDR  5
+
+static int find_mtd(const char *want)
+{
+    int fd = (int)sys_open("/proc/mtd", O_RDONLY);
+    long r;
+    int num = -1;
+    if (fd < 0) return -1;
+    r = sys_read(fd, buf, sizeof(buf) - 1);
+    sys_close(fd);
+    if (r <= 0) return -1;
+    buf[r] = 0;
+    {
+        long i = 0;
+        while (i < r) {
+            /* line: "mtdN: 00010000 00010000 \"name\"" */
+            while (i < r && buf[i] != '\n') i++;
+            i++;
+            if (i >= r) break;
+            if (buf[i] == 'm' && buf[i + 1] == 't' && buf[i + 2] == 'd') {
+                int n = 0, j = (int)i + 3;
+                while (buf[j] >= '0' && buf[j] <= '9') n = n * 10 + (buf[j++] - '0');
+                while (j < r && buf[j] != '"') j++;
+                if (j < r) {
+                    j++;
+                    {
+                        const char *nm = want;
+                        int k = j, same = 1;
+                        while (*nm) {
+                            if (buf[k] != *nm) { same = 0; break; }
+                            k++; nm++;
+                        }
+                        if (same && buf[k] == '"') { num = n; break; }
+                    }
+                }
+            }
+        }
+    }
+    return num;
+}
+
+static long env_read(int part, u8 *dst)
+{
+    struct mtd_info_user info;
+    int fd;
+    long got = 0;
+    mkpath("/dev/mtd", part);
+    fd = (int)sys_open(pathbuf, O_RDONLY);
+    if (fd < 0) return -1;
+    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return -1; }
+    if (info.size > ENV_SIZE) info.size = ENV_SIZE;
+    while (got < (long)info.size) {
+        long r = sys_read(fd, dst + got, (long)info.size - got);
+        if (r <= 0) break;
+        got += r;
+    }
+    sys_close(fd);
+    return got;
+}
+
+static int env_parse(const u8 *b, long size)   /* returns 0 if CRC ok */
+{
+    u32 crc = be32(b);
+    if (size < ENV_HDR + 2) return -1;
+    if (crc32_of(b + ENV_HDR, (int)(size - ENV_HDR)) != crc) return -1;
+    return 0;
+}
+
+/* copy the variable block to dst (size-5 bytes), dropping key if unset */
+static void env_copy_vars(const u8 *src, long size, u8 *dst,
+                          const char *drop, int *dropped)
+{
+    long i = ENV_HDR, o = ENV_HDR;
+    *dropped = 0;
+    while (i < size) {
+        long start = i, n;
+        if (src[i] == 0) break;                 /* end of variables */
+        while (i < size && src[i]) i++;
+        n = i - start;                          /* entry length, no NUL */
+        if (n > 0) {
+            int is_drop = 0;
+            if (drop) {
+                int k = 0;
+                while (k < (int)n && src[start + k] == (u8)drop[k]) k++;
+                if (drop[k] == 0 && k < (int)n && src[start + k] == '=') is_drop = 1;
+            }
+            if (is_drop) *dropped = 1;
+            else {
+                long j;
+                for (j = 0; j < n; j++) dst[o + j] = src[start + j];
+                dst[o + n] = 0;
+                o += n + 1;
+            }
+        }
+        i++;                                    /* skip NUL */
+    }
+    dst[o] = 0;                                 /* final terminator */
+}
+
+static int env_write(int part, const u8 *b, long size)
+{
+    struct mtd_info_user info;
+    struct erase_info_user ei;
+    int fd;
+    long done = 0;
+    mkpath("/dev/mtd", part);
+    fd = (int)sys_open(pathbuf, O_RDWR);
+    if (fd < 0) { errputs("cannot open env partition"); return -1; }
+    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return -1; }
+    if ((u32)size > info.size) size = (long)info.size;
+    for (done = 0; done < size; done += (long)info.erasesize) {
+        ei.start = (u32)done;
+        ei.length = info.erasesize;
+        if (sys_ioctl(fd, MEMERASE, &ei) < 0) { errputs("env erase failed"); sys_close(fd); return -1; }
+    }
+    if (sys_lseek(fd, 0, SEEK_SET) < 0) { sys_close(fd); return -1; }
+    done = 0;
+    while (done < size) {
+        long w = sys_write(fd, b + done, size - done);
+        if (w <= 0) { errputs("env write failed"); sys_close(fd); return -1; }
+        done += w;
+    }
+    sys_close(fd);
+    return 0;
+}
+
+static int do_envget(void)
+{
+    int part = find_mtd("env1");
+    long size;
+    long i;
+    if (part < 0) part = 1;
+    size = env_read(part, envbuf);
+    if (size <= 0) { errputs("cannot read env"); return 1; }
+    if (env_parse(envbuf, size)) { errputs("warning: bad env CRC"); }
+    for (i = ENV_HDR; i < size && envbuf[i]; i += slen((const char *)envbuf + i) + 1) {
+        oputs((const char *)envbuf + i);
+        oputc('\n');
+    }
+    oflush();
+    return 0;
+}
+
+static int do_envmod(const char *key, const char *val, int unset)
+{
+    int p1 = find_mtd("env1"), p2 = find_mtd("env2");
+    long size;
+    int dropped = 0;
+    long o;
+    int i;
+
+    if (p1 < 0) p1 = 1;
+    if (p2 < 0) p2 = 2;
+    size = env_read(p1, envbuf);
+    if (size <= 0) { errputs("cannot read env"); return 1; }
+
+    for (i = 0; i < ENV_SIZE; i++) envnew[i] = 0;
+    envnew[4] = envbuf[4];                     /* keep the per-copy flag byte */
+    env_copy_vars(envbuf, size, envnew, key, &dropped);
+
+    /* append "key=value" if setting */
+    if (!unset) {
+        o = ENV_HDR;
+        while (envnew[o]) o += slen((const char *)envnew + o) + 1;
+        if (o + slen(key) + slen(val) + 2 < ENV_SIZE) {
+            const char *s = key;
+            while (*s) envnew[o++] = (u8)*s++;
+            envnew[o++] = '=';
+            s = val;
+            while (*s) envnew[o++] = (u8)*s++;
+            envnew[o++] = 0;
+            envnew[o] = 0;
+        } else { errputs("env full"); return 1; }
+    }
+
+    {
+        u32 crc = crc32_of(envnew + ENV_HDR, (int)(ENV_SIZE - ENV_HDR));
+        envnew[0] = (u8)(crc >> 24); envnew[1] = (u8)(crc >> 16);
+        envnew[2] = (u8)(crc >> 8);  envnew[3] = (u8)crc;
+    }
+    if (env_write(p1, envnew, ENV_SIZE)) return 1;
+    envnew[4] = envbuf[4] ^ 1;                 /* backup copy keeps other flag */
+    {
+        u32 crc = crc32_of(envnew + ENV_HDR, (int)(ENV_SIZE - ENV_HDR));
+        envnew[0] = (u8)(crc >> 24); envnew[1] = (u8)(crc >> 16);
+        envnew[2] = (u8)(crc >> 8);  envnew[3] = (u8)crc;
+    }
+    if (p2 != p1) env_write(p2, envnew, ENV_SIZE);
+    oputs("env: "); oputs(key);
+    oputs(unset ? " removed" : " set");
+    oputs(dropped && !unset ? " (replaced)" : "");
+    oputs("\nstatus=ok\n");
+    oflush();
+    return 0;
+}
+
+/* ---- info / dump -------------------------------------------------------- */
+static int do_info(void)
+{
+    int fd = (int)sys_open("/proc/mtd", O_RDONLY);
+    long r;
+    if (fd < 0) { errputs("no /proc/mtd"); return 1; }
+    while ((r = sys_read(fd, buf, sizeof(buf))) > 0) {
+        long off = 0;
+        while (off < r) {
+            long w = sys_write(1, buf + off, r - off);
+            if (w <= 0) break;
+            off += w;
+        }
+    }
+    sys_close(fd);
+    return 0;
+}
+
+static int do_dump(int n, const char *out)
+{
+    int fd, ofd;
+    struct mtd_info_user info;
+    long left;
+    mkpath("/dev/mtd", n);
+    fd = (int)sys_open(pathbuf, O_RDONLY);
+    if (fd < 0) { errputs("cannot open mtd device"); return 1; }
+    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
+    ofd = (int)sys_open(out, O_WRONLY | O_CREAT | O_TRUNC);
+    if (ofd < 0) { errputs("cannot create output"); sys_close(fd); return 1; }
+    left = (long)info.size;
+    while (left > 0) {
+        long want = left < (long)sizeof(buf) ? left : (long)sizeof(buf);
+        long r = sys_read(fd, buf, want);
+        long off = 0;
+        if (r <= 0) break;
+        while (off < r) {
+            long w = sys_write(ofd, buf + off, r - off);
+            if (w <= 0) { r = 0; break; }
+            off += w;
+        }
+        if (!r) break;
+        left -= r;
+    }
+    sys_close(ofd);
+    sys_close(fd);
+    oputs("dumped "); oputs(pathbuf); oputs(" (");
+    oputdec(info.size); oputs(" bytes) to "); oputs(out); oputs("\n");
+    oflush();
+    return 0;
+}
+
+/* ---- write -------------------------------------------------------------- */
+static int do_write(int n, const char *path)
+{
+    int fd, sfd;
+    struct mtd_info_user info;
+    struct erase_info_user ei;
+    long size, done;
+
+    sfd = (int)sys_open(path, O_RDONLY);
+    if (sfd < 0) { errputs("cannot open image"); return 1; }
+    size = sys_lseek(sfd, 0, 2);
+    if (size <= 0) { errputs("empty image"); sys_close(sfd); return 1; }
+
+    mkpath("/dev/mtd", n);
+    fd = (int)sys_open(pathbuf, O_RDWR);
+    if (fd < 0) { errputs("cannot open mtd (rw)"); sys_close(sfd); return 1; }
+    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); sys_close(sfd); return 1; }
+    if ((u32)size > info.size) { errputs("image larger than partition"); sys_close(fd); sys_close(sfd); return 1; }
+
+    oputs("partition="); oputs(pathbuf);
+    oputs(" size="); oputdec(info.size);
+    oputs(" erasesize="); oputdec(info.erasesize);
+    oputs(" filesize="); oputdec((u32)size); oputs("\n");
+    oflush();
+
+    for (done = 0; done < size; done += (long)info.erasesize) {
+        ei.start = (u32)done;
+        ei.length = info.erasesize;
+        if (sys_ioctl(fd, MEMERASE, &ei) < 0) {
+            oputs("MEMERASE failed at "); oputdec((u32)done); oputs("\n"); oflush();
+            sys_close(fd); sys_close(sfd); return 1;
+        }
+    }
+    oputs("erased "); oputdec((u32)size); oputs("\n");
+
+    /* write */
+    if (sys_lseek(fd, 0, SEEK_SET) < 0) { errputs("lseek failed"); sys_close(fd); sys_close(sfd); return 1; }
+    if (sys_lseek(sfd, 0, SEEK_SET) < 0) { errputs("lseek failed"); sys_close(fd); sys_close(sfd); return 1; }
+    done = 0;
+    while (done < size) {
+        long want = size - done;
+        long r, off = 0;
+        if (want > (long)sizeof(buf)) want = (long)sizeof(buf);
+        r = sys_read(sfd, buf, want);
+        if (r <= 0) { errputs("short read from image"); sys_close(fd); sys_close(sfd); return 1; }
+        while (off < r) {
+            long w = sys_write(fd, buf + off, r - off);
+            if (w <= 0) { errputs("write failed"); sys_close(fd); sys_close(sfd); return 1; }
+            off += w;
+        }
+        done += r;
+    }
+    oputs("wrote "); oputdec((u32)done); oputs("\n");
+    oflush();
+
+    /* read-back verify: re-read file and flash side by side and compare */
+    if (sys_lseek(fd, 0, SEEK_SET) < 0 || sys_lseek(sfd, 0, SEEK_SET) < 0) {
+        errputs("lseek failed"); sys_close(fd); sys_close(sfd); return 1;
+    }
+    done = 0;
+    while (done < size) {
+        long want = size - done, got = 0, got2 = 0;
+        if (want > (long)sizeof(vbuf)) want = (long)sizeof(vbuf);
+        while (got < want) {
+            long r = sys_read(sfd, buf + got, want - got);
+            if (r <= 0) break;
+            got += r;
+        }
+        while (got2 < want) {
+            long r = sys_read(fd, vbuf + got2, want - got2);
+            if (r <= 0) break;
+            got2 += r;
+        }
+        if (got != want || got2 != want) {
+            errputs("verify FAILED (short read)"); sys_close(fd); sys_close(sfd); return 1;
+        }
+        {
+            long i;
+            for (i = 0; i < want; i++) {
+                if (buf[i] != vbuf[i]) {
+                    oputs("verify FAILED at offset ");
+                    oputdec((u32)(done + i)); oputs("\n"); oflush();
+                    sys_close(fd); sys_close(sfd);
+                    return 1;
+                }
+            }
+        }
+        done += want;
+    }
+    oputs("verify=ok\nstatus=written\n");
+    oflush();
+    sys_close(fd);
+    sys_close(sfd);
+    return 0;
+}
+
+/* ---- tiny HTTP/CGI frontend ---------------------------------------------
+ * Serves the same API the browser UI talks to.  Everything is done here (no
+ * shell applets, no CGI shell quirks): the CGI on the web server is a 2-line
+ * shim that exec()s `sbflash www`.
+ *   GET  /cgi-bin/api?cmd=status|parts|env|envset|backup|flash|log|reboot
+ *   POST /cgi-bin/api?cmd=upload      (raw body = firmware image)
+ */
+static int file_read_all(const char *path, u8 *dst, int max)
+{
+    int fd = (int)sys_open(path, O_RDONLY);
+    int got = 0;
+    if (fd < 0) return -1;
+    while (got < max - 1) {
+        long r = sys_read(fd, dst + got, max - 1 - got);
+        if (r <= 0) break;
+        got += (int)r;
+    }
+    dst[got] = 0;
+    sys_close(fd);
+    return got;
+}
+
+/* find "key:" (or "key=") and copy the value up to a space/newline */
+static int pick(const char *text, const char *key, char *out, int max)
+{
+    int i, k;
+    for (i = 0; text[i]; i++) {
+        if (i && text[i - 1] != '\n') continue;
+        for (k = 0; key[k] && text[i + k] == key[k]; k++) ;
+        if (key[k]) continue;
+        {
+            int j = i + k, o = 0;
+            while (text[j] == ' ' || text[j] == ':' || text[j] == '\t' || text[j] == '=') j++;
+            while (text[j] && text[j] != '\n' && text[j] != ' ' && o < max - 1) out[o++] = text[j++];
+            out[o] = 0;
+            return o;
+        }
+    }
+    if (max) out[0] = 0;
+    return -1;
+}
+
+static void hdr(const char *type, const char *extra)
+{
+    oputs("Content-Type: "); oputs(type); oputs("\r\n");
+    if (extra) { oputs(extra); oputs("\r\n"); }
+    oputs("Cache-Control: no-store\r\n\r\n");
+}
+
+static int hexval(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* value of ?key=... from a query string, percent-decoded */
+static int qs_value(const char *qs, const char *key, char *out, int max)
+{
+    int i, k, o = 0;
+    if (!qs) { if (max) out[0] = 0; return -1; }
+    for (i = 0; qs[i]; i++) {
+        if (i && qs[i - 1] != '&') continue;
+        for (k = 0; key[k] && qs[i + k] == key[k]; k++) ;
+        if (key[k] || qs[i + k] != '=') continue;
+        i += k + 1;
+        while (qs[i] && qs[i] != '&' && o < max - 1) {
+            if (qs[i] == '%' && hexval(qs[i + 1]) >= 0 && hexval(qs[i + 2]) >= 0) {
+                out[o++] = (char)(hexval(qs[i + 1]) * 16 + hexval(qs[i + 2]));
+                i += 3;
+            } else if (qs[i] == '+') { out[o++] = ' '; i++; }
+            else out[o++] = qs[i++];
+        }
+        out[o] = 0;
+        return o;
+    }
+    if (max) out[0] = 0;
+    return -1;
+}
+
+static void cmd_status(void)
+{
+    char tmp[256], v[96];
+    int n;
+    hdr("text/plain", 0);
+    n = file_read_all("/etc/versions", (u8 *)tmp, sizeof(tmp));
+    if (n > 0 && pick(tmp, "VERSION", v, sizeof(v)) > 0) {
+        oputs("version="); oputs(v); oputs("\n");
+    } else {
+        oputs("version=1.0.6.14\n");
+    }
+    n = file_read_all("/proc/version", (u8 *)tmp, sizeof(tmp));
+    if (n > 0) {
+        int i;
+        for (i = 0; i < n && tmp[i] != '\n' && i < 80; i++) tmp[i] = tmp[i];
+        tmp[i] = 0;
+        oputs("kernel="); oputs(tmp); oputs("\n");
+    }
+    n = file_read_all("/proc/uptime", (u8 *)tmp, sizeof(tmp));
+    if (n > 0 && pick(tmp, "", v, sizeof(v)) >= 0) { /* fallthrough */ }
+    if (n > 0) {
+        int i = 0;
+        while (tmp[i] && tmp[i] != '.' && tmp[i] != ' ') i++;
+        tmp[i] = 0;
+        oputs("uptime="); oputs(tmp); oputs(" 秒\n");
+    }
+    n = file_read_all("/proc/meminfo", (u8 *)tmp, sizeof(tmp));
+    if (n > 0) {
+        char tot[24], fre[24];
+        if (pick(tmp, "MemTotal", tot, sizeof(tot)) > 0 &&
+            pick(tmp, "MemFree", fre, sizeof(fre)) > 0) {
+            oputs("mem="); oputs(tot); oputs(" kB 总 / "); oputs(fre); oputs(" kB 空闲\n");
+        }
+    }
+    {
+        int part = find_mtd("env1");
+        long size;
+        if (part < 0) part = 1;
+        size = env_read(part, envbuf);
+        if (size > 0) {
+            long i;
+            for (i = ENV_HDR; i < size && envbuf[i]; i += slen((const char *)envbuf + i) + 1) {
+                if (envbuf[i] == 'A' && envbuf[i + 1] == 'C' && envbuf[i + 2] == 'T') {
+                    const char *e = (const char *)envbuf + i;
+                    if (e[0] == 'A' && e[8] == '=') {
+                        oputs("actimage="); oputs(e + 9); oputs("\n");
+                    }
+                }
+                if (envbuf[i] == 'i' && envbuf[i + 1] == 'p' && envbuf[i + 2] == 'a') {
+                    const char *e = (const char *)envbuf + i;
+                    if (e[0] == 'i' && e[6] == '=') { oputs("ip="); oputs(e + 7); oputs("\n"); }
+                }
+            }
+        }
+    }
+    oputs("mtd=");
+    {
+        int n2 = file_read_all("/proc/mtd", (u8 *)tmp, sizeof(tmp));
+        int lines = 0, i;
+        for (i = 0; i < n2; i++) if (tmp[i] == '\n') lines++;
+        oputdec((u32)lines);
+    }
+    oputs(" 个分区\n");
+}
+
+static void cmd_parts(void)
+{
+    char tmp[1024];
+    int n = file_read_all("/proc/mtd", (u8 *)tmp, sizeof(tmp));
+    int i = 0;
+    hdr("text/plain", 0);
+    while (i < n) {
+        int j = i;
+        while (j < n && tmp[j] != '\n') j++;
+        if (j > i && tmp[i] == 'm' && tmp[i + 1] == 't' && tmp[i + 2] == 'd') {
+            int k = i + 3, num = 0;
+            while (k < j && tmp[k] >= '0' && tmp[k] <= '9') num = num * 10 + (tmp[k++] - '0');
+            oputdec((u32)num); oputc('|');
+            /* name is between the first '"' and the next '"' */
+            {
+                int a = i;
+                while (a < j && tmp[a] != '"') a++;
+                a++;
+                {
+                    int b = a;
+                    while (b < j && tmp[b] != '"') b++;
+                    while (a < b) oputc(tmp[a++]);
+                }
+            }
+            oputs("|");
+            /* size: second field after the colon */
+            {
+                int a = i;
+                while (a < j && tmp[a] != ':') a++;
+                a++;
+                while (a < j && tmp[a] == ' ') a++;
+                while (a < j && tmp[a] != ' ') oputc(tmp[a++]);
+            }
+            oputs("\n");
+        }
+        i = j + 1;
+    }
+}
+
+static int do_www(const char *qs, const char *method, const char *clen)
+{
+    char cmd[24], slot[8], part[16];
+
+    qs_value(qs, "cmd", cmd, sizeof(cmd));
+    if (!cmd[0]) { hdr("text/plain", 0); oputs("ok=1\n"); return 0; }
+
+    if (streq(cmd, "status")) { cmd_status(); oflush(); return 0; }
+
+    if (streq(cmd, "parts")) { cmd_parts(); oflush(); return 0; }
+
+    if (streq(cmd, "env")) { hdr("text/plain", 0); return do_envget(); }
+
+    if (streq(cmd, "envset") || streq(cmd, "envunset")) {
+        char k[96], v[256];
+        qs_value(qs, "k", k, sizeof(k));
+        if (!k[0]) { hdr("text/plain", 0); oputs("ok=0\nerror=missing k\n"); oflush(); return 0; }
+        if (streq(cmd, "envunset")) { hdr("text/plain", 0); oputs("ok=1\n");
+            do_envmod(k, "", 1); oflush(); return 0; }
+        qs_value(qs, "v", v, sizeof(v));
+        hdr("text/plain", 0);
+        oputs("ok=1\n");
+        do_envmod(k, v, 0);
+        oflush();
+        return 0;
+    }
+
+    if (streq(cmd, "backup")) {
+        int num;
+        qs_value(qs, "part", part, sizeof(part));
+        num = atoi_(part);
+        mkpath("/dev/mtd", num);
+        {
+            int fd = (int)sys_open(pathbuf, O_RDONLY);
+            struct mtd_info_user info;
+            long left;
+            if (fd < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=no such partition\n"); oflush(); return 0; }
+            if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return 0; }
+            hdr("application/octet-stream", "Content-Disposition: attachment; filename=mtd.bin");
+            oflush();
+            left = (long)info.size;
+            while (left > 0) {
+                long want = left < (long)sizeof(buf) ? left : (long)sizeof(buf);
+                long r = sys_read(fd, buf, want), off = 0;
+                if (r <= 0) break;
+                while (off < r) {
+                    long w = sys_write(1, buf + off, r - off);
+                    if (w <= 0) break;
+                    off += w;
+                }
+                left -= r;
+            }
+            sys_close(fd);
+            return 0;
+        }
+    }
+
+    if (streq(cmd, "upload")) {
+        int fd = (int)sys_open("/var/tmp/upload.bin", O_WRONLY | O_CREAT | O_TRUNC);
+        long want = atoi_(clen), got = 0;
+        if (fd < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=cannot create /var/tmp/upload.bin\n"); oflush(); return 0; }
+        while (got < want) {
+            long n = want - got;
+            long r;
+            if (n > (long)sizeof(buf)) n = (long)sizeof(buf);
+            r = sys_read(0, buf, n);
+            if (r <= 0) break;
+            {
+                long off = 0;
+                while (off < r) {
+                    long w = sys_write(fd, buf + off, r - off);
+                    if (w <= 0) break;
+                    off += w;
+                }
+            }
+            got += r;
+        }
+        sys_close(fd);
+        hdr("text/plain", 0);
+        if (got != want) { oputs("ok=0\nerror=short upload\n"); oflush(); return 0; }
+        {
+            int rc = do_verify("/var/tmp/upload.bin");
+            oflush();
+            if (rc != 0) { oputs("ok=0\nerror=verify failed\n"); oflush(); return 0; }
+        }
+        oputs("ok=1\nsize="); oputdec((u32)got); oputs("\nstatus=valid\n");
+        oflush();
+        return 0;
+    }
+
+    if (streq(cmd, "flash")) {
+        char nm[16];
+        int num, act_part = find_mtd("env1");
+        int i, act = -1;
+        qs_value(qs, "slot", slot, sizeof(slot));
+        if (!slot[0]) { hdr("text/plain", 0); oputs("ok=0\nerror=missing slot\n"); oflush(); return 0; }
+        nm[0] = 'U'; nm[1] = 'B'; nm[2] = 'F'; nm[3] = 'I';
+        nm[4] = slot[0];
+        nm[5] = 0;
+        if (!streq(slot, "1") && !streq(slot, "2")) {
+            hdr("text/plain", 0); oputs("ok=0\nerror=bad slot\n"); oflush(); return 0;
+        }
+        /* which slot is running? */
+        if (act_part < 0) act_part = 1;
+        {
+            long size = env_read(act_part, envbuf);
+            if (size > 0) {
+                for (i = ENV_HDR; i < size && envbuf[i]; i += slen((const char *)envbuf + i) + 1) {
+                    const char *e = (const char *)envbuf + i;
+                    if (e[0] == 'A' && e[1] == 'C' && e[2] == 'T' && e[3] == 'I' && e[8] == '=')
+                        act = e[9] - '0';
+                }
+            }
+        }
+        if (act == slot[0] - '0') {
+            hdr("text/plain", 0); oputs("ok=0\nerror=该镜像正在运行，请选另一份\n"); oflush(); return 0;
+        }
+        num = find_mtd(nm);
+        if (num < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=no such partition\n"); oflush(); return 0; }
+        hdr("text/plain", 0);
+        if (do_verify("/var/tmp/upload.bin") != 0) { oputs("ok=0\nerror=verify failed\n"); oflush(); return 0; }
+        oflush();
+        if (do_write(num, "/var/tmp/upload.bin") != 0) { oputs("ok=0\nerror=write failed\n"); oflush(); return 0; }
+        oflush();
+        if (do_envmod("ACTIMAGE", slot, 0) != 0) { oputs("ok=0\nerror=env failed\n"); oflush(); return 0; }
+        oputs("ok=1\n");
+        oflush();
+        return 0;
+    }
+
+    if (streq(cmd, "log")) {
+        char tmp[2048];
+        int n = file_read_all("/var/log/messages", (u8 *)tmp, sizeof(tmp));
+        hdr("text/plain", 0);
+        if (n <= 0) oputs("(no /var/log/messages; use the serial console for dmesg)\n");
+        else { oputs(tmp); oputs("\n"); }
+        oflush();
+        return 0;
+    }
+
+    if (streq(cmd, "reboot")) {
+        extern long sys_reboot_call(u32, u32, u32, u32);
+        hdr("text/plain", 0);
+        oputs("ok=1\nrebooting=1\n");
+        oflush();
+        sys_reboot_call(0xfee1dead, 672274793, 0x01234567, 0);
+        return 0;
+    }
+
+    hdr("text/plain", 0);
+    oputs("ok=0\nerror=unknown cmd\n");
+    oflush();
+    return 0;
+}
+
+long sys_reboot_call(u32 magic1, u32 magic2, u32 cmd, u32 arg)
+{
+    return sc4(SYS_reboot, (long)magic1, (long)magic2, (long)cmd, (long)arg);
+}
+
+/* ---- entry -------------------------------------------------------------- */
+int sbflash_main(int argc, char **argv);
+
+__attribute__((naked)) void _start(void)
+{
+    __asm__ volatile(
+        "mov  r0, sp\n\t"      /* argc at [sp]      */
+        "ldr  r1, [r0]\n\t"    /* argc              */
+        "add  r2, r0, #4\n\t"  /* argv = sp + 4     */
+        "mov  r0, r1\n\t"
+        "mov  r1, r2\n\t"
+        "bl   sbflash_main\n\t"
+        "mov  r7, #1\n\t"      /* exit(ret)         */
+        "svc  #0\n\t");
+}
+
+int sbflash_main(int argc, char **argv)
+{
+    crc_init();
+    if (argc < 2) {
+        errputs("usage: sbflash info | dump <n> <out> | verify <file> | "
+                "write <n> <file> | envget | envset <k> <v> | envunset <k> | "
+                "www <query> <method> <length>");
+        return 2;
+    }
+    if (streq(argv[1], "info")) return do_info();
+    if (streq(argv[1], "envget") && argc == 2) return do_envget();
+    if (streq(argv[1], "envset") && argc == 4) return do_envmod(argv[2], argv[3], 0);
+    if (streq(argv[1], "envunset") && argc == 3) return do_envmod(argv[2], "", 1);
+    if (streq(argv[1], "www"))
+        return do_www(argc > 2 ? argv[2] : "", argc > 3 ? argv[3] : "",
+                      argc > 4 ? argv[4] : "0");
+    if (streq(argv[1], "dump") && argc == 4) return do_dump(atoi_(argv[2]), argv[3]);
+    if (streq(argv[1], "verify") && argc == 3) return do_verify(argv[2]);
+    if (streq(argv[1], "write") && argc == 4) return do_write(atoi_(argv[2]), argv[3]);
+    errputs("bad usage");
+    return 2;
+}
