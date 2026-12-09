@@ -3,6 +3,11 @@
 芯片已经焊回板子，这一版**只需要替换 1 号固件槽（UBFI1）里的 3.1 MB 内容**，
 不碰 U-Boot、不碰环境变量块、不碰 nvram、不碰槽 2 的原厂固件。
 
+> **⚠ 先读第 2 节。** 你这块板子的 PSPU-Boot **没有"按任意键中断自动启动"这个窗口**
+> （提示串压根没编进固件，`main_loop` 把 `bootdelay` 解析完就丢掉了）。
+> 能不能用 TFTP 刷机，取决于第 2.1 节那 3 分钟能不能按出 `=>` 提示符；
+> 按不出来就走第 2.2 节：**SOIC-16 测试夹 + CH341A 在线写，同样不用拆焊**。
+
 | 项目 | 值 |
 |---|---|
 | 要烧的文件 | `firmware/puma5_ubfi-1.0.6.15.bin`（**TFTP 里必须改名成 `puma5_ubfi`**，名字写死在 U-Boot 环境变量 `UBFINAME1` 里） |
@@ -11,7 +16,8 @@
 | MD5 | `0ff7681a48757fd457afd1fd7d60dc16` |
 | CRC32 | `0x4d8322b1`（写完后在 U-Boot 里用 `crc32` 直接比对） |
 | 写入位置 | flash `0x00040000` 起（U-Boot 里的地址 `0x48040000`），长度 `0x2fdc00` |
-| 用时 | 约 **2 分钟**：TFTP 传输 6000 多块（十几秒）+ 擦除 48 个 64 KB 扇区（半分钟左右） |
+| 进提示符 | **本机没有**：没有 `Hit any key`、没有倒计时，按不出 `=>` → 见第 2 节（2.1 试空格，2.2 夹子在线写） |
+| 用时 | 约 **2 分钟**：TFTP 传输 6000 多块（十几秒）+ 擦除 59 个 64 KB 扇区（半分钟左右） |
 
 > 为什么不是整片 8 MB 镜像：整片里除了槽 1，其余区域（U-Boot / env / 槽 2 / nvram）
 > 都和你板子上现有的**逐字节相同**，U-Boot 又没法安全地重写它自己那一块。
@@ -64,19 +70,104 @@ Linux 用 `tftpd-hpa`（`TFTP_DIRECTORY=/srv/tftp`）。注意 Tftpd64 默认可
 
 ---
 
-## 2. 进 U-Boot 命令行
+## 2. 进 U-Boot 命令行 —— 先说结论：**这台机器的 U-Boot 没有可中断点**
 
-上电，串口里出现：
+以前的文档（以及网上大多数 SB6120 教程）都写"上电后 5 秒内按任意键停下自动启动"，
+**这个说法对你这块板子是错的**。串口日志里从来没有 `Hit any key to stop autoboot: 5` 这一行，
+因为这句提示根本没有被编译进固件。反汇编 `extracted/uboot-0x000000.bin` 得到的证据：
 
+| 检查项 | 结果 |
+|---|---|
+| 字符串 `Hit any key to stop autoboot` | **0 处**（整个 128 KB 里都没有） |
+| 字符串 `Press SPACE to abort autoboot` / `%d second(s)` | **0 处** —— 源码 `tnetc550.h` 里那段 `CONFIG_AUTOBOOT_KEYED` 的提示串没编进来 |
+| 倒计时用的格式串 `\b\b\b%2d` | **0 处** |
+| 字符串 `bootstopkey`（keyed autoboot 读的环境变量） | **0 处** —— keyed autoboot 的代码也没编进来 |
+| `main_loop` 里对 `bootdelay` 的处理 | `getenv("bootdelay")` → `simple_strtoul(s,0,10)`，**返回值直接被丢掉**，紧接着 `getenv("bootcmd")` → `run_command`；两者之间没有 `tstc`/`getc` 轮询，也没有延时循环 |
+
+也就是说启动流程是：上电 → 打 `PSPU-Boot 1.0.0.4m1` → **立刻**执行 `bootcmd`。没有倒计时，没有等待，没有按键窗口。
+（`=> ` 提示符和完整命令表确实还在二进制里，但正常启动路径走不到那里：`bootcmd` 是个
+`while itest.b 1 == 1` 的死循环，正常情况永远不返回；就算返回了，`main_loop` 也是再执行一条硬编码命令
+然后 `b .` 停在那里，不会进 `readline`。）
+
+自己复核一次（不用装任何工具）：
+
+```bash
+python3 - <<'EOF'
+d = open('extracted/uboot-0x000000.bin','rb').read()
+for k in (b'Hit any key', b'abort autoboot', b'second(s)', b'bootstopkey', b'%2d'):
+    print('%-16s %d 处' % (k.decode('latin1'), d.count(k)))
+EOF
+# Hit any key      0 处
+# abort autoboot   0 处
+# second(s)        0 处
+# bootstopkey      0 处
+# %2d              0 处
 ```
-PSPU-Boot 1.0.0.4m1 ...
-Hit any key to stop autoboot:  5
+
+### 2.1 最后一次尝试（值 3 分钟，且没有风险）
+
+反汇编也可能看错函数（厂商改过 `main.c`），所以值得花 3 分钟试一次——**但要注意：如果真是 keyed autoboot，
+停住它的是「空格」，不是回车、也不是 Ctrl-C**（`CONFIG_AUTOBOOT_STOP_STR " "`）：
+
+1. **先**让串口开始往板子灌空格，**再**上电（关键：窗口可能只有几百毫秒）：
+   * Windows（PuTTY/Tera Term）：按住空格键不放，同时给板子上电，保持 8 秒；
+   * Linux/macOS：
+     ```bash
+     # 另开一个终端，只发空格，别抢串口软件
+     stty -F /dev/ttyUSB0 115200 raw -echo
+     while :; do printf '        ' ; sleep 0.05 ; done > /dev/ttyUSB0
+     ```
+2. 8 秒内看到 `=>` 就成功 → **跳到第 3 节**。
+3. 看到 `*** ACTIMAGE = 1, will try to boot UBFI1 ...` 就说明窗口已经过去（或压根不存在），继续 2.2。
+
+> 不要指望"等内核 panic 之后再按键"：panic 之后 CPU 不再看串口，只能重新上电。
+
+### 2.2 进不去怎么办：**用 SOIC-16 测试夹在线写，不用拆焊**
+
+没有 U-Boot 提示符，就只有两条路：夹子在线写（下面），或者把芯片吹下来用编程器
+（接线见 [`docs/hardware.md`](hardware.md) §2.2，整片写命令见 [`docs/固件说明-编程器版.md`](固件说明-编程器版.md) 3.1–3.3）。
+在线写的好处是**不用动烙铁**，缺点是夹子必须夹稳、SoC 不能抢 SPI 总线。
+
+需要的：CH341A（**必须是 3.3 V 版本或已改 3.3 V 的**，5 V 直捅会伤芯片）+ SOP16 测试夹（1.27 mm 间距，
+300 mil）+ flashrom。板上 flash 是 **Spansion S25FL064A**（16 脚 SO 封装）。
+
+```bash
+# 1) 断电（板子完全不带电），夹上测试夹，注意 pin 1 方向（芯片丝印小圆点）
+flashrom -p ch341a_spi -c "S25FL064A" -r backup.bin      # 先整片读出，读不到就别往下做
+# 2) 整片写（这份镜像就是从你这块板子的原始 dump 改出来的，其余区域逐字节相同）
+flashrom -p ch341a_spi -c "S25FL064A" -w firmware/sb6120-web-1.0.6.15.bin
+# 3) 整片校验
+flashrom -p ch341a_spi -c "S25FL064A" -v firmware/sb6120-web-1.0.6.15.bin
 ```
 
-**在这 5 秒内按任意键**，得到提示符（`=>` 或 `PSPU-Boot=>`，两种写法都一样）。
-如果错过了也不要紧，等内核 panic 之后……不行，panic 会卡住，只能重新上电再来一次。
+* **读不出来 / 读出来全是 `FF` 或全 `00`**：SoC 还在抢总线。按 `docs/hardware.md` §2.2 把 **R362** 那个 ISP 点
+  对地短接（让 SoC 放弃 SPI），或者把板子按住复位不放，再重试。夹子接触不良也会这样，先压紧、缩短引线。
+* **只想写槽 1（3.1 MB）而不碰 U-Boot/env/nvram**：用 layout 只写一个区，
+  数据取自 `firmware/puma5_ubfi-1.0.6.15.bin`：
+  ```bash
+  cat > sb6120.layout <<'EOF'
+  00000000:0003ffff U-Boot
+  00040000:003effff UBFI1
+  003f0000:0079ffff UBFI2
+  007a0000:007fffff nvram
+  EOF
+  flashrom -p ch341a_spi -c "S25FL064A" -l sb6120.layout \
+           -i UBFI1:firmware/puma5_ubfi-1.0.6.15.bin \
+           -w firmware/sb6120-web-1.0.6.15.bin
+  ```
+  这条命令由 flashrom 的 region 机制保证只擦写 `UBFI1`。**万一它报错，就直接回到上一步整片写**
+  （整片里其余区域和现存内容逐字节相同，写回去等于没改）。
+* 写完上电，串口应当直接进内核并出现 `(none) login:` —— 判据和本文件第 6 节完全一样。
+* 没有 CH341A 但有 **USBJTAG NT**：`docs/hardware.md` §2.2 有 14 针接线和 `TSB6120.xml` 命令序列
+  （`flshdct 0` → `ldram 0` → `sprogram 0 800000` → `cmpram 0 800000`），同样是夹着写、不拆焊
+  （`docs/hardware.md` §2.2 也写了：板上没有引出标准 JTAG 排针，USBJTAG NT 走的就是 SPI ISP 这条路）。
 
-进去后先确认一下：
+> 下面第 3～9 节是"**如果侥幸进到了 `=>` 提示符**"才用得上的流程（TFTP 只写槽 1，最快最稳）。
+> 进不去就用 2.2，写完的效果和第 4～6 节完全一样。
+
+---
+
+**（以下接第 3 节）进到提示符后先确认一下环境：**
 
 ```
 => printenv ipaddr serverip ethaddr UBFINAME1
@@ -228,7 +319,7 @@ Kernel panic - not syncing: VFS: Unable to mount root fs on unknown-block(31,6)
 槽 2 里的原厂 1.0.6.12 **一个字节都没动**，所以：
 
 ```
-上电 → 5 秒内按任意键 → 
+上电 → 进到 => 提示符（第 2 节：本机大概率进不去）
 => setenv ACTIMAGE 2
 => saveenv
 => reset
@@ -237,12 +328,22 @@ Kernel panic - not syncing: VFS: Unable to mount root fs on unknown-block(31,6)
 就从槽 2 启动，机器回到原厂状态（网页恢复成 Motorola 蓝界面）。
 想再试槽 1：`setenv ACTIMAGE 1; saveenv; reset`。
 
+**但如果第 2 节进不去（本机的正常情况）**，就没有命令行可用，回滚只剩两条：
+
+* **夹子在线写**（第 2.2 节）：把当初读出来的 `backup.bin`（或 `SB6120.bin`）整片写回去，
+  `ACTIMAGE` 就在 env 里，跟着一起恢复成原始值；
+* 或者只把 env1 区（`0x20000-0x2FFFF`）恢复：`flashrom ... -i env1:...`，槽内容不动也能切回槽 2。
+
+别再依赖"上电按任意键切槽"——这台机器不存在那个时机。
+
 ---
 
 ## 8. 故障排查
 
 | 现象 | 原因 / 处理 |
 |---|---|
+| 上电后**根本看不到** `Hit any key` / 按什么都没反应 | 正常现象，本机没有中断点（第 2 节）。走 2.1 试空格，不行就 2.2 夹子在线写 |
+| `flashrom` 读出全 `FF`/全 `00`、或识别不到芯片 | 夹子没压紧 / SoC 抢总线。按 `docs/hardware.md` §2.2 把 ISP 点 R362 对地短接，或按住复位，再试 |
 | `TFTP error: 'File not found'` | 文件名不是 `puma5_ubfi`，或 TFTP 服务器根目录选错 |
 | `Retry count exceeded; starting again` | 网线/IP/防火墙。确认电脑网卡是 `192.168.100.2/24`、防火墙放行 UDP 69；这块 U-Boot **没有 `ping` 命令**，能不能通只能靠 `tftpboot` 试 |
 | `ERROR: TFTP server ... sent wrong block` | 服务器开了 option 协商（blksize）。换成本仓库的 `tools/tftp_server.py`，或关掉服务器的窗协商选项 |
