@@ -14,6 +14,29 @@
 
 ---
 
+## 0. 实施状态（截至当前提交）
+
+| 方案 | 状态 |
+|---|---|
+| **U-Boot 里跑 uBootKit（带 web 的 U-Boot）** | ❌ **没有实现，也不建议按原样做**（原因见 §2：1.2.0 无 TCP、分区只剩 21 KiB） |
+| **Linux 侧等价物（`ti_webserver` + CGI + `sbflash`）** | ✅ **已实现**，并已打进编程器固件（[`docs/固件说明-编程器版.md`](固件说明-编程器版.md)），代码在 [`device/`](../device/README.md) |
+| **重建一个"带 TCP/HTTP"的 U-Boot** | ⏳ 未开始；所有前置材料已收齐（见下） |
+
+重建 U-Boot 现在**有据可依**了：ARRIS TG862 的 PSP U-Boot 1.2.0 里就有
+`board/tnetc550/`（SB6120 的板级目录）、`cpu/arm1176/puma5/`、
+`include/configs/tnetc550.h`（767 行，`CFG_FLASH1_BASE=0x48000000` 正是本机 SPI flash 窗口），
+已归档到 [`docs/vendor-src/uboot-pspu-1.2.0/`](vendor-src/uboot-pspu-1.2.0/README.md)。
+但它的 `net/` 里**只有 bootp/tftp/nfs/rarp/sntp，没有 TCP，更没有 httpd**
+——要在 U-Boot 里提供网页，得从零写 TCP + HTTP 服务器，并同时裁掉别的功能腾出空间。
+
+### 如果一定要做，三档方案
+
+| 档 | 做什么 | 工作量 | 风险 |
+|---|---|---|---|
+| **L1** | 不改 U-Boot：Linux 里跑网页（**已交付**），U-Boot 挂了靠 UBFI2 回滚 + 编程器 | 0 | 无 |
+| **L2** | 用 `tnetc550` 源码重建一个 U-Boot（先不加网页），验证它能启动、能跑 `run update1`；体积量准后再决定加什么 | 3–5 天（含反复上板） | 中：刷 mtd0 失败只能编程器救 |
+| **L3** | 在 L2 基础上写最小 TCP（单连接、无拥塞控制）+ HTTP/1.0 + 上传/刷机接口，裁掉 bootp/rarp/nfs/sntp 腾空间 | 2–4 周 | 高：内存/栈约束、无 RTOS、调试只能靠串口 |
+
 ## 1. 那个 Web 页面到底是什么
 
 `uBootKit` = **跑在 U-Boot 里的 HTTP 服务器 + 前端页面**（`failsafe/` 目录），

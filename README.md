@@ -14,6 +14,7 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[device/README.md](device/README.md)** | **已实现**的 Linux 侧 Web 控制台 + `sbflash` 工具（校验/写入/备份/环境变量/网页 API） |
 | **[docs/使用指南.md](docs/使用指南.md)** | 端到端操作手册：备份 → 解包 → 改 rootfs → 重打包 → 刷入 → 回滚 → 装 Web 控制台 |
 | **[docs/tools.md](docs/tools.md)** | 工具用法、私有 squashfs 格式细节、往返验证结果 |
+| **[docs/vendor-src/uboot-pspu-1.2.0/](docs/vendor-src/uboot-pspu-1.2.0/README.md)** | TI PSP U-Boot 1.2.0 的 `board/tnetc550` + `cpu/arm1176/puma5` + 板级配置（重建 U-Boot 的依据） |
 | **[tools/emu_sbflash.py](tools/emu_sbflash.py)** | 用 Unicorn 在 PC 上跑 ARM 大端二进制（无硬件也能测 `sbflash`） |
 | **[docs/kernel.md](docs/kernel.md)** | 内核能不能换：为什么"只能用原厂内核"是过强的说法、TG862 提供的 Puma5 BSP、换内核的收益与代价 |
 | [analysis/bootscript.txt](analysis/bootscript.txt) | UBFI 里那份 7208 字节 U-Boot 启动脚本原文 |
