@@ -54,7 +54,8 @@ extracted/
 └── nvram/                    JFFS2 解包内容（prodset、校准数据、事件日志；**证书/私钥不纳入**，见其 README）
 ```
 
-厂商 GPL 源码副本（分析依据）在 `docs/vendor-src/`；参考用 Web UI 源码在 `docs/webui-ubootkit/`。
+厂商 GPL 源码副本（分析依据）在 `docs/vendor-src/`——其中 **`docs/vendor-src/linux-puma5/` 是 Puma5 内核 BSP**
+（`mach-avalanche` + 5 个 `avalanche/puma5` defconfig，来自 ARRIS TG862 的 GPL 发布）；参考用 Web UI 源码在 `docs/webui-ubootkit/`。
 
 ## 一句话结论
 

@@ -8,6 +8,8 @@
    在 ARRIS **TG862** 的 GPL 发布里（GitHub: `Fran2789/TG862_9.1.93D`），
    包含 `linux-2.6.39.3` 整棵树 + `arch/arm/mach-avalanche/ti_puma5/` +
    **`defconfig-puma5-puma5evm-BE-psp-uboot-squashfs`**（大端 + PSP-U-Boot + SquashFS，和 SB6120 的启动方式一模一样）。
+   **我已经把这两个目录（1.5 MB / 95 个文件）拷进本仓库**：
+   [`docs/vendor-src/linux-puma5/`](vendor-src/linux-puma5/README.md)。
 3. 所以准确的说法是：**"原厂 2.6.18 内核是唯一"即插即用"的；自己编内核可行，但要板级 bring-up。"**
 
 ---
@@ -92,13 +94,19 @@ SB6120 的开源包里没放内核，但 BSP 在另一台 Puma5 机器（TG862 �
 
 | 能力 | 现在 | 换 2.6.39 BSP 后 |
 |---|---|---|
-| **USB 主机**（U 盘/网卡/串口） | ❌ `# CONFIG_USB is not set`，只有 gadget | ✅ `USB_MUSB_HOST`（SoC 有 OTG，BSP 里有 `usbhost` defconfig）；**前提是把 USB D+/D- 引脚引出来**（板上有无 USB 口需实测） |
+| **USB 主机**（U 盘/网卡/串口） | ❌ `# CONFIG_USB is not set`，只有 gadget | ✅ **现成配置**：`defconfig-puma5-puma5evm-BE-psp-uboot-usbhost-squashfs` 里已经有 `CONFIG_USB=y` + `CONFIG_USB_MUSB_HOST=y` + `CONFIG_USB_STORAGE=y` + `CONFIG_SCSI/blk_dev_sd` + `CONFIG_VFAT_FS`（U 盘直接能挂）；**前提是把 USB D+/D- 引出来**（板上有无 USB 口需实测） |
 | **netfilter / NAT / iptables** | ❌ 未编 | ✅ 可以当"单口防火墙/旁路由"（只有 1 个网口，做不了多口路由） |
 | **EXT2/EXT4 / initramfs** | ❌ 只能 squashfs(只读)+jffs2 | ✅ 可写文件系统、initramfs、NFS 根 |
 | **USB gadget 网络（g_ether）** | ✅ 现在就有 | ✅ |
 | **更新的内核** | 2.6.18（2006 年） | 2.6.39（2011 年），更好一点的网络栈/驱动 |
 | **GPIO/I2C 用户态接口** | 无 sysfs GPIO | 仍不保证有（2.6.39 有 gpiolib，但要 BSP 里导出） |
 | DOCSIS 猫功能 | ✅ 原厂 | ❌ 放弃 |
+
+> 更正一处：我先前说"`usbhost` defconfig 其实没打开 USB"是**看错了文件**（那个 grep 跑在了
+> `...-uboot-squashfs` 上）。实际 `...-uboot-usbhost-squashfs` 里
+> `CONFIG_USB=y`、`CONFIG_USB_MUSB_HOST=y`、`CONFIG_USB_STORAGE=y`、`CONFIG_SCSI=y`、
+> `CONFIG_BLK_DEV_SD=y`、`CONFIG_VFAT_FS=y` 全都在 —— **USB 主机/U 盘支持是现成配置**。
+> 差异清单见 [`docs/vendor-src/linux-puma5/README.md`](vendor-src/linux-puma5/README.md)。
 
 **不换内核时，受限的其实只是"内核能力"**：
 USB 主机、netfilter、initramfs、可写根文件系统、新驱动。

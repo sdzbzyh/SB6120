@@ -188,7 +188,7 @@ U-Boot 的现有二进制**会自己认出容量并套用对应时序**，不需
 
 | 想要的 | 结论 | 依据 |
 |---|---|---|
-| USB 主机（U 盘、USB 网卡、USB 转串口） | ⚠️ 原厂内核**不行**，自编内核**可行** | 现用内核 `# CONFIG_USB is not set`，只有 gadget（`g_ether`）。SoC 的 MUSB 控制器支持 OTG，TG862 的 BSP 里就有 `defconfig-puma5-puma5evm-BE-psp-uboot-usbhost-squashfs`；但**该 defconfig 实际也没打开 `CONFIG_USB`**，要自己加 `CONFIG_USB=y` + `CONFIG_USB_MUSB_HOST=y`，并且板上要引出 D+/D- 与 5 V（本机无 USB 口，需实测 SoC 对应引脚）。见 `docs/kernel.md` |
+| USB 主机（U 盘、USB 网卡、USB 转串口） | ⚠️ 原厂内核**不行**，自编内核**可行** | 现用内核 `# CONFIG_USB is not set`，只有 gadget（`g_ether`）。SoC 的 MUSB 控制器支持 OTG，TG862 的 BSP 里就有现成配置 `defconfig-puma5-puma5evm-BE-psp-uboot-usbhost-squashfs`（`CONFIG_USB=y` + `USB_MUSB_HOST` + `USB_STORAGE` + `SCSI/blk_dev_sd` + `VFAT_FS`）。障碍只有硬件：本机无 USB 口，需把 D+/D- 与 VBUS 引出来（实测 SoC 对应引脚）。见 `docs/kernel.md` 与 `docs/vendor-src/linux-puma5/` |
 | SATA / MMC / SD / PCIe 设备 | ❌ | `# CONFIG_SCSI / MMC / ATA ... is not set`，硬件也没有 |
 | **I²C 从设备**（温度、EEPROM、RTC、OLED） | ✅ **可以** | `CONFIG_I2C=y`、`I2C_CHARDEV=y`、`I2C_AVALANCHE_CLOCK=400000`；用户态走 `/dev/i2c-N` + ioctl（自己用工具链编个 i2c-tools） |
 | **第二路串口**（RS232/RS485 转接） | ✅ **很可能** | `CONFIG_AVALANCHE_NUM_SER_PORTS=2`，控制台占 UART1，**UART0 (`0x08610E00`) 可能空闲**，需在板上找焊盘 |
@@ -258,6 +258,23 @@ U-Boot 的现有二进制**会自己认出容量并套用对应时序**，不需
    需要同步改 env 分区参数。
 4. **加 I²C 外设 / 第二路串口** → 让它变成"带壳的 Linux 采集器"，不需要动 flash。
 5. **不要**指望 SATA、无线网卡、OpenWrt；USB 主机在原厂内核下不可用，自编内核 + 引线才有可能（`docs/kernel.md`）。
+
+### 8.1 采购/备料清单
+
+只列**与本机脚位兼容**、且在第 4/5/6 章验证过的方向。具体批次参数（速度等级、温度等级）
+请对着厂商手册再核一次——下表只保证"型号族 + 封装/引脚数"对得上。
+
+| 用途 | 型号（族） | 封装 | 替换目标 | 备注 |
+|---|---|---|---|---|
+| 串口 | 3.3 V USB-TTL（CP2102/CH340，**必须 3.3 V**） | — | 调试口 | 加 2 颗 0 Ω 或直接短接 R271/R272 |
+| 内存 64 MB | **MT47H32M16**（512 Mb，x16 DDR2） | 84-ball FBGA | MT47H16M16BG-37E | 同族同脚位；速度等级不低于 −37E（DDR2-533 CL4），如 −25E/−3 |
+| 内存 128 MB | **MT47H64M16**（1 Gb，x16 DDR2） | 84-ball FBGA | 同上 | U-Boot 里有 1 Gb 的 EMIF 时序（第 4 章），但需实测 |
+| Flash 16 MB（首选） | **S25FL128P**（JEDEC 01 20 18） | SOIC-16 300 mil | S25FL064AIF | U-Boot `sf_info[]` 里就有，256 KB×64 扇区变体 |
+| Flash 16 MB（备选） | MX25L12805D / W25Q128BV / N25Q128 / M25P128 | SOIC-16 / WSON | 同上 | 都在 `sf_info[]` 表内（`docs/hardware.md` 第 5 章） |
+| 编程器 | CH341A + SOP8/SOP16 夹子，或 USBJTAG NT（`TSB6120.xml`） | — | 救砖 | 先确认 flash 是 SOP8 还是 SOP16 封装 |
+| 串行 flash 第二颗（可选） | 任意 `sf_info[]` 内型号 | — | 扩容 | 前提：SoC 第二路 CS 引到了焊盘（第 1.1 节） |
+
+不自备的：**SATA/PCIe/MMC/无线** —— 芯片本身没有这些控制器，任何零件都装不出来。
 
 ---
 
