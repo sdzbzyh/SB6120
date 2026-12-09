@@ -1,0 +1,686 @@
+UUUU
+3333
+UUUU
+3333
+LIST
+pP0b0
+0P0g0
+0,0g0
+P0b0
+@ 2C
+P2C0
+P0`0
+0P0c0
+P0b0
+ P0c0
+0P0b0
+P0a0
+0,0a0
+P0g0
+! C1!!
+WlTA
+setup_spi_xfer
+U-Boot 1.2.0 (Apr  3 2008 - 14:23:32)
+PSPU-Boot 1.0.0.4m1
+! B0c@
+2s"RR
+$b4C
+6S&r
+P:3*
+@%pF`g
+bwrV
+tfdGT$D
+fWvvF
+XDHex
+JuZTj7z
+\dLE<
+~6NU^t.
+gqr<
+$/o|
+f-=v
+mj>zjZ
+l6qnk
+IiGM>nw
+flash_real_protect
+sf_write
+sf_write_enable
+sf_read_status
+sf_erase_sector
+sf_unlock
+Usage:
+Unsupported operation '%s'
+0x%x
+evalval
+Unknown operator '%s'
+eval
+eval
+- return addition/subraction
+[*]value1 <op> [*]value2
+pc : [<%08lx>]    lr : [<%08lx>]
+sp : %08lx  ip : %08lx  fp : %08lx
+r10: %08lx  r9 : %08lx  r8 : %08lx
+r7 : %08lx  r6 : %08lx  r5 : %08lx  r4 : %08lx
+r3 : %08lx  r2 : %08lx  r1 : %08lx  r0 : %08lx
+Flags: %c%c%c%c
+  IRQs %s  FIQs %s  Mode %s%s
+Resetting CPU ...
+interrupt request
+fast interrupt request
+not used
+data abort
+prefetch abort
+software interrupt
+undefined instruction
+USER_26
+FIQ_26
+IRQ_26
+SVC_26
+UK4_26
+UK5_26
+UK6_26
+UK7_26
+UK8_26
+UK9_26
+UK10_26
+UK11_26
+UK12_26
+UK13_26
+UK14_26
+UK15_26
+USER_32
+FIQ_32
+IRQ_32
+SVC_32
+UK4_32
+UK5_32
+UK6_32
+ABT_32
+UK8_32
+UK9_32
+UK10_32
+UND_32
+UK12_32
+UK13_32
+UK14_32
+SYS_32
+Delay 1min: 
+done.
+Delay 10sec: 
+ Invalid Argument in function spi_xfer 
+ Xfer not complete for long time 
+ Xfer not complete for long time 
+spi_xfer failed in TX 
+spi_xfer failed in RX 
+Already setup_sfi_xfer done for cs = %d
+spi_set_clk_freq Failed
+Invalid argument passed for %s
+SPI Set up failed 
+ setup_spi_xfer FAILED for cs 3
+setup_spi_xfer FAILED for cs 2
+ setup_spi_xfer FAILED for cs 1
+ setup_spi_xfer FAILED for cs 0
+Spansion
+### ERROR ### Please RESET the board ###
+DRAM:  
+baudrate
+Flash: 
+ipaddr
+ethaddr
+loadaddr
+bootfile
+none
+%d.%d.%d.%d
+## Warning: gatewayip needed but not set
+bad length %d < %d
+invalid RARP header
+len bad %d < %d
+checksum bad
+ ICMP Host Redirect to 
+netretry
+once
+ARP Retry count exceeded; starting again
+gatewayip
+netmask
+vlan
+nvlan
+serverip
+*** ERROR: `serverip' not set
+*** ERROR: `ipaddr' not set
+*** ERROR: `ethaddr' not set
+Abort
+Bytes transferred = %ld (%lx hex)
+filesize
+fileaddr
+octet
+timeout
+File too large
+File has bad magic
+%02lX%02lX%02lX%02lX.img
+*** Warning: no boot file name; using '%s'
+TFTP from server 
+; our IP address is 
+; sending through gateway 
+Filename '%s'.
+ Size is 0x%x Bytes = 
+Load address: 0x%lx
+Loading: *
+Retry count exceeded; starting again
+ %lu MB received
+TFTP error: First block is not block 1 (%ld)
+Starting again
+done
+TFTP error: '%s' (%d)
+Starting again
+*** WARNING: %s is too long (%d - max: %d) - truncated
+BOOTP broadcast %d
+Host Name
+Root Path
+NIS Domain Name
+autoload
+RARP broadcast %d
+## Error: "%s" not defined
+## Command too long!
+** Too many args (max. %d) **
+Unknown command '%s' - try 'help'
+'bootd' recursion detected
+bootdelay
+bootcmd
+verify
+Bad magic number
+Bad header crc
+Bad data crc
+Bad image type
+Empty Script
+## Executing script at %08lx
+autoscr
+autoscr - run script from memory
+[addr] - run script starting at addr - A valid autoscr header must be present
+%-12s= 0x%08lX
+arch_number
+env_t
+boot_params
+DRAM bank
+-> start
+-> size
+ethaddr     =
+%c%02X
+ip_addr     = 
+baudrate    = %d bps
+bdinfo
+bdinfo  - print Board Info structure
+## Starting application at 0x%08lX ...
+## Application terminated, rc = 0x%lX
+go      - start application at address 'addr'
+addr [arg ...]
+    - start application at address 'addr'
+      passing 'arg' as arguments
+reset
+reset   - Perform RESET of the CPU
+Error: Bad gzipped data
+Error: gunzip out of data in header
+Error: inflateInit2() returned %d
+Error: inflate() returned %d
+   Image Name:   %.*s
+   Image Type:   
+RTEMS
+Unknown OS
+Invalid OS
+NetBSD
+Linux
+VxWorks
+U-Boot
+Nios-II
+Unknown Architecture
+Invalid CPU
+Alpha
+AVR32
+Intel x86
+IA64
+MIPS
+MIPS 64 Bit
+PowerPC
+IBM S390
+SuperH
+SPARC
+SPARC 64 Bit
+M68K
+Microblaze
+Nios
+Flat Device Tree
+Unknown Image
+Invalid Image
+Standalone Program
+Kernel Image
+RAMDisk Image
+Multi-File Image
+Firmware
+Script
+bzip2 compressed
+unknown compression
+uncompressed
+gzip compressed
+%s %s %s (%s)
+   Data Size:    %d Bytes = 
+   Load Address: %08x
+   Entry Point:  %08x
+   Contents:
+   Image %d: %8ld Bytes = 
+Image at %08lX:
+   Verifying Checksum ... 
+   Bad Data CRC
+## Checking Image at %08lx ...
+   Bad Magic Number
+   Bad Header Checksum
+## Booting image at %08lx ...
+Bad Magic Number
+Bad Header Checksum
+Bad Data CRC
+Unsupported Architecture 0x%x
+Standalone Application
+Wrong Image Type for %s command
+   XIP %s ... 
+   Uncompressing %s ... 
+GUNZIP ERROR - must RESET board to recover
+Unimplemented compression type %d
+autostart
+Can't boot image type %d
+bootargs
+## Transferring control to NetBSD stage-2 loader (at address %08lx) ...
+## Transferring control to RTEMS (at address %08lx) ...
+bootm
+bootm   - boot application image from memory
+[addr [arg ...]]
+    - boot application image stored in memory
+passing arguments 'arg ...'; when booting a Linux kernel,
+'arg' can be the address of an initrd image
+boot    - boot default, i.e., run 'bootcmd'
+bootd
+bootd   - boot default, i.e., run 'bootcmd'
+iminfo
+iminfo  - print header information for application image
+addr [addr ...]
+    - print header information for application image starting at
+      address 'addr' in memory; this includes verification of the
+      image contents (magic number, header and payload checksums)
+imls
+imls    - list all images found in flash
+    - Prints information about all images found at sector
+      boundaries in flash.
+List of available devices:
+%-8s %08x %c%c%c 
+coninfo
+coninfo - print console devices and information
+Error: end address not on sector boundary
+Error: end sector precedes start sector
+Error: start address not on sector boundary
+Error: cannot span across banks when they are mapped in reverse order
+%sProtected %d sectors
+Error: start and/or end address not on sector boundary
+Error: end address (0x%08lx) not in flash!
+%sProtect Flash Bank # %ld
+Bad sector specification
+%sProtect Flash Sectors %d-%d in Bank # %d
+bank
+Only FLASH Banks # 1 ... # %d supported
+missing or unknown FLASH type
+Bad address format
+Erased %d sectors
+Erase Flash Bank # %ld 
+Erase Flash Sectors %d-%d in Bank # %d 
+Bank # %ld: 
+flinfo
+flinfo  - print FLASH memory information
+    - print information for all FLASH memory banks
+flinfo N
+    - print information for FLASH memory bank # N
+erase
+erase   - erase FLASH memory
+start end
+    - erase FLASH from addr 'start' to addr 'end'
+erase start +len
+    - erase FLASH from addr 'start' to the end of sect w/addr 'start'+'len'-1
+erase N:SF[-SL]
+    - erase sectors SF-SL in FLASH bank # N
+erase bank N
+    - erase FLASH bank # N
+erase all
+    - erase all FLASH banks
+protect
+protect - enable or disable FLASH write protection
+on  start end
+    - protect FLASH from addr 'start' to addr 'end'
+protect on start +len
+    - protect FLASH from addr 'start' to end of sect w/addr 'start'+'len'-1
+protect on  N:SF[-SL]
+    - protect sectors SF-SL in FLASH bank # N
+protect on  bank N
+    - protect FLASH bank # N
+protect on  all
+    - protect all FLASH banks
+protect off start end
+    - make FLASH from addr 'start' to addr 'end' writable
+protect off start +len
+    - make FLASH from addr 'start' to end of sect w/addr 'start'+'len'-1 wrtable
+protect off N:SF[-SL]
+    - make sectors SF-SL writable in FLASH bank # N
+protect off bank N
+    - make FLASH bank # N writable
+protect off all
+    - make all FLASH banks writable
+Invalid data width specifier
+itest
+itest
+- return true/false on integer compare
+[.b, .w, .l, .s] [*]value1 <op> [*]value2
+## Switch baudrate to %d bps and press ENTER ...
+loady
+## Ready for binary (ymodem) download to 0x%08lX at %d bps...
+## Total Size      = 0x%08x = %d Bytes
+## Ready for binary (kermit) download to 0x%08lX at %d bps...
+## Binary (kermit) download aborted
+## Start Addr      = 0x%08lX
+## Switch baudrate to %d bps and press ESC ...
+loads_echo
+## Ready for S-Record download ...
+## First Load Addr = 0x%08lX
+## Last  Load Addr = 0x%08lX
+## Total Size      = 0x%08lX = %ld Bytes
+## S-Record download aborted
+loads
+loads   - load S-Record file over serial line
+[ off ]
+    - load S-Record file over serial line with offset 'off'
+loadb
+loadb   - load binary file over serial line (kermit mode)
+[ off ] [ baud ]
+    - load binary file over serial line with offset 'off' and baudrate 'baud'
+loady   - load binary file over serial line (ymodem mode)
+Base Address: 0x%08lx
+CRC32 for %08lx ... %08lx ==> %08lx
+Pattern %08lX  Writing...%12s
+Reading...
+Mem error @ 0x%08X: found %08lX, expected %08lX
+%08lx:
+ %08x
+ %04x
+ %02x
+Zero length ???
+Copy to Flash... 
+done
+word at 0x%08lx (0x%08lx) != word at 0x%08lx (0x%08lx)
+halfword at 0x%08lx (0x%04x) != halfword at 0x%08lx (0x%04x)
+byte at 0x%08lx (0x%02x) != byte at 0x%08lx (0x%02x)
+halfword
+byte
+Total of %ld %s%s were the same
+    
+md      - memory display
+[.b, .w, .l] address [# of objects]
+    - memory display
+mm      - memory modify (auto-incrementing)
+[.b, .w, .l] address
+    - memory modify, auto increment address
+nm      - memory modify (constant address)
+[.b, .w, .l] address
+    - memory modify, read and keep address
+mw      - memory write (fill)
+[.b, .w, .l] address value [count]
+    - write memory
+cp      - memory copy
+[.b, .w, .l] source target count
+    - copy memory
+cmp     - memory compare
+[.b, .w, .l] addr1 addr2 count
+    - compare memory
+crc32
+crc32   - checksum calculation
+address count [addr]
+    - compute CRC32 checksum [save at addr]
+base
+base    - print or set address offset
+    - print address offset for memory commands
+base off
+    - set address offset for memory commands to 'off'
+loop
+loop    - infinite loop on address range
+[.b, .w, .l] address number_of_objects
+    - loop on a set of addresses
+mtest
+mtest   - simple RAM test
+[start [end [pattern]]]
+    - simple RAM read/write test
+sleep
+sleep   - delay execution for some time
+    - delay execution for N seconds (N is _decimal_ !!!)
+hostname
+rootpath
+dnsip
+domain
+Automatic boot of image at addr 0x%08lX ...
+bootp
+bootp
+- boot image via network using BootP/TFTP protocol
+[loadAddress] [bootfilename]
+tftpboot
+tftpboot- boot image via network using TFTP protocol
+rarpboot
+rarpboot- boot image via network using RARP/TFTP protocol
+Saving Environment to %s...
+## Error: illegal character '=' in variable name "%s"
+stdin
+stdout
+stderr
+Can't delete "%s"
+## Baudrate %d bps not supported
+## Error: environment overflow, "%s" deleted
+setenv
+ ** Abort
+Environment size: %d/%d bytes
+printenv
+printenv- print environment variables
+    - print values of all environment variables
+printenv name ...
+    - print value of environment variable 'name'
+setenv  - set environment variables
+name value ...
+    - set environment variable 'name' to 'value ...'
+setenv name
+    - delete environment variable 'name'
+saveenv
+saveenv - save environment variables to persistent storage
+run     - run commands in an environment variable
+var [...]
+    - run the commands in the environment variable(s) 'var'
+- No help available.
+Unknown command '%s' - try 'help' without arguments for list of all known commands
+version
+version - print monitor version
+echo
+echo    - echo args to console
+[args..]
+    - echo args to console; \c suppresses newline
+test
+test    - minimal test like /bin/sh
+[args..]
+    - test functionality
+exit
+exit    - exit script
+    - exit functionality
+help
+help    - print online help
+[command ...]
+    - show help information (for 'command')
+'help' prints online help for the monitor commands.
+Without arguments, it prints a short usage message for all commands.
+To get detailed help information for specific commands you can type
+'help' with one or more command names as arguments.
+?       - alias for 'help'
+In:    
+No input devices available!
+Out:   
+No output devices available!
+Err:   
+No error devices available!
+Cannot initialize the list of devices!
+serial
+*** Warning - bad CRC, using default environment
+*** Warning - some problems detected reading environment; recovered successfully
+Erasing Flash...
+Writing to Flash... 
+Flash
+Timeout writing to Flash
+Flash not Erased
+Can't write to protected Flash sectors
+Outside available Flash
+Start and/or end address not on sector boundary
+Unknown Vendor of Flash
+Unknown Type of Flash
+General Flash Programming Error
+%s[%d] FIXME: rc=%d
+flash.c
+HUSH_VERSION
+0.01
+ERROR : memory not allocated
+syntax error
+*?[\
+ERROR: There is a global environment variable with the same name.
+%s: readonly variable
+\$'"
+;&|#
+;$&|
+exit not allowed from main input shell.
+<INTERRUPT>
+Unknown command '%s' - try 'help' or use 'run' command
+then
+elif
+else
+while
+until
+done
+Block sequence error
+Unknown error
+Can't access file
+Sorry, zModem not available yet
+Timed out
+End of file
+Cancelled
+Invalid framing
+CRC/checksum error
+Cksum
+xyzModem - %s mode, %d(SOH)/%d(STX)/%d(CAN) packets, %d retries
+%2ld
+.%ld
+ %cB%s
+0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ
+0123456789abcdefghijklmnopqrstuvwxyz
+<NULL>
+unknown compression method
+invalid window size
+invalid reserved bit
+incorrect header check
+invalid block type
+invalid stored block lengths
+too many length or distance symbols
+oversubscribed dynamic bit lengths tree
+incomplete dynamic bit lengths tree
+invalid bit length repeat
+oversubscribed literal/length tree
+incomplete literal/length tree
+invalid distance code
+invalid literal/length code
+incorrect data check
+0.95P
+stream end
+file error
+stream error
+data error
+insufficient memory
+buffer error
+Error in function %s Sector num %d  exceding FLASH Max sectors %d
+rc = %d
+Spansion Serial Flash FLASH_S25FL064A
+Spansion Serial Flash FLASH_S25FL128P
+ST/Numonyix Serial Flash FLASH_M25P128
+Unknown Chip Type
+  Size: %ld MB in %d Sectors
+  Sector Start Addresses:
+ (RO)
+     
+ %08lX%s
+Serial Flash  Read JEDEC Failed 
+In function %s Invalid argument
+spi_write_then_read failed in function %s
+sf_read_status failed
+SERIAL FLASH  BUSY
+- missing
+- no sectors to erase
+sf_wait_till_ready failed in function %s
+sf_write_enable failed in function %s
+ sf_erase_sector failed for sector = %d address = 0x%x
+Serial Flash Sector %d address = 0x%x is Locked can't be Erased
+In function %s invalid argumnet len
+In function invalid argumnet to or len
+Function %s Line %d sf_wait_till_ready failed
+ sf_write_enable failed in Function %s
+In Function %s spi_write_then_read failed returned %d
+ spi_write_then_read failed  Partial write done retlen = %d len = %d
+Serial Flash Read JEDEC Failed 
+Found SPANSION Flash 
+Spansion Read JEDEC Failed 
+ERROR Found Spansion Flash but size UNKNOWN 
+Found ST/Numonyix Flash 
+ERROR Found ST/Numonyix Flash but size UNKNOWN
+ Unknown Flash 
+Unknown Serial Flash
+ Read Status Failed in %s
+ Spansion Flash Busy in function %s
+error Writing SERAIL FLASH STATUS REG 
+In function  %s write_status_reg failed
+Flash not Unlocked 
+*** Warning: 'ethaddr' not set! ***
+Using default ->  aa:bb:cc:00:11:22
+*** Error invalid mac address format 'bia'! ***
+Use format xx:xx:xx:xx:xx:xx 
+Emac %d: Inactive
+Tx Buffer Descriptors Exhausted
+ERROR: Tx timed out
+FATAL ERROR: This HwPktOpen() only supports 1 instance
+FATAL ERROR: This HwPktClose() only supports 1 instance
+Error %d blocks requested, %d blocks available
+Could not Malloc RCB block
+HwPktInit () Failed.
+HwPktOpen () Failed.
+Link TIMEOUT.
+aabbcc001122
+## Loading Ramdisk Image at %08lx ...
+No Linux ARM Ramdisk Image
+Starting kernel ...
+        
+bootargs=root=/dev/mtdblock5 mtdparts=physmap-flash.0:512k(U-Boot)ro,256K(env1),256K(env2),0x40000(script),0x140000(Kernel),0x140000(RootFileSystem),5M@1M(UBFI1),5M(UBFI2) console=ttyS0,38400n8 ethaddr0=${ethaddr}
+bootcmd=while itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIADDR2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADDR1}; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgname is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save updated ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;exit;done;
+bootdelay=3
+baudrate=38400
+ipaddr=192.168.100.1
+serverip=192.168.100.2
+gatewayip=192.168.100.2
+netmask=255.255.255.0
+UBFIADDR1=0x48040000
+LOADADDR=0
+UBFINAME1=bootImage1
+UBFIADDR2=0x483F0000
+UBFINAME2=bootImage2
+ACTIMAGE=1
+sdelay=3
+update1=tftpboot 0x80000100 ${UBFINAME1} && protect off ${UBFIADDR1} +${filesize} && erase ${UBFIADDR1} +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} ${UBFIADDR1} ${filesize} && protect on ${UBFIADDR1} +${filesize} && sleep ${sdelay} && setenv ACTIMAGE 1 && saveenv
+update2=tftpboot 0x80000100 ${UBFINAME2} && protect off ${UBFIADDR2} +${filesize} && erase ${UBFIADDR2} +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} ${UBFIADDR2} ${filesize} && protect on ${UBFIADDR2} +${filesize} && sleep ${sdelay} && setenv ACTIMAGE 2 && saveenv
+update_uboot=tftpboot 0x80000100 u-boot.bin && protect off 0x48000000 +${filesize} && erase 0x48000000 +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} 0x48000000 ${filesize} && protect on 0x48000000 +${filesize}
+update_uimage=tftpboot 0x80000100 uImage && protect off ${UBFIADDR1} +${filesize} && erase ${UBFIADDR1} +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} ${UBFIADDR1} ${filesize} && protect on ${UBFIADDR1} +${filesize}
+update_sqfs=tftpboot 0x80000100 sqfs.img && protect off ${UBFIADDR2} +${filesize} && erase ${UBFIADDR2} +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} ${UBFIADDR2} ${filesize} && protect on ${UBFIADDR2} +${filesize}
+erase_env=protect off 1:2-3 && erase 1:2-3 && protect on 1:2-3
+netretry=no
+ubootpartsize=0x20000
+envpartsize=0x10000
+(((((
+AAAAAA
+BBBBBB
+UUUT

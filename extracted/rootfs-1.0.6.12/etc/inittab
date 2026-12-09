@@ -1,0 +1,17 @@
+#
+tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console
+
+# Start an "askfirst" shell on the console (whatever that may be)
+#tts/0::askfirst:-/bin/sh
+
+# cqvds00010743 S
+# calibration needs the cli and can't start one if this one is running
+#tts/0::respawn:/bin/sh /etc/scripts/start_cli.sh > /dev/console 2> /dev/console
+tts/0::askfirst:-/bin/sh
+# cqvds00010743 E
+
+# Stuff to do before rebooting
+#::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -l /nvram /var /sys
+null::shutdown:ifconfig usb0 down 2> /dev/null
+#::shutdown:/sbin/swapoff -a

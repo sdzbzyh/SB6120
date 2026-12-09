@@ -1,9 +1,4 @@
-# extracted artifacts (regenerate with tools/*.py)
-out/
-rootfs/
-rootfs-*/
-*_rootfs/
-vmlinux*.bin
-zImage
-*.sqfs
-*.jffs2
+# 临时/可再生成的中间目录（用 tools/*.py 随时重造）
+/out/
+/scratch/
+/node_modules/

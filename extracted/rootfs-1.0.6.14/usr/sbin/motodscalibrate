@@ -1,0 +1,4 @@
+#!/bin/sh -x
+echo "1" > /var/tmp/calc_status
+cli < /var/tmp/calc_script 
+echo "3" > /var/tmp/calc_status

@@ -1,0 +1,140 @@
+#! /bin/sh
+#
+# rcS           Call all S??* scripts in /etc/rcS.d in
+#               numerical/alphabetical order.
+#
+# Version:      @(#)/etc/init.d/rcS  2.76  19-Apr-1999  miquels@cistron.nl
+#
+trap "" SIGHUP
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+runlevel=S
+prevlevel=N
+umask 022
+export PATH runlevel prevlevel
+
+#
+#       Trap CTRL-C &c only in this shell so we can interrupt subprocesses.
+#
+trap ":" INT QUIT TSTP
+
+mount -n /proc
+mount /var
+mount /sys
+mount /dev
+mkdir /dev/pts
+mount /dev/pts
+
+(cd /; tar xf var.tar)
+
+# setup local interface
+/sbin/ifconfig lo 127.0.0.1
+
+# If using hotplug, need to use udev
+if test -f /proc/sys/kernel/hotplug
+then 
+    echo "/sbin/udev" > /proc/sys/kernel/hotplug
+fi
+
+# If hwclock program is present, sync the system time with RTC time
+if test -f /sbin/hwclock
+then
+    udevstart 
+    /sbin/hwclock -s
+fi
+
+udevstart
+
+# Mount the NVRAM partition
+# Get the mtdblock
+#   /proc/mtd line is : "mtdnnnn: ... dev"
+#   grep nvram /proc/mtd --> gets the line with nvram
+#   cut -f1 -d: --> gets 1st field with delimiter : --> mtdnnnn 
+#   cut -c4- --> from char 4 till end of line --> mtdblock number
+nvrammtd=`grep nvram /proc/mtd | cut -f1 -d: | cut -c4- `
+if [ ! -z $nvrammtd ]; then
+    mount -t jffs2 /dev/mtdblock$nvrammtd /nvram
+fi
+
+# Setup hostname
+echo "DOCSIS 3.0 Cable Modem" > /proc/sys/kernel/hostname
+
+echo -e "\n\n========================================================"
+echo "TI DSDK release 1.0.6.14"
+echo "Build date: Thursday, March 06 2014, 15:26:38"
+echo "Copyright (c) 2006 - 2010 Texas Instruments Incorporated"
+echo -e "========================================================\n\n"
+
+if test -f /nvram/0/sys_setup.sh
+then
+    # Start alternative system start up
+    source /nvram/0/sys_setup.sh
+else 
+    # Start default system start up
+    
+    # Disable low priority prints from the Kernel
+    echo 5 > /proc/sys/kernel/printk
+    
+    # Setup IPv6 default parameters
+    echo 0 > /proc/sys/net/ipv6/conf/default/autoconf
+    echo 0 > /proc/sys/net/ipv6/conf/default/dad_transmits
+    echo 0 > /proc/sys/net/ipv6/conf/default/accept_ra
+    echo 0 > /proc/sys/net/ipv6/conf/default/accept_redirects
+    echo 0 > /proc/sys/net/ipv6/conf/default/router_solicitations
+    
+    # Start ICC service
+    if test -f /usr/sbin/iccctl
+    then
+        /usr/sbin/iccctl start
+    fi
+fi
+
+# Validity checks - Automatically find and run all check files
+check_files=`ls -1 /etc/scripts/*_check.sh` 2> /dev/null
+
+# Run all check scripts in /etc/init.d/scripts.
+# The rcS will monitor the return values of the check scripts,
+# Where 0 is ok, 1 to run CLI and reboot, 2 to reboot only.
+for curfile in $check_files
+do
+    $curfile
+
+    # Test return values
+    case $? in
+        "1") watchdog_rt -t 15 /dev/watchdog; cli && reboot;;
+        "2") reboot;;
+    esac
+done
+
+# cqvds00010743 S
+# cqvds00008113 S 
+# boot in test mode instead of application mode if desired
+if test -f /nvram/1/run_moto_dbg
+then
+  cat /nvram/1/run_moto_dbg
+  /nvram/1/run_moto_dbg &
+  exit
+fi
+# cqvds00008113 E
+# cqvds00010743 E
+
+
+# Start up
+if test -f /usr/sbin/nvread
+then
+    enable_startup=`nvread 0.0.2 long`   
+    if [ $enable_startup -ne 0 ]; then \
+        startup_file=`nvread 0.0.1 str`; \
+    fi
+else
+    startup_file=
+fi
+
+# If startup is disabled, run the watchdog manually
+if [ -z $startup_file ]; then
+    exec watchdog_rt -t 15 /dev/watchdog
+else
+    # Run the startup file
+    exec $startup_file
+fi
+

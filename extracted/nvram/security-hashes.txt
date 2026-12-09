@@ -1,0 +1,5 @@
+# 未纳入版本库的敏感文件（仅记录指纹，便于日后核对）
+1/security/cm_cert.cer          807 B  sha256 59020856e731124fdb82a9c23dc4a74490fe0cfc878d90adf7d3d77f90a41ef8
+1/security/cm_key_prv.bin       672 B  sha256 ec07e73e4e6755b8101b003467e92a3e9d76071496b76c3044fc737265e38810
+1/security/download/dl_cm_cert.cer    807 B  sha256 59020856e731124fdb82a9c23dc4a74490fe0cfc878d90adf7d3d77f90a41ef8
+1/security/download/dl_cm_key_priv.bin    672 B  sha256 ec07e73e4e6755b8101b003467e92a3e9d76071496b76c3044fc737265e38810
