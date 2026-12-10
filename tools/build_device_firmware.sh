@@ -100,6 +100,14 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 也就是 KERN_NOTICE 及更严重的消息全部打到串口 —— 这是刷屏的头号嫌疑。
          # 延迟 25 秒是为了让 DSDK 的初始化消息（最有诊断价值的那段）照常可见。
          b"( sleep 25; echo 3 > /proc/sys/kernel/printk ) >/dev/null 2>&1 &\n"
+         # 控制台自愈：真机上 ttyS0 会在两次 30 秒巡檢之间被打回 raw
+         # （lflag 0x8a3b -> 0x8a30，echo/icanon 全关），于是按键不回声、
+         # 但 shell 仍然能收到行 —— 用户看到的就是“回车出 #，敲字符没反应”。
+         # 这里改成 5 秒一次，并把每次检测到 raw 的时刻记进 /var/log/ttyraw.log。
+         b"( while :; do\n"
+         b"    sleep 5\n"
+         b"    /usr/sbin/sbflash tty set 2>&1 | grep -a \"echo=OFF\" >> /var/log/ttyraw.log\n"
+         b"  done ) >/dev/null 2>&1 &\n"
          # 静音：/dev/null 一定自己建（r4 的教训：早起的 rcS 时代 /dev/null 可能不存在，
          # 重定向失败会让整条 inittab 项不执行 -> rcS 直接不跑，网页全灭）。
          # 从这里往下 rcS（随后被 exec $startup_file 取代）及其所有子进程的

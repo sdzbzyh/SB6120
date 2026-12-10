@@ -31,22 +31,16 @@ echo; echo "===== printk (kernel console level) ====="
 cat /proc/sys/kernel/printk 2>/dev/null
 echo; echo "===== /dev (mtd + console) ====="
 ls -l /dev/mtd? /dev/mtdblock? /dev/console /dev/tts/0 2>&1
-echo; echo "===== who has the console open (fd scan) ====="
-# 2.6.18 内核没开 CONFIG_TASK_IO_ACCOUNTING 时根本没有 /proc/<pid>/io，
-# 用 write_bytes 差值找刷屏源必然一无所获（r10 真机这一节为空正是此因）。
-# 改看 fd：谁的 stdin/stdout/stderr 指着 /dev/console 或 /dev/tts/0 谁就是
-# 往串口写的进程；内核 printk 不占 fd，所以这一节也能反证“是不是内核在刷”。
-ls -l /proc/1/io 2>&1 | cut -c1-70
-for d in /proc/[0-9]*; do
-    p=${d#/proc/}
-    nm=$(cut -d" " -f2 "$d/stat" 2>/dev/null)
-    for f in 0 1 2; do
-        t=$(readlink "$d/fd/$f" 2>/dev/null)
-        case "$t" in
-            *tts*|*console*) echo "pid $p fd$f -> $t   ($nm)" ;;
-        esac
-    done
-done
+echo; echo "===== who has the console open ====="
+# 只开三个 ls，不逐个 readlink：真机上逐进程 readlink 要 200 多次 fork，
+# 会把 CGI 拖到 ti_webserver 超时（网页报 Failed to fetch）。
+# fd0 = 谁在读串口（能回答“shell 起来没有”），fd1/fd2 = 谁在往串口写（刷屏源）。
+ls -l /proc/[0-9]*/fd/0 2>/dev/null | grep -a "console\|tts"
+echo "-- stdout/stderr --"
+ls -l /proc/[0-9]*/fd/1 /proc/[0-9]*/fd/2 2>/dev/null | grep -a "console\|tts"
+echo; echo "===== raw 模式自愈记录（最近 10 次）====="
+cat /var/log/ttyraw.log 2>/dev/null || echo "(没有记录：说明 5 秒巡检每次都读到 echo=on)"
+
 echo; echo "===== /dev/null ====="
 ls -l /dev/null 2>&1; echo "rcS 时刻: $(cat /var/tmp/boot-null 2>/dev/null)"
 echo; echo "===== 串口流量（每 30 秒一个样本：tx,rx） ====="

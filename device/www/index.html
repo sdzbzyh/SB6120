@@ -127,7 +127,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <button class="ghost" onclick="runSh('cat /proc/tty/driver/serial')">串口计数</button>
     <button class="ghost" onclick="runSh('/usr/sbin/sbflash tty')">串口 termios</button>
     <button class="ghost" onclick="runSh('cat /var/log/websrv.log')">websrv 日志</button>
-    <button class="ghost" onclick="runSh('dmesg | tail -40')">dmesg 尾部</button>
+    <button class="ghost" onclick="runSh('dmesg')">dmesg</button>
     <button class="ghost" onclick="loadDiag()">完整诊断 diag</button>
   </div>
   <textarea id="sh-cmd" spellcheck="false" placeholder="例如：ls -l /var/log     （Ctrl+Enter 运行）"></textarea>
@@ -139,7 +139,8 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   <div class="hint">
     命令由 <code>/cgi-bin/sh</code> 执行，工作目录 <code>/</code>，stdout+stderr 一起返回，末尾给出退出码。
     这是 busybox：没有 <code>sed</code>/<code>awk</code>/<code>printf</code>/<code>timeout</code>，也没有算术
-    <code>$(( ))</code>（编译时被关掉了，用了就是致命语法错误）。可用：<code>ls ps top cut grep cat dd hexdump tar ifconfig route netstat mount dmesg</code>。
+    <code>$(( ))</code>（编译时被关掉了，用了就是致命语法错误）。可用：<code>ls ps top cut grep cat dd hexdump tar ifconfig route netstat mount kill</code>
+    （<b>没有</b> <code>tail</code>/<code>head</code>/<code>wc</code>/<code>sed</code>/<code>awk</code>/<code>sort</code>/<code>find</code>）。
   </div>
 </section>
 
