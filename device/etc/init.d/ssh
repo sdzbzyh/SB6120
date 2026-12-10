@@ -1,0 +1,58 @@
+#!/bin/sh
+# /etc/init.d/ssh -- 22 端口的 dropbear 0.50
+#
+# 原厂镜像里其实什么都有：/usr/sbin/dropbear（0.50）和主机私钥 /etc/rsa_key.priv
+# （dropbear 自己的二进制密钥格式，427 字节）。缺的只是：
+#   1) rcS 从来没启动过它（/etc/init.d/sshd.sh 是给 inetd 用的 `dropbear -i` 怪脚本）；
+#   2) 没有 dropbearkey，所以没人"以为"能生成主机密钥。
+# 主机私钥本来就在，直接 -r 用就行，不需要 dropbearkey。
+#
+# 口令：/var/tmp/shadow 由 var.tar 在启动时展开，出厂 root 是空口令，
+# dropbear 不接受空口令，所以启动前把 root 那行换成固定初始口令：
+#     用户名 root / 口令 sb6120
+# 想换：在电脑上 openssl passwd -crypt -salt xy 你的口令 得到 13 字符，
+# 替换下面的 HASH 重新打包；临时改也可以（重启后失效）：
+#     echo "root:<hash>:10063:0:99999:7:::" > /var/tmp/shadow
+# DES crypt 只认前 8 位，口令别超过 8 个字符。
+
+INIT_HASH='sbOLB/oqRGku6'        # DES crypt("sb6120")
+PIDF=/var/run/dropbear.pid
+KEY=/etc/rsa_key.priv
+LOG=/var/log/dropbear.log
+
+running() {
+    [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
+}
+
+set_root_pw() {
+    [ -f /var/tmp/shadow ] || return 0
+    # 只替换 root 那一行，其它账号原样保留（设备上没有 sed/awk/mv，用重定向拼）
+    { echo "root:$INIT_HASH:10063:0:99999:7:::"; grep -v '^root:' /var/tmp/shadow 2>/dev/null; } > /var/tmp/shadow.new
+    cat /var/tmp/shadow.new > /var/tmp/shadow
+    rm -f /var/tmp/shadow.new
+    chmod 600 /var/tmp/shadow 2>/dev/null
+}
+
+case "$1" in
+  start)
+    if running; then echo "dropbear 已在运行（:22）"; exit 0; fi
+    set_root_pw
+    /usr/sbin/dropbear -r "$KEY" -p 22 -P "$PIDF" > "$LOG" 2>&1
+    sleep 1
+    if running; then
+        echo "dropbear 已启动：ssh root@<设备IP>  口令 sb6120"
+    else
+        echo "dropbear 启动失败，日志 /var/log/dropbear.log："
+        cat "$LOG" 2>/dev/null
+    fi
+    ;;
+  stop)
+    if running; then kill "$(cat "$PIDF")"; rm -f "$PIDF"; echo "dropbear 已停止"; else echo "dropbear 没在跑"; fi
+    ;;
+  status)
+    if running; then echo "dropbear 运行中（:22，pid $(cat "$PIDF")）"; else echo "dropbear 没在跑"; fi
+    ;;
+  *)
+    echo "用法: $0 {start|stop|status}"
+    ;;
+esac

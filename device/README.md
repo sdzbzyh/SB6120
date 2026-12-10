@@ -20,6 +20,10 @@ device/
 ├── etc/init.d/climap           CLI 菜单树采集器（递归喂 help，写 /var/tmp/climap.txt）
 ├── etc/init.d/ethauto          网口自动侦测：对端是 DHCP 服务器就当客户端，否则当服务器
 ├── etc/init.d/{scanstop,logcap} 开机 scan 0 / 日志截断
+├── etc/init.d/telnetd          2323 端口的 telnet（真 pty，top/Ctrl-C 正常）
+├── etc/init.d/ssh              22 端口的 dropbear 0.50（用原厂 /etc/rsa_key.priv，root/sb6120）
+├── www/cgi-bin/sbdiag          预置诊断 + telnet/ssh 开关 + U-Boot TFTP 恢复开关（短 URL）
+├── www/natfeat.htm             原生功能清单（56 项，开/关/自动三态，tools/gen_native_features.py 生成）
 ├── tools/gen_cli_tree.py   →   采集原文 + 翻译表 → climenu-*.htm（在仓库 tools/ 下）
 └── install.sh                  手动安装到 /nvram/www（不想刷固件时用）
 ```

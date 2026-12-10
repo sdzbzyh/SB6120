@@ -31,7 +31,15 @@ VER=${VER:-1.0.6.15}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 MKSQUASHFS=${MKSQUASHFS:-/tmp/sb6120-mksquashfs/src/others/squashfs-3.3-grml-lzma/squashfs3.3/squashfs-tools/mksquashfs}
 OVERLAY=0
-[ "$2" = "--install" ] && OVERLAY=1
+LITE=0
+for a in "$@"; do
+    case "$a" in
+        --install) OVERLAY=1 ;;
+        --lite)    LITE=1 ;;      # 关掉 SNMP / BPI / QoS 三组非核心守护进程（实验版）
+    esac
+done
+[ "$LITE" = "1" ] && VER="$VER-lite"
+export LITE
 
 cd "$REPO"
 [ -x "$MKSQUASHFS" ] || { echo "missing mksquashfs: $MKSQUASHFS (run tools/build-mksquashfs.sh)" >&2; exit 1; }
@@ -64,10 +72,14 @@ cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
 cp device/etc/init.d/telnetd    "$RFS/etc/init.d/telnetd"
+cp device/etc/init.d/ssh        "$RFS/etc/init.d/ssh"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
-          "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap"
+          "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
+          "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh"
+# dropbear 的主机私钥只给 root 读（原厂是 0644）
+chmod 600 "$RFS/etc/rsa_key.priv"
 # ti_webserver 的默认文档是 index.htm（原厂 /mot/web 里就是它），两个名字都给
 cp "$RFS/www/index.html" "$RFS/www/index.htm"
 
@@ -130,6 +142,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 只监听 LAN，密码就是 root 没密码 —— 这是给局域网折腾用的。
          b"if [ -x /etc/init.d/telnetd ]; then\n"
          b"    /etc/init.d/telnetd start >/dev/null 2>&1\n"
+         b"fi\n"
+         # 远程终端之二：22 端口的 dropbear。原厂 rootfs 里就有 dropbear 0.50 和主机私钥
+         # /etc/rsa_key.priv，只是 rcS 从来不启动它；没有 dropbearkey 也不要紧，-r 直接用。
+         b"if [ -x /etc/init.d/ssh ]; then\n"
+         b"    /etc/init.d/ssh start >/dev/null 2>&1\n"
          b"fi\n"
          # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
          # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，
@@ -233,6 +250,52 @@ else:
     s = s[:j] + b"ACTIVE = NO  " + s[j + len(b"ACTIVE = YES"):]
     open(p, "wb").write(s)
     print("   docsis.pcd: MOTO_WEB -> ACTIVE = NO")
+
+# --- --lite: 关掉 SNMP / BPI / QoS 三组非核心守护进程 -----------------------
+# 这五个规则自己的 ACTIVE 改成 NO，同时把它们从别人的 START_COND 里摘掉 ——
+# 否则 pcd 会等一个永远不会完成的规则（实测工厂配置里没有任何 ACTIVE=NO 的规则
+# 被 ACTIVE=YES 的规则依赖，所以这一步必须自己做）。
+import os
+if os.environ.get("LITE") == "1":
+    p = rfs + "/etc/scripts/docsis.pcd"
+    s = open(p, "rb").read()
+    kill = [b"DOCSIS_BPIAUTH", b"DOCSIS_BPITEK", b"DOCSIS_BPISAMAP",
+            b"DOCSIS_SNMPAGENT", b"DOCSIS_QOSDSXSM"]
+    for name in kill:
+        i = s.find(b"RULE = " + name)
+        if i < 0:
+            raise SystemExit("lite: rule %s not found" % name.decode())
+        j = s.find(b"ACTIVE = YES", i)
+        if j < 0 or j - i > 3000:
+            raise SystemExit("lite: ACTIVE line of %s not found" % name.decode())
+        s = s[:j] + b"ACTIVE = NO  " + s[j + len(b"ACTIVE = YES"):]
+    changed = 0
+    out = []
+    for line in s.split(b"\n"):
+        if line.startswith(b"START_COND"):
+            parts = line.split(b",")
+            keep = [x for x in parts if x.strip() not in kill]
+            if len(keep) != len(parts):
+                changed += 1
+                line = b",".join(keep)
+        out.append(line)
+    open(p, "wb").write(b"\n".join(out))
+    print("   docsis.pcd: lite -> BPI*/SNMPAGENT/QOSDSXSM = NO，%d 行 START_COND 已摘除依赖" % changed)
+
+    # 网页「原生功能」页同步标成"关"，别让页面和实际对不上
+    p = rfs + "/www/natfeat.htm"
+    lines = open(p, "rb").read().split(b"\n")
+    hit = 0
+    target = (b"snmp_agent_cm", b"bpi_auth", b"bpi_tek", b"bpi_sa_map", b"qos_dsx_sm")
+    for k, line in enumerate(lines):
+        f = line.split(b"|")
+        # 首行是 "# group|name|cfg|proc|desc" 表头，数据行没有 '#' 前缀
+        if len(f) >= 5 and f[3] in target:
+            f[2] = b"0"
+            lines[k] = b"|".join(f)
+            hit += 1
+    open(p, "wb").write(b"\n".join(lines))
+    print("   natfeat.htm: %d 行标记为 关" % hit)
 PY
 
 echo "== 3/5 squashfs"

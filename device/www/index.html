@@ -158,6 +158,11 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <button class="ghost" onclick="diagRun('recover-on')">恢复:开（下次上电）</button>
     <button class="ghost" onclick="diagRun('recover-off')">恢复:关</button>
   </div>
+  <div class="row" style="gap:6px;margin-bottom:8px">
+    <button class="ghost" onclick="diagRun('ssh')">SSH:查</button>
+    <button class="ghost" onclick="diagRun('ssh-on')">SSH:开</button>
+    <button class="ghost" onclick="diagRun('ssh-off')">SSH:关</button>
+  </div>
   <textarea id="sh-cmd" spellcheck="false" placeholder="例如：ls -l /var/log     （Ctrl+Enter 运行）"></textarea>
   <div class="row">
     <button class="act" id="sh-run" onclick="runSh()">运行</button>
