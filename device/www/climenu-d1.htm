@@ -1,11 +1,3 @@
-11	dhcpServerEnable	DHCP 服务器开关		
-11	help	显示本层命令		
-11	shortcuts	按键快捷方式		
-11	exit	返回上一层		
-11	top	回到主菜单		
-11	shell	打开 shell（CLI 留在后台）		
-11	quit	退出 CLI		
-11	reboot	重启设备		
 12	rEnetPhy	读以太网 PHY 寄存器 <寄存器>		reg
 12	wEnetPhy	写以太网 PHY 寄存器 <寄存器> <值>		reg
 12	help	显示本层命令		
@@ -15,18 +7,18 @@
 12	shell	打开 shell（CLI 留在后台）		
 12	quit	退出 CLI		
 12	reboot	重启设备		
-13	dir		List the available modem software versions.	
-13	dl		<sector number> <srvIPv4> <Interface Name> <name> <secured:0,1>;Download <name> form <srvIP> to <sec>.	sector number
-13	erase		<sector number>;Erase <sector number>.	sector number
-13	prodset		Set production params.	
-13	prodshow		Show production parameters.	
-13	setdef		<sector:1,2>;Set <sector> as default modem software.	sector:1,2
-13	rev1set		<Is Default STDMA:0/1>; Set Rev1 default to STDMA(1) or ATDMA(0).	Is Default STDMA:0/1
-13	rev1get		Shows Rev1 default: STDMA(1) or ATDMA(0).	
-13	boardConfigs		Print avaliable board configurations.	
-13	currentBoardConfig		Print current board configuration.	
-13	Calibration		go to Calibration.	
-13	Prodcertification		go to Certification.	
+13	dir	列出可用的 Modem 软件版本		
+13	dl	下载 <区号> <服务器IP> <网口> <文件名> <是否加密>		sector number
+13	erase	擦除扇区 <区号>		sector number
+13	prodset	设置产测参数		
+13	prodshow	显示产测参数		
+13	setdef	把扇区 1/2 设为默认 Modem 软件 <扇区>		sector:1,2
+13	rev1set	设置 Rev1 默认调制方式 <1 STDMA 0 ATDMA>		Is Default STDMA:0/1
+13	rev1get	查看 Rev1 默认调制方式		
+13	boardConfigs	可用板型配置		
+13	currentBoardConfig	当前板型配置		
+13	Calibration	进入校准菜单		
+13	Prodcertification	进入产测认证菜单		
 13	help	显示本层命令		
 13	shortcuts	按键快捷方式		
 13	exit	返回上一层		
@@ -34,3 +26,69 @@
 13	shell	打开 shell（CLI 留在后台）		
 13	quit	退出 CLI		
 13	reboot	重启设备		
+14	phytest	运行 PHY 测试 <测试编号>		test case
+14	txpower	设置 4 个上行口发射功率 <4 个 dB 值>		tx power for US 1
+14	adcdump	ADC 采样抓取 <ADC 号> <窄带模式> <长度>		ADC num: 0-WBADC 1-3:NBADC 4:WBADC as NB
+14	dump	转储 PHY 寄存器 <区域 0-3>		
+14	read	读 PHY 寄存器 <寄存器>		reg
+14	stattuner	调谐器配置/状态		
+14	usstatus	上行配置数据		
+14	write	写 PHY 寄存器 <数据> <寄存器>		data
+14	phystatus	各信道 PHY 状态 <0 1 2 3>		0 1 2 3
+14	berstatus	误码率统计 <信道> <秒>		0 1 2 3
+14	periodicCer	每秒打印 CER 计数 <信道> <秒>		DS index
+14	allphystatus	所有在用下行信道的 PHY 状态		
+14	testmode	进入测试模式		
+14	tuner	调谐器设频 <主-1/从-0> <频率>		Master -1 / Slave - 0
+14	wbtuner	主 PUMA 宽带调谐器设频 <4 个频点>		Freq(recv1)
+14	babywbtuner	副 PUMA 宽带调谐器设频 <4 个频点>		Freq(recv1)
+14	secondarywbtuner	第二 PUMA 宽带调谐器设频 <4 个频点>		Freq(recv1)
+14	nbtuner	窄带调谐器设频 <下行序号> <频率>		DS index
+14	clearfreq	清除调谐器频率 <下行序号>		DS index
+14	freq	设置上行频率 <上行序号> <MHz>		US Index
+14	sdattn	设置上行数字增益 <上行序号> <dB>		US Index
+14	gdattn	读取上行数字增益 <上行序号>		US Index
+14	gain	设置 PGA 增益码 <值>		val
+14	greppow	读取当前上行口实测功率 <上行序号>		US Index
+14	activecodes	活动码数 <上行序号> <64-128>		US Index
+14	pgaon	放大器常开 <0 正常 1 常开>		
+14	bcounter	设置突发间隔		
+14	blength	设置突发长度 <上行序号> <值>		US Index
+14	bmode	选择上行方式 <上行序号> <0 ATDMA 1 SCDMA>		US Index
+14	bPRBS	数据模式 <上行序号> <1 PRBS 0 正常>		US Index
+14	bseedprbsload	给各 PRBS 发送器装载不同种子		
+14	upstream	上行数据模式 <上行序号> <1 PRBS 0 关>		US Index
+14	bprlen	设置 PRBS 前导 <上行序号> <长度 0 关 2-1536>		US Index
+14	bprtype	设置前导类型 <上行序号> <0/1/2>		US Index
+14	bsinus	正弦测试 <上行序号> <1 开 0 关>		US Index
+14	codesperms	码/符号数 <上行序号> <2-32>		US Index
+14	cont	上行连续发送 <上行序号> <0 正常 1 连续>		US Index
+14	txtestsig	测试信号开关 <0 关 1 开>		0=off or 1=on
+14	initphy	初始化 PHY		
+14	ledhelp	LED 命令帮助		
+14	ledset	设置 LED <LED 号> <起始> <1 亮 0 灭>		LED_ID
+14	modulation	设置上行调制 <上行序号> <1 QPSK … 7 QAM256>		US Index
+14	sethightr	设置大功率门限		
+14	setthrenable	PGA 特殊/普通模式 <1/0>		1,0
+14	spreader	扩频模式 <上行序号> <1 开 0 关>		US Index
+14	symb	设置上行符号率 <上行序号> <1 2 4 8 16 32>		US Index
+14	tcm	TCM 模式 <上行序号> <1 开 0 关>		US Index
+14	ucd	UCD 信息 <序号>		number
+14	mml	写物理地址 <数据> <地址>		data
+14	dml	读物理地址 <地址> <长度>		address
+14	cerreset	复位 CER 计数 <信道 0-3>		Rx channel 0,1,2,3
+14	macread	读 MAC 寄存器 <偏移>		offset address from 0x90000000
+14	macwrite	写 MAC 寄存器 <值> <偏移>		val
+14	temptuner	读调谐器温度 <0 宽带 1 窄带> <序号>		tuner type:0- WB , 1 - NB
+14	oobtxon	设置 OOB 上行（口 4）<符号率> <频率> <功率>		Symbol Rate 0-128-03 1-128-05 2-772 3-1024 4-1544
+14	oobrxon	设置 OOB 下行（口 4）<符号率> <频率> <频谱反转>		Symbol Rate 0-772 1-1024 2-1544
+14	dsstatus	下行信道状态		
+14	calibtuner	标记调谐器需校准 <0 否 1 是>		0-Not need 1-need
+14	phylock	PHY 直接锁频（不动调谐器）<口 1-4> <频率>		1 2 3 4
+14	help	显示本层命令		
+14	shortcuts	按键快捷方式		
+14	exit	返回上一层		
+14	top	回到主菜单		
+14	shell	打开 shell（CLI 留在后台）		
+14	quit	退出 CLI		
+14	reboot	重启设备		

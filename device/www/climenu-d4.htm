@@ -1,95 +1,93 @@
-19	version		Prints FW version.	
-19	mapperStats		Prints Mapper statistics.	
-19	isrStats		Prints ISR statistics.	
-19	mbxStats		Prints Mailbox statistics.	
-19	errStats		Prints Error statistics.	
-19	sfStats		(sfId 0-31) Prints Service Flow statistics.	
-19	guardTimeStats		Prints gurad time statistics.	
-19	rtosStats		Prints RTOS statistics.	
-19	clusterSidTable		Prints Mapper statistics.	
-19	iucEnList		Prints Enabled IUC's per channel.	
-19	backoffCounters		Prints Backoff Counters.	
-19	cppiStats		Prints CPPI Statistics.	
-19	printAll		Prints All Statistics.	
-19	gQosDbFwPrivateArray		(sfId 0-31) Prints gQosDbFwPrivateArray.	
-19	gQosDbHostConfigArray		(sfId 0-31) Prints gQosDbHostConfigArray.	
-19	gQosDbClusterArray		(clusterId 0-38) Prints gQosDbClusterArray.	
-19	gQosDbPhsInfo		Prints gQosDbPhsInfo.	
-19	gUsChannelPrivateInfo		(channel 0-3) Prints gUsChannelPrivateInfo.	
-19	gUsChannelConfigInfo		(channel 0-3) Prints gUsChannelConfigInfo.	
-19	gUpstreamBpiInfo		Prints gUpstreamBpiInfo.	
-19	gUgsMaxQueueDepth		(2-255) Set gUgsMaxQueueDepth.	
-19	dsCounters		Prints DS MIB counters.	
-19	dsPdsp1Configuration		Prints DS PSDP1 configuration.	
-19	dsPdsp2Configuration		Prints DS PSDP2 configuration.	
-19	dsBpi		Prints DS BPI configuration.	
-19	dsPhs		Prints DS PHS configuration.	
-19	dsUnicast		Prints DS Unicast CAM.	
-19	tdoxStats		Prints TDOX counters.	
-19	setOOROverrideEnable		enable (1) or disable (0) the OOR override feature.	
-19	setOOROverridePackets		Set OOR Override Packets Threshold.	
-19	setOOROverrideTimeout		Set OOR Override Guard Time Threshold (in seconds).	
-19	help	显示本层命令		
-19	shortcuts	按键快捷方式		
-19	exit	返回上一层		
-19	top	回到主菜单		
-19	shell	打开 shell（CLI 留在后台）		
-19	quit	退出 CLI		
-19	reboot	重启设备		
-20	help	显示本层命令		
-20	shortcuts	按键快捷方式		
-20	exit	返回上一层		
-20	top	回到主菜单		
-20	shell	打开 shell（CLI 留在后台）		
-20	quit	退出 CLI		
-20	reboot	重启设备		
-21	sid_cluster		Print all of the CM's assigned SID clusters.	
-21	sf		Print parameters of all Service Flow's in CM.	
-21	classifiers		Print parameters of all CM's DS and US Classifiers.	
-21	phs		Print parameters of all CM's PHS.	
-21	dsxstatistics		Print statistics of dynamic services transactions.	
-21	servstatistics		Prints statistics of specified Service Flow <SFID> .	SFID
-21	cos		Prints parameters of DOCSIS1.0 CoS.	
-21	help	显示本层命令		
-21	shortcuts	按键快捷方式		
-21	exit	返回上一层		
-21	top	回到主菜单		
-21	shell	打开 shell（CLI 留在后台）		
-21	quit	退出 CLI		
-21	reboot	重启设备		
-22	printsf		Print short SF internal DB info <SF DB index>.	SF DB index
-22	printcl		Print Classifier internal DB info <Clsf DB index>.	Clsf DB index
-22	printfullsf		Print full SF internal DB info <SF DB index> .	SF DB index
-22	printactsf		Print full active US SF internal DB info.	
-22	printactphs		Print full active PHS internal DB info.	
-22	printta		Print DSX transaction DB info.	
-22	printmsg		Print DSX TA req/rsp/ack msg buffers <TA index>.	TA index
-22	printusprimarysf		Print US Primary SF.	
-22	senddsxevent		Send DSX TA event <TA index> <Event ID>.	TA index
-22	sendeventlog		Send event log <type: 0-DSA, 1-DSC, 2-DSD> <state: REQ-1, RSP-2> <Conf Code>.	type: 0-DSA, 1-DSC, 2-DSD
-22	help	显示本层命令		
-22	shortcuts	按键快捷方式		
-22	exit	返回上一层		
-22	top	回到主菜单		
-22	shell	打开 shell（CLI 留在后台）		
-22	quit	退出 CLI		
-22	reboot	重启设备		
-23	test1		Generate DSA request via DSX API.	
-23	test2		Generate DSC request via DSX API.	
-23	test3		Generate DSD request via DSX API.	
-23	test4		Generate DSA request via DQOS API.	
-23	test5		Generate DSC request via DQOS API.	
-23	test6		Generate DSA request via DQOS API (with 4 SF structures).	
-23	testdsd		Generate DSD req for specified SF <SF handle>.	SF handle
-23	testsfping		Create SF of the specified sched type with ICMP classifier <Sched-type(6 - UGS, 2 - BE)>.	Sched-type(6 - UGS, 2 - BE)
-23	substsfid		Substitute old SFID by new one <old-SFID><new-SFID>.	old-SFID
-23	getsfinfo		Get Service Flow info <SF handle> via DSX API.	SF handle
-23	getclassinfo		Get classifier info <Clsf handle> via DSX API.	Clsf handle
-23	getphsinfo		Get PHS info <Clsf handle> <PHS handle> via DSX API.	Clsf handle
-23	help	显示本层命令		
-23	shortcuts	按键快捷方式		
-23	exit	返回上一层		
-23	top	回到主菜单		
-23	shell	打开 shell（CLI 留在后台）		
-23	quit	退出 CLI		
-23	reboot	重启设备		
+25	cerreset	复位 CER 计数 <信道 0-3>		Rx channel 0,1,2,3
+25	equadump	转储均衡器系数（应用态执行可能异常）		
+25	equthresh	读均衡器门限		
+25	macread	读 MAC 寄存器 <偏移>		offset address from 0x90000000
+25	macwrite	写 MAC 寄存器 <值> <偏移>		val
+25	setequthresh	设置均衡器门限 <值>		value
+25	temptuner	读调谐器温度 <0 宽带 1 窄带> <序号>		tuner type:0- WB , 1 - NB
+25	adcdump	ADC 采样 <0 屏显 1 存文件> <ADC 号> <长度>		mode: 0-screen 1-file
+25	dump	转储 PHY 寄存器		
+25	read	读 PHY 寄存器 <寄存器>		reg
+25	tunerstatus	调谐器配置/状态		
+25	usstatus	上行配置数据		
+25	dsstatus	下行信道状态		
+25	write	写 PHY 寄存器 <数据> <寄存器>		data
+25	mml	写物理地址 <数据> <地址>		data
+25	dml	读物理地址 <地址> <长度>		address
+25	phystatus	各信道 PHY 状态 <0 1 2 3>		0 1 2 3
+25	berstatus	误码率统计 <信道> <秒>		0 1 2 3
+25	isrmask	中断屏蔽 <位图> <中断组> <1 屏蔽 0 放开>		bitmask
+25	clearNvramDsUsFreqDb	清除 NVRAM 里上下行频点库		
+25	clearNvramUsFreqDb	清除 NVRAM 里上行频点库		
+25	printNvramDsUsFreqDb	打印 NVRAM 频点库		
+25	initDsUsFreqDb	初始化上下行频点库		
+25	allphystatus	所有在用下行信道 PHY 状态		
+25	ucdCollectStatus	UCD 收集状态		
+25	SetDebugOption	设置调试选项 <选项> <1/0>		option
+25	SetAllDebugOptions	设置全部调试选项 <值>		value
+25	showDebugOptions	显示调试选项		
+25	ForceT4Multiplier	强制 T4 倍数 <UCID> <1-10>		UCID
+25	ForceRngRspAbort	中止 RNG-RSP <UCID> <1/0>		UCID
+25	ForceRngRspFreq	忽略超时内的 RNG-RSP <UCID> <超时>		UCID
+25	ForceRngRspDRW	RNG-RSP 的 DRW TLV <忽略/覆盖/关/打印> <值>		Ignore/Override/Off/Print
+25	ForceRngRspPowerOffset	下个 RNG-RSP 用指定功率偏移 <UCID> <值>		UCID
+25	RebootSimulate	模拟内部复位请求 [是否批准] [延时]		bool
+25	SetMimo	MIMO 设置 <-1 关 0 MDD 1 v4 2 v6 3 apm 4 dpm>		-1:inactive, 0:MDD, 1:v4, 2:v6, 3:apm, 4:dpm, NULL:show
+25	SetMdCfgIpProvMode	IP 获取模式 <4 MDD 0 IPv4 1 IPv6> [是否易失]		4:MDD, 0:IPv4, 1:IPv6, NULL:show
+25	DCC	从 /share/DCC 文件发 DCC		
+25	DBC	从 /share/DBC 文件发 DBC		
+25	ForceUsPSM	强制上行口省电 <1-4> <on/off>		
+25	ForceDsPSM	强制下行信道省电 <1-8> <on/off>		
+25	help	显示本层命令		
+25	shortcuts	按键快捷方式		
+25	exit	返回上一层		
+25	top	回到主菜单		
+25	shell	打开 shell（CLI 留在后台）		
+25	quit	退出 CLI		
+25	reboot	重启设备		
+26	mdfMode	MDF 模式		
+26	dsidCounters	DSID 计数器		
+26	confCode	DSID 确认码		
+26	reseqDsids	重排序 DSID		
+26	mcastDsids	组播 DSID		
+26	allDsids	全部 DSID		
+26	printDsidDb	DSID 数据库信息		
+26	dbridgeMdfDb	DOCSIS 桥 MDF 数据库		
+26	dbridgeAlt	DOCSIS 桥地址学习表		
+26	dbridgeListCpe	DOCSIS 桥 CPE MAC 列表		
+26	dbridgeCounters	DOCSIS 桥计数器		
+26	help	显示本层命令		
+26	shortcuts	按键快捷方式		
+26	exit	返回上一层		
+26	top	回到主菜单		
+26	shell	打开 shell（CLI 留在后台）		
+26	quit	退出 CLI		
+26	reboot	重启设备		
+27	enableTdox	启用 TDOX		
+27	disableTdox	关闭 TDOX		
+27	tdox	TDOX 驱动内部数据库		
+27	stats	HIL 分析报告		
+27	if	按网络设备统计接口计数		
+27	tpPorts	透明端口帧计数		
+27	filters	按过滤器统计命中数		
+27	classifiers	按 SF 和分类器统计 QoS 命中包		
+27	all	全部 DOCSIS 包处理器计数		
+27	help	显示本层命令		
+27	shortcuts	按键快捷方式		
+27	exit	返回上一层		
+27	top	回到主菜单		
+27	shell	打开 shell（CLI 留在后台）		
+27	quit	退出 CLI		
+27	reboot	重启设备		
+28	downstream	下行省电开关 <1/0> <2-8>		1,0
+28	upstream	上行省电开关 <1/0> <2-4>		1,0
+28	pompt	PoMPT 开关 <1/0>（DS Primary over MPEG-Tuner）		1,0
+28	pp	包处理器省电开关 <1/0>		1,0
+28	psm	PSM 总开关 <1/0>		1,0
+28	help	显示本层命令		
+28	shortcuts	按键快捷方式		
+28	exit	返回上一层		
+28	top	回到主菜单		
+28	shell	打开 shell（CLI 留在后台）		
+28	quit	退出 CLI		
+28	reboot	重启设备		

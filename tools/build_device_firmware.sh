@@ -53,13 +53,15 @@ done
 cp device/www/cgi-bin/api       "$RFS/www/cgi-bin/api"
 cp device/www/cgi-bin/diag      "$RFS/www/cgi-bin/diag"
 cp device/www/cgi-bin/sh        "$RFS/www/cgi-bin/sh"
+cp device/www/cgi-bin/eth       "$RFS/www/cgi-bin/eth"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
 cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
 cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
+cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
-chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" \
+chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap"
 # ti_webserver 的默认文档是 index.htm（原厂 /mot/web 里就是它），两个名字都给
@@ -114,6 +116,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # /var/log/messages 都几乎不增长。结果写在 /var/log/scanstop.log。
          b"if [ -x /etc/init.d/scanstop ]; then\n"
          b"    /etc/init.d/scanstop &\n"
+         b"fi\n"
+         # 网口自动模式：对端是 DHCP 服务器就当客户端取地址，不是就当服务器发地址。
+         # 后台跑，不阻塞启动；结果写 /var/tmp/ethmode，网页「系统」页可看/可重测。
+         b"if [ -x /etc/init.d/ethauto ]; then\n"
+         b"    /etc/init.d/ethauto auto &\n"
          b"fi\n"
          # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
          # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，

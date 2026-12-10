@@ -1,0 +1,29 @@
+#!/bin/sh
+# /www/cgi-bin/eth -- 网口自动模式的小 CGI（shell 脚本，不需要交叉编译）
+#
+#   GET /cgi-bin/eth            -> 打印当前模式（mode=client ip=... / mode=server ...）
+#   GET /cgi-bin/eth?auto       -> 后台侦测：对端是 DHCP 服务器就取地址，否则自己发地址
+#   GET /cgi-bin/eth?client     -> 强制客户端（失败回落服务器）
+#   GET /cgi-bin/eth?server     -> 强制作服务器
+#   GET /cgi-bin/eth?static     -> 固定 192.168.100.1，不起 DHCP
+#
+# 改写地址会让当前 HTTP 连接断掉，所以一律丢到后台执行，网页只负责轮询状态。
+
+echo "Content-Type: text/plain"
+echo
+
+Q=$(echo "$QUERY_STRING" | cut -d'&' -f1)
+
+case "$Q" in
+  auto|client|server|static)
+      /etc/init.d/ethauto "$Q" >> /var/tmp/ethauto.log 2>&1 &
+      echo "started $Q"
+      ;;
+  "")
+      /etc/init.d/ethauto status
+      ;;
+  *)
+      echo "unknown query: $Q"
+      ;;
+esac
+exit 0

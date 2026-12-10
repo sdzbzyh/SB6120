@@ -163,25 +163,12 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <code>Halt scan &lt;---- True</code>。
   </div>
 
-  <h3 style="font-size:14px;margin:16px 0 6px">DOCSIS</h3>
+  <h3 style="font-size:14px;margin:16px 0 6px">常用（完整清单见下面的菜单树）</h3>
   <div class="row" style="gap:6px">
     <button class="ghost" onclick="cliRun(['docsis','scan 0'])">停止下行扫描</button>
     <button class="ghost" onclick="cliRun(['docsis','scan 1'])">恢复下行扫描</button>
     <button class="ghost" onclick="cliRun(['docsis','cmstatus'])">CM 状态</button>
-    <button class="ghost" onclick="cliRun(['docsis','phystatus 0 1 2 3'])">PHY 状态（4 信道）</button>
-    <button class="ghost" onclick="cliRun(['docsis','statustuner'])">调谐器状态</button>
-    <button class="ghost" onclick="cliRun(['docsis','listDocsisModules'])">模块列表</button>
-    <button class="ghost" onclick="cliRun(['docsis','version'])">DOCSIS 版本</button>
-  </div>
-
-  <h3 style="font-size:14px;margin:16px 0 6px">系统</h3>
-  <div class="row" style="gap:6px">
-    <button class="ghost" onclick="cliRun(['system','network'])">网络信息</button>
-    <button class="ghost" onclick="cliRun(['system','memory'])">内存信息</button>
-    <button class="ghost" onclick="cliRun(['system','timers'])">定时器</button>
-    <button class="ghost" onclick="cliRun(['system','gimdb'])">GIM 数据库</button>
-    <button class="ghost" onclick="cliRun(['system','ipPrint'])">IP 地址</button>
-    <button class="ghost" onclick="cliRun(['version'])">系统版本</button>
+    <button class="ghost" onclick="cliRun(['docsis','phystatus 0 1 2 3'])">PHY 状态</button>
   </div>
 
   <h3 style="font-size:14px;margin:20px 0 6px">完整菜单树（中文）</h3>
@@ -192,22 +179,36 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   </div>
   <div id="cli-tree"></div>
 
-  <h3 style="font-size:14px;margin:20px 0 6px">全菜单采集（导出给翻译用）</h3>
-  <div class="hint" style="margin:0 0 8px">
-    点「开始采集」后，设备会自己逐个走进每个菜单执行 <code>help</code>（每个菜单约 1 秒，
-    全部约 1~2 分钟），原文写到 <code>/var/tmp/climap.txt</code>。
-    采集完点「下载」，把 <code>cli-menu-map.txt</code> 发我，我按原文做中文译制。
+  <details style="margin-top:20px">
+  <summary style="cursor:pointer;font-size:14px;font-weight:600">重新采集菜单原文（开发用）</summary>
+  <div class="hint" style="margin:8px 0">
+    设备逐个走进每个菜单执行 <code>help</code>（每菜单约 1 秒，全部约 1~2 分钟），
+    原文写到 <code>/var/tmp/climap.txt</code>。本页的中文菜单树就是它翻译来的。
   </div>
   <div class="row">
-    <button class="act" onclick="cliMapStart()">开始采集</button>
+    <button class="ghost" onclick="cliMapStart()">开始采集</button>
     <button class="ghost" onclick="cliMapDownload()">下载 cli-menu-map.txt</button>
     <span id="cmap-status" class="hint" style="margin:0"></span>
   </div>
+  </details>
 
   <pre id="cli-out">…</pre>
 </section>
 
 <section id="tab-sys">
+  <h2>网口（LAN）自动配置</h2>
+  <div class="hint" style="margin:0 0 8px">
+    开机和点「重新侦测」时，设备先花几秒试探对端：<b>对端是 DHCP 服务器</b> → 本机当客户端自动取地址
+    （同时保留 <code>192.168.100.1</code> 别名，网页不会失联）；<b>对端不是</b> → 本机当服务器，
+    给电脑发 <code>192.168.100.10-50</code>。
+  </div>
+  <div class="row" style="gap:6px;margin-bottom:18px">
+    <button class="act" onclick="ethDo('auto')">重新侦测</button>
+    <button class="ghost" onclick="ethDo('server')">强制作服务器</button>
+    <button class="ghost" onclick="ethDo('static')">固定 192.168.100.1</button>
+    <span id="eth-state" class="hint" style="margin:0">读取中…</span>
+  </div>
+
   <h2>系统操作</h2>
   <div id="sys-msg" class="msg"></div>
   <div class="row">
@@ -220,7 +221,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 </main>
 <script>
 /* CLI_TREE_START */
-var CLI_CHUNKS=7;
+var CLI_CHUNKS=6;
 /* CLI_TREE_END */
 var state = {env:null, up:null};
 
@@ -437,6 +438,25 @@ function cliRun(parts){
     document.querySelectorAll('#tab-cli button').forEach(function(b){ b.disabled=false; });
   });
 }
+// ---- 网口自动模式 ----
+function ethShow(t){ var e=$('eth-state'); if(e) e.textContent=(t||'').replace(/\s+$/,'')||'未知'; }
+function ethRefresh(){
+  fetch('cgi-bin/eth',{cache:'no-store'})
+    .then(function(r){ return r.text(); })
+    .then(ethShow)
+    .catch(function(){ ethShow('读取失败（CGI 不可用）'); });
+}
+function ethDo(m){
+  ethShow('执行中：'+m+'（约 5~15 秒）…');
+  fetch('cgi-bin/eth?'+m,{cache:'no-store'}).catch(function(){});
+  var n=0;
+  (function tick(){
+    if(n>=6) return;
+    n++;
+    setTimeout(function(){ ethRefresh(); tick(); }, 3000);
+  })();
+}
+
 // ---- CLI 菜单树（数据在 /climenu-*.htm，按块读取，避免页面过大）----
 var CLI_MENUS=[], CLI_CMDS={};
 function xhrText(url, cb){
@@ -571,7 +591,7 @@ function reboot(){
 }
 
 // 每个初始化各自独立，任何一个出错都不影响其它标签页
-[loadStatus, loadEnv, loadCliTree].forEach(function(f){
+[loadStatus, loadEnv, loadCliTree, ethRefresh].forEach(function(f){
   try { f(); } catch(e) { if(window.console) console.error(e); }
 });
 </script>

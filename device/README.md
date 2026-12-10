@@ -10,9 +10,17 @@ device/
 ├── src/sbflash-fw.c            上面那个二进制的源码（freestanding，raw syscalls）
 ├── src/sbflash.c               同样的功能但用 libc 写，方便在 PC 上编译调试
 ├── src/build.sh                交叉编译脚本（zig 或 TI/armeb 工具链均可）
-├── www/index.html              前端（单文件，12 KB）
-├── www/cgi-bin/api             3 行 shim：exec /usr/sbin/sbflash www "$QUERY_STRING" ...
+├── www/index.html              前端主页面（26 KB，见 §8 的 32 KB 上限）
+├── www/climenu-*.htm           CLI 中文菜单树数据（meta + 6 块，每块 ≤ 5.4 KB）
+├── www/cgi-bin/api             CGI shim：exec /usr/sbin/sbflash www "$QUERY_STRING" ...
+├── www/cgi-bin/sh              网页上的"真机 shell"通道
+├── www/cgi-bin/diag            串口/终端状态诊断
+├── www/cgi-bin/eth             网口自动模式（shell CGI，查询/切换 DHCP 客户端/服务器）
 ├── etc/init.d/websrv           启停脚本（先停原厂 web server，再服务 /www）
+├── etc/init.d/climap           CLI 菜单树采集器（递归喂 help，写 /var/tmp/climap.txt）
+├── etc/init.d/ethauto          网口自动侦测：对端是 DHCP 服务器就当客户端，否则当服务器
+├── etc/init.d/{scanstop,logcap} 开机 scan 0 / 日志截断
+├── tools/gen_cli_tree.py   →   采集原文 + 翻译表 → climenu-*.htm（在仓库 tools/ 下）
 └── install.sh                  手动安装到 /nvram/www（不想刷固件时用）
 ```
 
@@ -189,3 +197,52 @@ r3 还顺手治了两件事：**默认文档名是 `index.htm`**（原厂 `/mot/
   其余（mknod、建日志文件、termios…）一律后台执行或加 `timeout`。
 - `/dev/console` 在 init 阶段可用（内核按 `console.dev` 建节点），`/dev/null` 只有等 rcS 里
   `udevstart` 之后才有 —— 所以 `exec >/dev/null` 之前必须 `[ -c /dev/null ]`。
+
+## 八、网页体积的硬上限：单个文件 32 KB
+
+`ti_webserver` 只有 `text/html` / `image/gif` 两种 MIME，静态文件走 `sendfile`。
+r20 把 63 KB 的菜单数据内嵌进 `index.html`（整页 81 KB），结果**浏览器拿到的 `<script>` 被截断**，
+未闭合的脚本整块被丢弃 —— 页面照常显示上半截，但状态永远「读取中」、所有标签点不动。
+
+| 版本 | index.html | 结果 |
+| --- | --- | --- |
+| r17 | 21 KB | 正常 |
+| r18 | 23 KB | 正常 |
+| r20 | 81 KB | **整页 JS 不执行** |
+| r21/r22 | 26 KB | 正常（数据拆成 6 块异步读） |
+
+规矩：**`index.html` 超过 32 KB 就得往外拆**，新数据一律走 `climenu-*.htm` 这种小文件 + XHR。
+
+## 九、网口自动模式（`/etc/init.d/ethauto`）
+
+开机（rcS 后台）和网页「系统 → 网口自动配置」都会调用它：
+
+1. `/sbin/udhcpc -n -q -f` 试探一次（`-n` = 拿不到租约立刻失败）；
+2. 拿到 → **客户端模式**：按租约配地址，若网段不是 `192.168.100.x`，
+   再给 `eth0:0` 挂一个 `192.168.100.1` 别名，保证网页永远不会失联；
+3. 拿不到 → **服务器模式**：`192.168.100.1/24` + `/sbin/udhcpd`，给电脑发
+   `192.168.100.10-50`（刻意避开 `.1`–`.9`，用静态 `.2` 的电脑不会冲突）。
+
+```
+ethauto auto      # 侦测并自动切换（默认）
+ethauto client    # 强制客户端（失败回落服务器）
+ethauto server    # 强制作服务器
+ethauto static    # 固定 192.168.100.1，不起 DHCP
+ethauto status    # 打印 /var/tmp/ethmode
+```
+
+状态文件 `/var/tmp/ethmode` 形如 `mode=client ip=192.168.1.77 mask=255.255.255.0 gw=192.168.1.1`。
+网页侧 `GET /cgi-bin/eth?auto|client|server|static` 都是**丢后台执行**再轮询 ——
+改地址会让当前 TCP 连接断掉，不能同步等。
+
+> 这两个二进制不是 busybox 小程序，是 `/sbin/udhcpc` 与 `/sbin/udhcpd`；
+> 客户端的 `-x` 是 `--noroute`，不是重试参数（重试参数 `-t/-T` 这个版本没有）。
+
+## 十、CLI 中文菜单树
+
+设备上的 `climap` 逐层走进 Motorola CLI 的每个菜单执行 `help`，把原文写到
+`/var/tmp/climap.txt`（31 个菜单 / 628 条）。仓库里 `evidence/cli-menu-map-1.0.6.15-r19.txt`
+就是一次完整采集，`tools/gen_cli_tree.py` 把它 + 翻译表（`MENU_ZH` / `CMD_ZH` / `COMMON_ZH`）
+生成成 `www/climenu-*.htm`，网页「CLI 诊断」按块读取后渲染成可点的中文树。
+
+补翻译只改 `tools/gen_cli_tree.py` 再跑一次，不用碰页面。

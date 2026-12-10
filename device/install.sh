@@ -16,7 +16,9 @@ echo "== installing to $DST"
 mkdir -p "$DST/cgi-bin" "$DST/bin"
 cp "$HERE/www/index.html" "$DST/index.html"
 cp "$HERE/www/cgi-bin/api" "$DST/cgi-bin/api"
-chmod 755 "$DST/cgi-bin/api"
+cp "$HERE/www/cgi-bin/eth" "$DST/cgi-bin/eth"
+for f in "$HERE"/www/climenu-*.htm; do [ -f "$f" ] && cp "$f" "$DST/"; done
+chmod 755 "$DST/cgi-bin/api" "$DST/cgi-bin/eth"
 if [ -f "$HERE/src/sbflash" ]; then
     cp "$HERE/src/sbflash" "$DST/bin/sbflash"
     chmod 755 "$DST/bin/sbflash"

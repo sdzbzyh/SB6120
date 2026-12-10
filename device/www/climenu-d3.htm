@@ -1,85 +1,110 @@
-15	phystatus		<DS index 0-7>;Display status of PHY channels.	DS index 0-7
-15	read		<reg>;Read from PHY register.	reg
-15	write		<data> <reg>;Write data to PHY register.	data
-15	berstatus		<DS index 0-7> <time[sec]>;Display BER statistics of PHY channels.	DS index 0-7
-15	periodicCer		<DS index 0-7> <sec>;Display every second for <sec> the CER counters.	DS index 0-7
-15	cerreset		<DS index 0-7> Reset CER counter.	DS index 0-7
-15	trr		<Tuner index> <reg address>;Reads tuner register.	Tuner index
-15	trw		<Tuner index> <reg address> <Value>;Write tuner register.	Tuner index
-15	iictrr		<Tuner iic addr> <reg address>;Reads tuner register.	Tuner iic addr
-15	iictrw		<Tuner iic addr> <reg address> <Value>;Write tuner register.	Tuner iic addr
-15	dsstatus		Output all DS channel status.	
-15	gettunerparam		<Tuner index> <param id>; Get tuner's parameters.	Tuner index
-15	settunerparam		<Tuner index> <param id>; Get tuner's parameters.	Tuner index
-15	phylock		<DS index 0-3> <IF-Freq>; Program the phy-port to IF-Frequency (MHz).	DS index 0-3
-15	setprimary		<DS index 0-7> ;Set DS primary.	DS index 0-7
-15	TunerSet		<Tuner index>  <Rf Freq MHz> <BW - MHz>; Program the tuner to frequency (MHz) with BW (MHz).	Tuner index
-15	ChannelSet		<DS index 1-8> <Rf Freq MHz> <Tuner index>; Program the PHY or MPEG tuner to frequency (MHz).	DS index 1-8
-15	reInitTuner		Reset tuner, FW DL and Init of Tuner.	
-15	resetTuner		Reset and FW DL for Tuner.	
-15	HandOver261		PSM mode .	
-15	RecoverHandOver261		Disable PSM mode .	
-15	Debug261DemodLock		<DS index 5-8> <Rf Freq MHz> <Tuner Inx 1-2>; Program the MPEG tuner to frequency (MHz).	DS index 5-8
-15	mptSetQam		<DS index 5-8> <QAM-type   0-256  ; 1-64>; Program QAM type of MPEG tuner's Demod.	DS index 5-8
-15	mptSetAnnex		<DS index 5-8> <Annex-type 0-AnxB ; 1-AnxA>; Program Annex type of MPEG tuner's Demod.	DS index 5-8
-15	mptSetSpectInv		<DS index 5-8> <0-Normal ; 1-Invert>; Program SpectInv of MPEG tuner's Demod.	DS index 5-8
-15	mptOverwriteDef		<Tuner index> <DS index 1-8>; Overwrite Def to MPEG tuner.	Tuner index
-15	mptSetNbChan		<DS index 5-8> <Rf Freq MHz> <CBW 8-6 MHz> <Connected to Tuner index 1-2>; Program MPEG (Demod) NB channel.	DS index 5-8
-15	mptSetIFNbChan		<DS index 1-4> <Rf Freq MHz> <CBW 8-6 MHz> <Connected to Tuner index 1-2>; Program MPEG (IF) NB channel.	DS index 1-4
-15	disableTuner		<Tuner index> ; disbale tuner and relevant NB channels mapped to this tuner.	Tuner index
-15	setIfLevel		<DS index 1-4> <Power Level dBmV>; IF out power level in dBmV unit.	DS index 1-4
-15	printDsCalInfo		Print Tuner DS Calibration info.	
-15	printTunerStatus		Print Tuner Status.	
-15	lock8ds		<Freq-1> <Freq-2> <Freq-3> <Freq-4> <Freq-5> <Freq-6> <Freq-7> <Freq-8>in MHz.	Freq-1
-15	disableNbChannel		<DS index 1-8>; Disables NB channel.	DS index 1-8
-15	printTunerPSMInfo		Print Tuner PSM Info (including Demods).	
-15	setDemodPSM		Set the Demod PSM mode <DS index 5-8> <0/1>.	DS index 5-8
-15	help	显示本层命令		
-15	shortcuts	按键快捷方式		
-15	exit	返回上一层		
-15	top	回到主菜单		
-15	shell	打开 shell（CLI 留在后台）		
-15	quit	退出 CLI		
-15	reboot	重启设备		
-16	status	认证状态（BPI 开/关）		
-16	accesstime	接入起始时间		
-16	resetaccesstime	复位接入起始时间		
-16	cmcert	CM 证书字段		
-16	mfgcert	厂商标书字段		
-16	rootpublickey	根公钥		
-16	help	显示本层命令		
-16	shortcuts	按键快捷方式		
-16	exit	返回上一层		
-16	top	回到主菜单		
-16	shell	打开 shell（CLI 留在后台）		
-16	quit	退出 CLI		
-16	reboot	重启设备		
-17	ucd	UCD 信息 <序号 1-4>		number (1..4)
-17	ipcable	打印 Cable 侧 IP		
-17	goto	设频并指定上行信道 <频率> <信道>		Freq
-17	tune	调谐到指定频率 <频率>		Freq
-17	next	用下一个频点重新初始化 MAC		
-17	rem	保持 <毫秒> 后用当前频点重新初始化		holdoff mSec
-17	macaddr	Cable MAC 地址		
-17	hwcounters	硬件计数器		
-17	help	显示本层命令		
-17	shortcuts	按键快捷方式		
-17	exit	返回上一层		
-17	top	回到主菜单		
-17	shell	打开 shell（CLI 留在后台）		
-17	quit	退出 CLI		
-17	reboot	重启设备		
-18	addcpe	添加 CPE MAC <MAC>		MAC
-18	snmp	创建内部 SNMPv3 用户		
-18	triggercmstatus	触发 CM-STATUS 上报 <事件 1-10> <开关> <信道>		eventType 1-10
-18	suspendcmstatus	暂停/恢复 CM-STATUS <1 暂停 0 恢复>		1-Suspend 0-Resume
-18	printcmstatusevents	打印 CM-STATUS 事件		
-18	overdsidholdoffovr	覆盖 CM-STATUS DSID		
-18	deldsidholdoff	删除 CM-STATUS DSID		
-18	help	显示本层命令		
-18	shortcuts	按键快捷方式		
-18	exit	返回上一层		
-18	top	回到主菜单		
-18	shell	打开 shell（CLI 留在后台）		
-18	quit	退出 CLI		
-18	reboot	重启设备		
+19	version	MAC 固件版本		
+19	mapperStats	Mapper 统计		
+19	isrStats	中断统计		
+19	mbxStats	邮箱统计		
+19	errStats	错误统计		
+19	sfStats	服务流统计 <SF 号 0-31>		
+19	guardTimeStats	保护时间统计		
+19	rtosStats	RTOS 统计		
+19	clusterSidTable	SID 簇表		
+19	iucEnList	各信道启用的 IUC		
+19	backoffCounters	退避计数器		
+19	cppiStats	CPPI 统计		
+19	printAll	打印全部统计		
+19	gQosDbFwPrivateArray	QoS 私有数组 <SF 号 0-31>		
+19	gQosDbHostConfigArray	QoS 主机配置数组 <SF 号 0-31>		
+19	gQosDbClusterArray	QoS 簇数组 <簇号 0-38>		
+19	gQosDbPhsInfo	QoS PHS 信息		
+19	gUsChannelPrivateInfo	上行信道私有信息 <信道 0-3>		
+19	gUsChannelConfigInfo	上行信道配置信息 <信道 0-3>		
+19	gUpstreamBpiInfo	上行 BPI 信息		
+19	gUgsMaxQueueDepth	设置 UGS 最大队列深度 <2-255>		
+19	dsCounters	下行 MIB 计数器		
+19	dsPdsp1Configuration	下行 PDSP1 配置		
+19	dsPdsp2Configuration	下行 PDSP2 配置		
+19	dsBpi	下行 BPI 配置		
+19	dsPhs	下行 PHS 配置		
+19	dsUnicast	下行单播 CAM		
+19	tdoxStats	TDOX 计数器		
+19	setOOROverrideEnable	越界覆盖开关 <1 开 0 关>		
+19	setOOROverridePackets	设置越界覆盖包数门限		
+19	setOOROverrideTimeout	设置越界覆盖保护时间门限 <秒>		
+19	help	显示本层命令		
+19	shortcuts	按键快捷方式		
+19	exit	返回上一层		
+19	top	回到主菜单		
+19	shell	打开 shell（CLI 留在后台）		
+19	quit	退出 CLI		
+19	reboot	重启设备		
+20	help	显示本层命令		
+20	shortcuts	按键快捷方式		
+20	exit	返回上一层		
+20	top	回到主菜单		
+20	shell	打开 shell（CLI 留在后台）		
+20	quit	退出 CLI		
+20	reboot	重启设备		
+21	sid_cluster	本机已分配的 SID 簇		
+21	sf	所有服务流参数		
+21	classifiers	所有上下行分类器参数		
+21	phs	所有 PHS 参数		
+21	dsxstatistics	动态业务事务统计		
+21	servstatistics	指定服务流统计 <SFID>		SFID
+21	cos	DOCSIS 1.0 CoS 参数		
+21	help	显示本层命令		
+21	shortcuts	按键快捷方式		
+21	exit	返回上一层		
+21	top	回到主菜单		
+21	shell	打开 shell（CLI 留在后台）		
+21	quit	退出 CLI		
+21	reboot	重启设备		
+22	printsf	短格式 SF 内部信息 <SF 索引>		SF DB index
+22	printcl	分类器内部信息 <分类器索引>		Clsf DB index
+22	printfullsf	完整 SF 内部信息 <SF 索引>		SF DB index
+22	printactsf	完整活动上行 SF 信息		
+22	printactphs	完整活动 PHS 信息		
+22	printta	DSX 事务数据库信息		
+22	printmsg	DSX 请求/响应/确认缓冲 <TA 索引>		TA index
+22	printusprimarysf	上行主服务流		
+22	senddsxevent	发送 DSX 事务事件 <TA 索引> <事件号>		TA index
+22	sendeventlog	发送事件日志 <0 DSA 1 DSC 2 DSD> <1 请求 2 响应> <确认码>		type: 0-DSA, 1-DSC, 2-DSD
+22	help	显示本层命令		
+22	shortcuts	按键快捷方式		
+22	exit	返回上一层		
+22	top	回到主菜单		
+22	shell	打开 shell（CLI 留在后台）		
+22	quit	退出 CLI		
+22	reboot	重启设备		
+23	test1	DSX 接口发 DSA 请求		
+23	test2	DSX 接口发 DSC 请求		
+23	test3	DSX 接口发 DSD 请求		
+23	test4	DQOS 接口发 DSA 请求		
+23	test5	DQOS 接口发 DSC 请求		
+23	test6	DQOS 接口发 DSA 请求（4 个 SF）		
+23	testdsd	对指定 SF 发 DSD 请求 <SF 句柄>		SF handle
+23	testsfping	建指定调度类型的 SF 并加 ICMP 分类器 <6 UGS 2 BE>		Sched-type(6 - UGS, 2 - BE)
+23	substsfid	替换 SFID <旧> <新>		old-SFID
+23	getsfinfo	取服务流信息 <SF 句柄>		SF handle
+23	getclassinfo	取分类器信息 <分类器句柄>		Clsf handle
+23	getphsinfo	取 PHS 信息 <分类器句柄> <PHS 句柄>		Clsf handle
+23	help	显示本层命令		
+23	shortcuts	按键快捷方式		
+23	exit	返回上一层		
+23	top	回到主菜单		
+23	shell	打开 shell（CLI 留在后台）		
+23	quit	退出 CLI		
+23	reboot	重启设备		
+24	dsa100a	DSA（1-2 个 SF）<100/200> <上行口> <下行口>		GrantSize (100 or 200)
+24	dsc200a	DSC（1-2 个 SF）<上行 SFID> <100/200> <下行 SFID> <分类器> <下行口>		US SFID
+24	dsa100_abc	DSA（1 个上行 SF）<100/200> <口 A> <口 B> <口 C>		GrantSize (100 or 200)
+24	dsa300a	DSA（1 个 UGS SF + 2 分类器 + 1 PHS）<目的 IP> <上行口>		US IP dest addr
+24	dsc300a	DSC 激活 usf-300a 的 PHS <SFID> <分类器> <PHS>		SFID
+24	dsa300b	DSA（1 个 BE SF + 1 分类器）<目的 IP> <上行口>		IP dest addr
+24	dsa_scn_4	场景 4：建上下行 SF <上行口 A B C> <下行口 D>		US portA
+24	dsc_scn_4	场景 4：改上下行 SF <上下行 SFID> <口 B C D>		US SFID
+24	help	显示本层命令		
+24	shortcuts	按键快捷方式		
+24	exit	返回上一层		
+24	top	回到主菜单		
+24	shell	打开 shell（CLI 留在后台）		
+24	quit	退出 CLI		
+24	reboot	重启设备		

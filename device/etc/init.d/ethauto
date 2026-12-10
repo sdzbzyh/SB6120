@@ -1,0 +1,171 @@
+#!/bin/sh
+# /etc/init.d/ethauto -- 网口(LAN)自动模式
+#
+#   对端是 DHCP 服务器  ->  本机当客户端，自动取地址（并保留 192.168.100.1 别名）
+#   对端不是服务器       ->  本机当服务器，自动发地址 192.168.100.10-50
+#
+# 用法：
+#   ethauto auto    侦测并自动切换（默认，rcS 在后台调用）
+#   ethauto client  强制客户端（失败则回落到服务器）
+#   ethauto server  强制作服务器
+#   ethauto static  固定 192.168.100.1，不起任何 DHCP
+#   ethauto status  打印 /var/tmp/ethmode
+#
+# 说明：设备上的 sh 没有算术展开（$(( )) 被裁掉），所以这里一律用
+# 固定列表循环；udhcpc/udhcpd 是 /sbin 下的独立二进制，不是 busybox 小程序。
+
+IF=eth0
+STATE=/var/tmp/ethmode
+CONF=/var/tmp/udhcpd.conf
+LEASES=/var/tmp/udhcpd.leases
+LOG=/var/tmp/ethauto.log
+SETUP=/var/tmp/udhcpc.script
+PDIR=/var/run
+
+POOL_START=192.168.100.10
+POOL_END=192.168.100.50
+MYIP=192.168.100.1
+NETMASK=255.255.255.0
+
+set_state() { echo "$1" > "$STATE" 2>/dev/null; }
+
+stop_dhcp() {
+    for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
+        if [ -f "$p" ]; then
+            kill "$(cat "$p")" 2>/dev/null
+            rm -f "$p"
+        fi
+    done
+    # udhcpc 自己也可能留下默认路由，切模式前清掉
+    /sbin/route del default gw 0.0.0.0 dev "$IF" 2>/dev/null
+}
+
+wait_link() {
+    # 等网口真的起来（rcS 很早，网卡可能还没被 udev 建出来）
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        [ -d "/sys/class/net/$IF" ] && {
+            /sbin/ifconfig "$IF" up 2>/dev/null
+            return 0
+        }
+        sleep 1
+    done
+    /sbin/ifconfig "$IF" up 2>/dev/null
+    return 1
+}
+
+write_setup() {
+    # udhcpc 拿到租约后回调这个脚本；用引号 heredoc 避免本脚本提前展开变量
+    cat > "$SETUP" <<'EOF'
+#!/bin/sh
+# udhcpc 事件回调（由 /etc/init.d/ethauto 生成）
+case "$1" in
+  bound|renew)
+      /sbin/ifconfig "$interface" "$ip" netmask "$subnet" up
+      if [ -n "$router" ]; then
+          /sbin/route del default 2>/dev/null
+          /sbin/route add default gw "$router" 2>/dev/null
+      fi
+      echo "mode=client ip=$ip mask=$subnet gw=$router if=$interface" > /var/tmp/ethmode
+      # 对端网段不是 192.168.100.x 时，额外挂一个别名地址，
+      # 保证 http://192.168.100.1/ 永远能打开（不会因为换了网段而失联）
+      if [ -n "$ip" ]; then
+          case "$ip" in
+            192.168.100.*) ;;
+            *) /sbin/ifconfig "$interface":0 192.168.100.1 netmask 255.255.255.0 2>/dev/null ;;
+          esac
+      fi
+      ;;
+  deconfig)
+      /sbin/ifconfig "$interface" 0.0.0.0 2>/dev/null
+      ;;
+  leasefail)
+      echo "mode=fail ip=-" > /var/tmp/ethmode
+      ;;
+esac
+exit 0
+EOF
+    chmod 755 "$SETUP"
+}
+
+do_client() {
+    stop_dhcp
+    wait_link
+    write_setup
+    rm -f "$STATE"
+    echo "$(date) probe: udhcpc" >> "$LOG"
+    # -n: 没有立即租约就失败退出（这就是"对端不是服务器"的判据）
+    # -q: 拿到租约就退出，方便同步判断
+    /sbin/udhcpc -n -q -f -i "$IF" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+    if [ -f "$STATE" ]; then
+        case "$(cat "$STATE")" in
+          mode=client*) return 0 ;;
+        esac
+    fi
+    return 1
+}
+
+do_client_daemon() {
+    # 侦测成功后转成常驻客户端，负责续租
+    /sbin/udhcpc -n -i "$IF" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+    return 0
+}
+
+do_server() {
+    stop_dhcp
+    wait_link
+    /sbin/ifconfig "$IF" "$MYIP" netmask "$NETMASK" up 2>/dev/null
+    cat > "$CONF" <<EOF
+start $POOL_START
+end $POOL_END
+interface $IF
+lease_file $LEASES
+option subnet $NETMASK
+option router $MYIP
+option dns $MYIP
+option lease 864000
+EOF
+    [ -f "$LEASES" ] || : > "$LEASES"
+    echo "$(date) start: udhcpd $POOL_START-$POOL_END" >> "$LOG"
+    /sbin/udhcpd -f "$CONF" >> "$LOG" 2>&1 &
+    echo $! > "$PDIR/ethauto.udhcpd"
+    set_state "mode=server ip=$MYIP pool=$POOL_START-$POOL_END peer=dhcp-client"
+    return 0
+}
+
+do_static() {
+    stop_dhcp
+    wait_link
+    /sbin/ifconfig "$IF" "$MYIP" netmask "$NETMASK" up 2>/dev/null
+    set_state "mode=static ip=$MYIP peer=unknown"
+    return 0
+}
+
+case "$1" in
+  client)
+      if do_client; then
+          do_client_daemon
+      else
+          echo "$(date) no dhcp server -> server mode" >> "$LOG"
+          do_server
+      fi
+      ;;
+  server) do_server ;;
+  static) do_static ;;
+  status)
+      if [ -f "$STATE" ]; then cat "$STATE"; else echo "mode=unknown ip=- peer=-"; fi
+      ;;
+  auto|"")
+      if do_client; then
+          echo "$(date) peer is dhcp server -> client mode" >> "$LOG"
+          do_client_daemon
+      else
+          echo "$(date) peer is not dhcp server -> server mode" >> "$LOG"
+          do_server
+      fi
+      ;;
+  *)
+      echo "usage: $0 auto|client|server|static|status"
+      exit 1
+      ;;
+esac
+exit 0

@@ -1,80 +1,65 @@
-24	dsa100a		Initiate DSA with 1 or 2 SFs <GrantSize (100 or 200)> <US UDP-TCP port> <DS UDP-TCP port>.	GrantSize (100 or 200)
-24	dsc200a		Initiate DSC with 1 or 2 SFs <US SFID>,<GrantSize (100 or 200)> <DS SFID> <DS ClsfID> <DS UDP-TCP port>.	US SFID
-24	dsa100_abc		Initiate DSA with 1 US SF <GrantSize (100 or 200)> <UDP-TCP port-A> <UDP-TCP port-B> <UDP-TCP port-C>.	GrantSize (100 or 200)
-24	dsa300a		Initiate DSA with 1 UGS SF, 2 Clsf and 1 PHS <US IP dest addr> <US UDP-TCP port>.	US IP dest addr
-24	dsc300a		Initiate DSC to activate PHS of usf-300a SF <SFID> <CLSFID> <PHSID>.	SFID
-24	dsa300b		Initiate DSA with 1 BE SF with 1 Clsf <IP dest addr> <US UDP-TCP port>.	IP dest addr
-24	dsa_scn_4		Run DSA with US and DS SFs with SCN (test 4) <US portA> <US portB> <US portC> <DS portD>.	US portA
-24	dsc_scn_4		Run DSC for US and DS SFs (test 4) <US SFID> <US port B> <US port C> <DS SFID> <DS ClsfID> <DS port D>.	US SFID
-24	help	显示本层命令		
-24	shortcuts	按键快捷方式		
-24	exit	返回上一层		
-24	top	回到主菜单		
-24	shell	打开 shell（CLI 留在后台）		
-24	quit	退出 CLI		
-24	reboot	重启设备		
-25	cerreset		<Rx channel 0,1,2,3> Reset CER counter.	Rx channel 0,1,2,3
-25	equadump		Dump equalization coeff, RUNNING THIS COMMAND IN APPLICATION MODE CAN CAUSE UNEXPECTED RESULTS.	
-25	equthresh		Read the equalizer threshold.	
-25	macread		<offset address from 0x90000000> Read from MAC register.	offset address from 0x90000000
-25	macwrite		<val> <offset address from 0x90000000> Write to MAC register.	val
-25	setequthresh		<value>; Set the equlaizer threshold.	value
-25	temptuner		<tuner type:0- WB , 1 - NB > <tuner index> Read the tuner temperature (in MT tuners only).	tuner type:0- WB , 1 - NB
-25	adcdump		<mode: 0-screen 1-file> <ADC num: 0-WBADC 1-3:NBADC 4:WBADC as NB> <length (in pairs)>;Print/Saves ADC dump.	mode: 0-screen 1-file
-25	dump		Dump PHY registers.	
-25	read		<reg>;Read from PHY register.	reg
-25	tunerstatus		Tuner configuration data. In WBT � regular status. In NBT � status for all tuner.	
-25	usstatus		Upstream configuration data.	
-25	dsstatus		DS channel status.	
-25	write		<data> <reg>;Write data to PHY register.	data
-25	mml		<data> <address> write data to physical Soc address .	data
-25	dml		<address> <length> dump data from physical Soc address.	address
-25	phystatus		<0 1 2 3 >;Display status of PHY  given channels.	0 1 2 3
-25	berstatus		<0 1 2 3 > <time[sec]>;Display BER statistics of PHY  given channels.	0 1 2 3
-25	isrmask		<bitmask> <intGroup MAC_ERR1_INT_GROUP(0)-REMOTE_PHY_INT_GROUP(9)> <mask(=1)/unmask(0)> ;Mask/Unmask interrupts.	bitmask
-25	clearNvramDsUsFreqDb		Clear DS and US frequency database in NVRAM.	
-25	clearNvramUsFreqDb		Clear US frequency database in NVRAM.	
-25	printNvramDsUsFreqDb		Print US frequency database in NVRAM.	
-25	initDsUsFreqDb		init DS and US Freq-Db.	
-25	allphystatus		Display status of PHY  for all active channels (in case of D3.0).	
-25	ucdCollectStatus		Display UCD collect status.	
-25	SetDebugOption		<option> <1/0> Set/Clear debug option.	option
-25	SetAllDebugOptions		<value> Set value of all debug options.	value
-25	showDebugOptions		Show debug options.	
-25	ForceT4Multiplier		Set T4 Multiplier <UCID> <Mult = 1..10> (UCID 0 --> All ports, Mult 0 --> OFF, Mult -1 --> Print).	UCID
-25	ForceRngRspAbort		Abort all RNG-RSP <UCID> <Set = 1/0> (UCID 0 --> All ports, Set -1 --> Print).	UCID
-25	ForceRngRspFreq		Ignore RNG-RSP that appear within the timeout <UCID> <Timeout> (UCID 0 --> All ports, Timeout 0 --> OFF, Timeout -1 --> Print).	UCID
-25	ForceRngRspDRW		Ignore/Override(once)/Use DRW (Pload Min Set) TLV in RNG-RSP <Ignore/Override/Off/Print> <Val (for Override)>).	Ignore/Override/Off/Print
-25	ForceRngRspPowerOffset		Use specified PowerOffset (TLV2) in next RNG-RSP <UCID> <Val> {if ucid==0, 4 vals, 1 for each port}.	UCID
-25	RebootSimulate		simulate an internal reset request [approve: <bool> [holdoff: <number>]].	bool
-25	SetMimo		<-1:inactive, 0:MDD, 1:v4, 2:v6, 3:apm, 4:dpm, NULL:show> MIMO settings.	-1:inactive, 0:MDD, 1:v4, 2:v6, 3:apm, 4:dpm, NULL:show
-25	SetMdCfgIpProvMode		[IpMode: <4:MDD, 0:IPv4, 1:IPv6, NULL:show> [Volatile: <bool>]].	4:MDD, 0:IPv4, 1:IPv6, NULL:show
-25	DCC		Send DCC from file /share/DCC.	
-25	DBC		Send DBC from file /share/DBC.	
-25	ForceUsPSM		Force US [1..4] PSM [on | off].	
-25	ForceDsPSM		Force DS [1..8] PSM [on | off].	
-25	help	显示本层命令		
-25	shortcuts	按键快捷方式		
-25	exit	返回上一层		
-25	top	回到主菜单		
-25	shell	打开 shell（CLI 留在后台）		
-25	quit	退出 CLI		
-25	reboot	重启设备		
-26	mdfMode	MDF 模式		
-26	dsidCounters	DSID 计数器		
-26	confCode	DSID 确认码		
-26	reseqDsids	重排序 DSID		
-26	mcastDsids	组播 DSID		
-26	allDsids	全部 DSID		
-26	printDsidDb	DSID 数据库信息		
-26	dbridgeMdfDb	DOCSIS 桥 MDF 数据库		
-26	dbridgeAlt	DOCSIS 桥地址学习表		
-26	dbridgeListCpe	DOCSIS 桥 CPE MAC 列表		
-26	dbridgeCounters	DOCSIS 桥计数器		
-26	help	显示本层命令		
-26	shortcuts	按键快捷方式		
-26	exit	返回上一层		
-26	top	回到主菜单		
-26	shell	打开 shell（CLI 留在后台）		
-26	quit	退出 CLI		
-26	reboot	重启设备		
+29	ComponentConfig	启用/禁用组件 <组件号> <1/0>		
+29	AllComponentsConfig	启用/禁用全部组件 <1/0>		
+29	ModuleConfig	启用/禁用模块 <组件号> <模块号> <1/0>		
+29	AllModulesConfig	启用/禁用某组件全部模块 <组件号> <1/0>		
+29	SeverityConfig	启用/禁用某等级 <等级> <1/0>		
+29	AllSeveritiesConfig	启用/禁用全部等级 <1/0>		
+29	SocketConfig	设置 UDP 日志目标 <IP> <端口>		
+29	FilenameConfig	设置文件日志路径（telnet 用 /dev/pts/0）		
+29	QueueLimitConfig	设置队列上限 <条数> <字节>（0 不限 -1 默认）		
+29	DebugModulesConfig	开关某模块调试输出 <组件号> <模块号> <1/0>		
+29	AllDebugModulesConfig	开关某组件全部模块调试输出 <组件号> <1/0>		
+29	TimeDisplay	显示时间戳 <1/0>		
+29	ComponentDisplay	显示组件名 <1/0>		
+29	ModuleDisplay	显示模块名 <1/0>		
+29	FullDisplay	完整显示格式		
+29	DefaultDisplay	默认显示格式		
+29	ShortDisplay	简短显示格式		
+29	UserDisplay	保存/恢复自定义显示 <1/0>		
+29	TargetConfig	开关输出目标 <目标号> <1/0>		
+29	componentsList	组件列表（含启用状态）		
+29	modulesList	某组件的模块列表 <组件号>		
+29	severitiesList	日志等级列表（含启用状态）		
+29	displayConfigList	显示配置列表		
+29	targetsList	输出目标列表		
+29	socketShow	查看 UDP 日志目标		
+29	filenameShow	查看文件日志路径		
+29	queueLimitShow	查看队列上限		
+29	setDefaults	恢复日志默认配置		
+29	list	所有组件及其模块		
+29	info	全部日志信息（等级/目标/队列…）		
+29	enable	打开日志输出		
+29	disable	关闭日志输出		
+29	help	显示本层命令		
+29	shortcuts	按键快捷方式		
+29	exit	返回上一层		
+29	top	回到主菜单		
+29	shell	打开 shell（CLI 留在后台）		
+29	quit	退出 CLI		
+29	reboot	重启设备		
+30	SendEvent	发送事件 <cm/mta> <事件号> <厂商> <是否带头文本> <厂商文本>		
+30	SendStdTrap	发送标准 Trap <cm/mta> <子类型> <if_id> <管理状态> <运行状态>		
+30	ResetLog	清空事件日志 <cm/mta>		
+30	DefaultEventTables	事件表恢复默认 <cm/mta>		
+30	SetEventLevel	设置事件等级 <cm/mta> <事件号> <新等级>		
+30	SetEventMask	设置事件掩码 <cm/mta> <事件号> <新掩码>		
+30	SetEventText	设置事件文本 <cm/mta> <事件号> <新文本>		
+30	SetPriorityMask	设置优先级掩码 <cm/mta> <优先级> <新掩码>		
+30	GetEventsList	获取事件列表 <cm/mta> <是否含厂商事件>		
+30	SetThrotAdmin	限速管理状态 <cm/mta> <1 不限 2 门限下 3 到门限停 4 禁止>		
+30	SetThrotThresh	设置限速门限 <cm/mta> <门限>		
+30	SetThrotInterval	设置限速周期 <cm/mta> <周期>		
+30	GetThrotParams	读取限速参数 <cm/mta>		
+30	StartSyslog	启动 syslog <cm/mta> <0 IPv4 1 IPv6> <服务器 IP>		
+30	StopSyslog	停止 syslog <cm/mta>		
+30	GetSyslogServer	查看 syslog 服务器 <cm/mta>		
+30	StartSNMP	启动 SNMP <cm/mta>		
+30	StopSNMP	停止 SNMP <cm/mta>		
+30	ExitManager	停止并退出事件管理器 <cm/mta>		
+30	help	显示本层命令		
+30	shortcuts	按键快捷方式		
+30	exit	返回上一层		
+30	top	回到主菜单		
+30	shell	打开 shell（CLI 留在后台）		
+30	quit	退出 CLI		
+30	reboot	重启设备		
