@@ -51,8 +51,10 @@ cp device/www/cgi-bin/sh        "$RFS/www/cgi-bin/sh"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
 cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
 cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
+cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" \
-          "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap"
+          "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
+          "$RFS/etc/init.d/scanstop"
 # ti_webserver 的默认文档是 index.htm（原厂 /mot/web 里就是它），两个名字都给
 cp "$RFS/www/index.html" "$RFS/www/index.htm"
 
@@ -99,6 +101,12 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"fi\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
+         b"fi\n"
+         # 等 DSDK 起来后，用 Motorola CLI 停掉 DOCSIS 下行扫描（scan 0）。
+         # 扫描是刷屏的唯一来源（每频点 4 行、约 2.3 KB/s），停掉以后连
+         # /var/log/messages 都几乎不增长。结果写在 /var/log/scanstop.log。
+         b"if [ -x /etc/init.d/scanstop ]; then\n"
+         b"    /etc/init.d/scanstop &\n"
          b"fi\n"
          # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
          # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，

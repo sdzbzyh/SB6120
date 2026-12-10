@@ -48,6 +48,8 @@ ls -l /dev/null 2>&1; echo "rcS 时刻: $(cat /var/tmp/boot-null 2>/dev/null)"
 echo; echo "===== 串口流量（每 30 秒一个样本：tx,rx） ====="
 echo "# 相邻两行做差 / 30 秒 = 每秒写入串口的字节数。持续 >100 B/s 就是刷屏。"
 cat /var/tmp/txlog 2>/dev/null || echo "(还没有样本，开机 30 秒后才有)"
+echo; echo "===== 下行扫描是否已停（scan 0）====="
+cat /var/log/scanstop.log 2>/dev/null || echo "(没有 /var/log/scanstop.log：scanstop 还没跑或 cli 不可用)"
 echo; echo "===== /var/log/messages ====="
 ls -l /var/log/messages 2>/dev/null
 cat /var/log/messages 2>/dev/null || echo "(no /var/log/messages)"
