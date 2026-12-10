@@ -17,6 +17,7 @@
 | CRC32 | `0x4d8322b1`（写完后在 U-Boot 里用 `crc32` 直接比对） |
 | 写入位置 | flash `0x00040000` 起（U-Boot 里的地址 `0x48040000`），长度 `0x2fdc00` |
 | 进提示符 | **本机没有**：没有 `Hit any key`、没有倒计时，按不出 `=>` → 见第 2 节（2.1 试空格，2.2 夹子在线写） |
+| 以后的刷机方式 | **不用再拆焊**：镜像里的 `bootcmd` 带 TFTP 恢复钩子，上电先试 `recovery.scr` → 见 2.3 |
 | 用时 | 约 **2 分钟**：TFTP 传输 6000 多块（十几秒）+ 擦除 59 个 64 KB 扇区（半分钟左右） |
 
 > 为什么不是整片 8 MB 镜像：整片里除了槽 1，其余区域（U-Boot / env / 槽 2 / nvram）
@@ -161,6 +162,66 @@ flashrom -p ch341a_spi -c "S25FL064A" -v firmware/sb6120-web-1.0.6.15.bin
 * 没有 CH341A 但有 **USBJTAG NT**：`docs/hardware.md` §2.2 有 14 针接线和 `TSB6120.xml` 命令序列
   （`flshdct 0` → `ldram 0` → `sprogram 0 800000` → `cmpram 0 800000`），同样是夹着写、不拆焊
   （`docs/hardware.md` §2.2 也写了：板上没有引出标准 JTAG 排针，USBJTAG NT 走的就是 SPI ISP 这条路）。
+
+### 2.3 但**这次的镜像里装了后门**：上电先试一次 `recovery.scr`
+
+`firmware/sb6120-web-1.0.6.15.bin`（sha256 `2f5b8dea…abca`）已经改过 `bootcmd`：
+
+```
+bootcmd = if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;<原来的 bootcmd>
+```
+
+U-Boot 代码一个字节没动，原 bootcmd 原样存在 `bootcmd_normal` 里（细节见
+[固件说明-编程器版.md](固件说明-编程器版.md) 0.5 节）。**从这一版起，刷机/回滚都不再需要拆焊，
+也不再需要提示符**：
+
+1. 电脑网卡设成 `192.168.100.2/24`，网线接板子；
+2. TFTP 目录里放要用的文件：
+   * **平时**：只放 `recovery.scr`（= `firmware/recovery.scr`，安全版，只打印信息）；
+   * **要刷槽 1**：再把 `firmware/puma5_ubfi-1.0.6.15.bin` 改名为 `puma5_ubfi` 一起放进去，
+     并把 `recovery.scr` 换成 `firmware/recovery-flash.scr`（它自己执行 `run update1`）；
+3. 起服务器：`python3 tools/tftp_server.py --dir . --port 69`；
+4. **给板子上电**。串口里会先看到：
+
+```
+TFTP from server 192.168.100.2; our IP address is 192.168.100.1
+Filename 'recovery.scr'.
+Load address: 0x80000100
+Loading: #####
+done
+Bytes transferred = 582 (246 hex)
+## Executing script at 80000100
+*** SB6120 recovery script loaded over TFTP ***
+ACTIMAGE=1
+...
+*** continuing with normal boot ***
+*** ACTIMAGE = 1, will try to boot UBFI1 stored @0x48040000     ← 之后和以前一样启动
+```
+
+没有服务器（或目录里没这个文件）时，`tftpboot` 失败、多等几秒，然后**照旧启动**，
+不会有任何破坏。
+
+**常用动作**（写进 `firmware/recovery.txt` 再打包成 `.scr`）：
+
+| 想做 | 脚本里写 |
+|---|---|
+| 从 TFTP 刷 1 号槽（最常用） | `run update1;` |
+| 切回原厂槽 2（回滚） | `setenv ACTIMAGE 2; saveenv; reset;` |
+| 切回槽 1 | `setenv ACTIMAGE 1; saveenv; reset;` |
+| 撤销这个钩子（恢复原厂 bootcmd） | `setenv bootcmd ${bootcmd_normal}; saveenv;`（或直接用 `firmware/recovery-revert.scr`） |
+| 看当前环境 | `printenv;` |
+
+改完文本重新打包（0.2 秒，格式与出厂启动脚本完全一致：uImage type=6 + `u32 len,u32 0,text`）：
+
+```bash
+python3 tools/mk_script_image.py firmware/recovery.txt firmware/recovery.scr --text
+```
+
+> 注意：`tftpboot` 用的是**环境变量里现有的** `ipaddr=192.168.100.1` / `serverip=192.168.100.2`，
+> 所以电脑必须是 `192.168.100.2`。如果你的电脑只能用别的地址，先在能进恢复脚本的时候
+> `setenv serverip <你的IP>; saveenv`。
+
+---
 
 > 下面第 3～9 节是"**如果侥幸进到了 `=>` 提示符**"才用得上的流程（TFTP 只写槽 1，最快最稳）。
 > 进不去就用 2.2，写完的效果和第 4～6 节完全一样。

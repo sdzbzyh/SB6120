@@ -1,0 +1,11 @@
+echo;
+echo *** SB6120 recovery script loaded over TFTP ***;
+echo ACTIMAGE=${ACTIMAGE};
+printenv UBFIADDR1 UBFIADDR2 UBFINAME1 serverip filesize;
+echo;
+echo "  run update1                         flash slot 1 from TFTP file puma5_ubfi";
+echo "  setenv ACTIMAGE 2; saveenv; reset   boot the factory slot (rollback)";
+echo "  setenv ACTIMAGE 1; saveenv; reset   boot slot 1 again";
+echo;
+echo *** continuing with normal boot ***;
+echo;

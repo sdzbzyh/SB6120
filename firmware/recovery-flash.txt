@@ -1,0 +1,5 @@
+echo;
+echo *** recovery: flashing slot 1 from TFTP file puma5_ubfi ***;
+run update1;
+echo *** update1 finished, ACTIMAGE=${ACTIMAGE} ***;
+echo;

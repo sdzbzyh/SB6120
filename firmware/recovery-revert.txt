@@ -1,0 +1,5 @@
+echo *** removing the TFTP hook from bootcmd ***;
+setenv bootcmd ${bootcmd_normal};
+saveenv;
+printenv bootcmd;
+echo *** done - power cycle to boot without the TFTP attempt ***;

@@ -151,3 +151,31 @@ struct erase_info_user { unsigned int start, length; };
 EOF
 gcc -O2 -I/tmp/stub -o sbflash device/src/sbflash.c
 ```
+
+## 5. `mk_script_image.py` / `patch_bootcmd_hook.py`（U-Boot 侧的两个小工具）
+
+本机的 U-Boot 没有可中断的自启动（见 `docs/uboot-烧录步骤.md` 第 2 节的反汇编证据），
+所以"进命令行"只能靠**上电先跑一段网络脚本**。这两个工具就是为此写的。
+
+`mk_script_image.py` 把纯文本脚本打包成 U-Boot 的 script uImage，格式与 UBFI1 里的出厂启动脚本
+**完全一致**（64 字节 uImage 头，type=6 `IH_TYPE_SCRIPT`，os=5 / arch=7；负载是 legacy 格式
+`u32 len | u32 0 | text`）：
+
+```bash
+python3 tools/mk_script_image.py firmware/recovery.txt firmware/recovery.scr --text
+# wrote firmware/recovery.scr: 582 bytes (uImage 64 + script 518)
+#   type=6 (script) os=5 arch=7 comp=0 load=0x0 ep=0x0
+# --- script ---   （--text 会把解析回来的正文打一遍，用来确认往返一致）
+```
+
+`patch_bootcmd_hook.py` 在镜像的**两个 env 块**里把 `bootcmd` 改成
+`if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;<原 bootcmd>`，
+原值存进 `bootcmd_normal`；只动 env 区，U-Boot 代码/U BFI/nvram 一个字节都不碰，幂等：
+
+```bash
+python3 tools/patch_bootcmd_hook.py firmware/sb6120-web-1.0.6.15.bin            # 装
+python3 tools/patch_bootcmd_hook.py firmware/sb6120-web-1.0.6.15.bin --remove   # 撤
+```
+
+现成的三个脚本：`firmware/recovery.scr`（只打印信息）、`firmware/recovery-flash.scr`
+（`run update1` 从 TFTP 刷 1 号槽）、`firmware/recovery-revert.scr`（撤钩子）。
