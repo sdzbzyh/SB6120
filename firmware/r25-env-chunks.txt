@@ -53,3 +53,12 @@ X=$(/usr/sbin/printenv bootcmd_normal); echo ${#X}
 /usr/sbin/setenv FORCE_RECOVERY 0
 /usr/sbin/printenv bootcmd | grep -c FORCE_RECOVERY
 /usr/sbin/printenv bootcmd | grep -c 'Backup image also corrupted'
+
+# ---- 6) 排错记录（2026-12-09 实机）----
+#  · 设备 rootfs 里没有 /tmp（只有 /var、/var.tar、/dev、/proc…），临时文件写 /var/tmp。
+#  · 串口/telnet 粘贴偶尔会吞掉换行，两条命令粘成一条；本文件的每行末尾都带
+#    "; X=$(cat …); echo N-${#X}" 就是为了立刻发现这种事。
+#  · 若某次粘连把 setenv 的引号吞进下一行，bootcmd_normal 可能被写成
+#    "内容+多余尾巴"（实测读回 995 而不是 988）。bootcmd 才是启动用的，
+#    修 bootcmd_normal 只需重跑：/usr/sbin/setenv bootcmd_normal "$(cat /var/tmp/bn.txt)"
+#    仍不对就删掉：/usr/sbin/setenv bootcmd_normal   （它只用于手工回滚，不参与启动）
