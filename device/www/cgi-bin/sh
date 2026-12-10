@@ -1,43 +1,119 @@
 #!/bin/sh
-# Tiny command channel over HTTP, for when the serial console cannot be used.
+# Tiny shell channel over HTTP, for when the serial console cannot be used.
 #
-#   GET  http://192.168.100.1/cgi-bin/sh?c=ls+-l+/        (+ = space)
-#   POST http://192.168.100.1/cgi-bin/sh   body = command
+#   browser :  http://192.168.100.1/cgi-bin/sh        (form + textarea)
+#              http://192.168.100.1/cgi-bin/sh?c=ls+-l+/      (+ or %20 = space)
+#   POST    :  body = command, or body = cmd=<urlencoded command>
 #
 # LAN only: requests from a REMOTE_ADDR outside 192.168./10./127. are refused
 # (and the CM's WAN side is not routed to this UI anyway).  Delete this file
 # from the image to remove the feature.
-echo "Content-Type: text/plain"
+#
+# Everything here is written for the *device* busybox: no arithmetic ($(( ))
+# is a fatal syntax error in this build), no timeout, no sed/awk/printf/expr.
+# Only ash builtins + cut/echo/cat are used.
+echo "Content-Type: text/plain; charset=utf-8"
 echo
+
 case "$REMOTE_ADDR" in
     192.168.*|10.*|127.*|"") ;;
     *) echo "denied: remote address $REMOTE_ADDR"; exit 0 ;;
 esac
 
-if [ "$REQUEST_METHOD" = "POST" ]; then
-    cmd=$(cat)
-else
-    # No printf/sed in this rootfs: plain shell expansion.  ?c=ls+-l+/  ->  ls -l /
-    cmd=${QUERY_STRING#c=}
-    case "$cmd" in
+# ---------------------------------------------------------------- helpers ---
+# '+' -> space (query/form encoding).  Pure expansion, no external tools.
+plus2space() {
+    _r=$1
+    case "$_r" in
         *+*)
-            _out=""
+            _o=""
             while :; do
-                case "$cmd" in
-                    *+*) _out="$_out${cmd%%+*} "; cmd=${cmd#*+} ;;
-                    *)   _out="$_out$cmd"; break ;;
+                case "$_r" in
+                    *+*) _o="$_o${_r%%+*} "; _r=${_r#*+} ;;
+                    *)   _o="$_o$_r"; break ;;
                 esac
             done
-            cmd=$_out
+            _r=$_o
             ;;
     esac
+    echo "$_r"
+}
+
+# %XX -> character, for the ASCII a browser escapes (space, quotes, | & ; < >
+# $ ` \ etc.).  Unknown / UTF-8 sequences are left as literal "%XX"; command
+# lines are ASCII, so that is fine.  cut is used instead of substring
+# arithmetic because this busybox has math support compiled out.
+url_decode() {
+    _s=$1
+    _o=""
+    while [ -n "$_s" ]; do
+        case "$_s" in
+            %*)
+                _hx=$(echo "$_s" | cut -c2-3)
+                _s=$(echo "$_s" | cut -c4-)
+                case "$_hx" in
+                    20) _c=" "   ;; 21) _c="!" ;; 22) _c='"' ;; 23) _c="#" ;;
+                    24) _c='$'   ;; 25) _c="%" ;; 26) _c="&" ;; 27) _c="'" ;;
+                    28) _c="("   ;; 29) _c=")" ;; 2A|2a) _c="*" ;; 2B|2b) _c="+" ;;
+                    2C|2c) _c="," ;; 2D|2d) _c="-" ;; 2E|2e) _c="." ;; 2F|2f) _c="/" ;;
+                    3A|3a) _c=":" ;; 3B|3b) _c=";" ;; 3C|3c) _c="<" ;; 3D|3d) _c="=" ;;
+                    3E|3e) _c=">" ;; 3F|3f) _c="?" ;; 40) _c="@" ;;
+                    5B) _c="[" ;; 5C) _c='\' ;; 5D) _c="]" ;; 5E) _c="^" ;;
+                    5F) _c="_" ;; 60) _c='`' ;; 7B) _c="{" ;; 7C) _c="|" ;;
+                    7D) _c="}" ;; 7E) _c="~" ;;
+                    *)  _c="%$_hx" ;;
+                esac
+                _o="$_o$_c"
+                ;;
+            *)
+                # everything up to the next '%' goes out verbatim
+                _pre=${_s%%\%*}
+                _o="$_o$_pre"
+                _s=${_s#"$_pre"}
+                ;;
+        esac
+    done
+    echo "$_o"
+}
+
+# ------------------------------------------------------------- get command ---
+cmd=""
+body=""
+if [ "$REQUEST_METHOD" = "POST" ] && [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LENGTH" != "0" ]; then
+    body=$(cat)
+    case "$body" in
+        cmd=*) cmd=${body#cmd=} ;;
+        "")    ;;
+        *)     cmd=$body ;;
+    esac
+elif [ -n "$QUERY_STRING" ]; then
+    case "$QUERY_STRING" in
+        c=*)  cmd=${QUERY_STRING#c=} ;;
+        cmd=*) cmd=${QUERY_STRING#cmd=} ;;
+    esac
+    # a browser that typed "?c=ls -l" sends %20, a hand-written URL sends "+"
 fi
+[ -n "$cmd" ] && cmd=$(url_decode "$(plus2space "$cmd")")
 
 if [ -z "$cmd" ]; then
-    echo "usage: ?c=<command with + for spaces>, or POST body"
+    cat <<'HTML'
+内容类型是 text/plain —— 直接访问本页时没有命令。用法：
+
+  GET   /cgi-bin/sh?c=ls+-l+/          空格写成 "+" 或 "%20"
+  POST  /cgi-bin/sh                    请求体就是命令（主页“命令”标签用的就是这个）
+
+常用的几条（可以直接粘到地址栏）：
+
+  /cgi-bin/sh?c=ps
+  /cgi-bin/sh?c=top+-b+-n+1
+  /cgi-bin/sh?c=cat+/proc/tty/driver/serial
+  /cgi-bin/sh?c=cat+/var/log/websrv.log
+  /cgi-bin/diag                         完整只读诊断（含 5 秒采样）
+HTML
     exit 0
 fi
 
+# ------------------------------------------------------------------- run ----
 echo "$ $cmd"
 echo "----"
 (cd / && sh -c "$cmd") 2>&1
