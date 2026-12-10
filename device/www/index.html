@@ -47,6 +47,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 .natg td{background:#eef2f7;font-weight:600}
 .nat-on,.nat-run{color:#0a7d32;font-weight:600}
 .nat-off{color:#9ca3af}
+.nat-auto{color:#2563eb;font-weight:600}
 .nat-idle{color:#b45309}
 .clicmd input{padding:2px 5px;border:1px solid #d1d5db;border-radius:4px;font:inherit;font-size:12px;width:170px}</style>
 </head>
@@ -144,6 +145,14 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <button class="ghost" onclick="runSh('dmesg')">dmesg</button>
     <button class="ghost" onclick="loadDiag()">完整诊断 diag</button>
   </div>
+  <div class="row" style="gap:6px;margin-bottom:8px">
+    <button class="ghost" onclick="diagRun('mem')">内存</button>
+    <button class="ghost" onclick="diagRun('cpu')">CPU</button>
+    <button class="ghost" onclick="diagRun('net')">网卡</button>
+    <button class="ghost" onclick="diagRun('mods')">模块</button>
+    <button class="ghost" onclick="diagRun('web')">网页服务</button>
+    <button class="ghost" onclick="diagRun('ps')">进程</button>
+  </div>
   <textarea id="sh-cmd" spellcheck="false" placeholder="例如：ls -l /var/log     （Ctrl+Enter 运行）"></textarea>
   <div class="row">
     <button class="act" id="sh-run" onclick="runSh()">运行</button>
@@ -161,9 +170,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <section id="tab-cli">
   <h2>CLI 诊断（Motorola Console CLI 1.0.0.5）</h2>
   <div class="hint">
-    每一项都是把菜单路径通过管道喂给 <code>/usr/sbin/cli</code>（它不检查 isatty，所以不需要真终端），
-    原始回显贴在下面。这个方法在真机上验证过：<code>docsis</code> → <code>scan 0</code> 返回
-    <code>Halt scan &lt;---- True</code>。
+    把菜单路径通过管道喂给 <code>/usr/sbin/cli</code>（它不检查 isatty，不需要真终端），原始回显贴在下面。
   </div>
 
   <h3 style="font-size:14px;margin:16px 0 6px">常用（完整清单见下面的菜单树）</h3>
@@ -176,17 +183,14 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 
   <h3 style="font-size:14px;margin:20px 0 6px">完整菜单树（中文）</h3>
   <div class="hint" style="margin:0 0 8px">
-    由设备上的 <code>/etc/init.d/climap</code> 采集、离线译制而成。点「运行」直接执行；
-    带参数的条目会出现输入框，按尖括号里的顺序用空格分隔填入。
-    标 <b>*</b> 的是还没翻译的条目，显示原始英文说明。
+    由 <code>climap</code> 采集、离线译制（31 菜单 / 598 条）。点「运行」执行，带参数的会出现输入框。
   </div>
   <div id="cli-tree"></div>
 
   <details style="margin-top:20px">
   <summary style="cursor:pointer;font-size:14px;font-weight:600">重新采集菜单原文（开发用）</summary>
   <div class="hint" style="margin:8px 0">
-    设备逐个走进每个菜单执行 <code>help</code>（每菜单约 1 秒，全部约 1~2 分钟），
-    原文写到 <code>/var/tmp/climap.txt</code>。本页的中文菜单树就是它翻译来的。
+    逐菜单执行 <code>help</code>（约 1~2 分钟），原文写到 <code>/var/tmp/climap.txt</code>。
   </div>
   <div class="row">
     <button class="ghost" onclick="cliMapStart()">开始采集</button>
@@ -201,10 +205,8 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <section id="tab-native">
   <h2>设备原生功能（开 / 关）</h2>
   <div class="hint">
-    原厂镜像里能开的功能全在这里。<b>原厂</b>一列来自 <code>docsis.pcd</code> / <code>system.pcd</code>
-    的 <code>ACTIVE</code> 标记（<code>YES</code>=开，<code>NO</code>=关）；
-    <b>此刻</b>一列是实时读 <code>ps</code> 与 <code>/sys/module</code> 得出的，所以能看出
-    "配置里开着、但这一刻没在跑"这种状态。
+    <b>原厂</b>列取自 <code>docsis.pcd</code>/<code>system.pcd</code> 的 <code>ACTIVE</code>；
+    <b>此刻</b>列实时读 <code>ps</code> 与 <code>/sys/module</code>。"自动"= 由别的进程按需拉起。
   </div>
   <div id="nat-sum" class="hint">读取中…</div>
   <table id="t-nat"><tr><th>功能</th><th>原厂</th><th>此刻</th><th>说明</th></tr></table>
@@ -393,6 +395,16 @@ function fetchT(url,ms){
            function(e){clearTimeout(t);rej(e);});
   });
 }
+// ---- 预置诊断（cgi-bin/sbdiag，短 URL，不受命令长度/换行限制）----
+function diagRun(k){
+  var out=$('sh-out') || $('cli-out');
+  if(out) out.textContent='（执行 '+k+' …）';
+  fetch('cgi-bin/sbdiag?'+k,{cache:'no-store'})
+    .then(function(r){ return r.text(); })
+    .then(function(t){ if(out) out.textContent=t; })
+    .catch(function(e){ if(out) out.textContent='!! 执行失败：'+e.message; });
+}
+
 function shCall(cmd){
   // 只用 GET：这台 ti_webserver 处理 POST 请求体是坏的（websrv.log 里
   // "WebSrv Error: Read Timeout." / "In redirect input Error:Cannot assign
@@ -458,7 +470,7 @@ function natLoad(){
       if(!l || l.charAt(0)==='#') return;
       var f=l.split('|');
       if(f.length<5) return;
-      NAT_ROWS.push({g:f[0], n:f[1], cfg:f[2]==='1', p:f[3], d:f[4]});
+      NAT_ROWS.push({g:f[0], n:f[1], cfg:+f[2], p:f[3], d:f[4]});
     });
     xhrText('cgi-bin/native', function(e2,t2){
       NAT_LIVE = e2 ? '' : t2;
@@ -473,7 +485,7 @@ function natRender(){
   NAT_ROWS.forEach(function(r){
     if(!groups[r.g]){ groups[r.g]=[]; order.push(r.g); }
     groups[r.g].push(r);
-    if(r.cfg) on++;
+    if(r.cfg===1) on++;
   });
   order.forEach(function(g){
     var h=tb.insertRow(-1); h.className='natg';
@@ -483,7 +495,7 @@ function natRender(){
       if(live) run++;
       var tr=tb.insertRow(-1);
       tr.insertCell(-1).textContent=r.n;
-      var a=tr.insertCell(-1); a.textContent=r.cfg?'开':'关'; a.className=r.cfg?'nat-on':'nat-off';
+      var a=tr.insertCell(-1); a.textContent=r.cfg===2?'自动':(r.cfg?'开':'关'); a.className=r.cfg===2?'nat-auto':(r.cfg?'nat-on':'nat-off');
       var b=tr.insertCell(-1);
       b.textContent = live ? '在跑' : (r.cfg ? '未在跑' : '未启用');
       b.className = live ? 'nat-run' : (r.cfg ? 'nat-idle' : 'nat-off');

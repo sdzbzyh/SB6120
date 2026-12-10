@@ -33,8 +33,8 @@ DOCSIS 核心|MAC 驱动|1|docsis_mac_driver|下行/上行信道与 MAC 调度
 DOCSIS 核心|MAC 管理|1|docsis_mac_manager|MAC 状态与信道管理
 DOCSIS 核心|CM-STATUS 上报|1|cm_status|向 CMTS 上报信道状态事件
 管理与监控|DMG 配置|0|dmg_provisioning|设备管理配置
-管理与监控|下行管理器|0|downstream_manager|另一套下行管理实现
-管理与监控|上行管理器|0|upstream_manager|另一套上行管理实现
+管理与监控|下行管理器|2|downstream_manager|按下行信道 fork（4 个），由 docsis_mac_manager 启动，pcd 里只是模板
+管理与监控|上行管理器|2|upstream_manager|按上行信道 fork（4 个），由 docsis_mac_manager 启动
 网络与 DHCP|DHCPv4 客户端（原厂）|0|ti_udhcpc|原厂用 ti_udhcpc 取地址；本固件改用 ethauto 调 /sbin/udhcpc
 网络与 DHCP|DHCPv6 客户端（原厂）|0|ti_dhcp6c|IPv6 取地址
 管理与监控|软件下载|0|sw_dl|远端软件下载

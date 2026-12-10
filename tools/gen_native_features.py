@@ -115,9 +115,9 @@ META = {
     "DOCSIS_SWDL": ("管理与监控", "软件下载", "sw_dl",
                     "远端软件下载"),
     "DOCSIS_DSMNGR$": ("管理与监控", "下行管理器", "downstream_manager",
-                       "另一套下行管理实现"),
+                       "按下行信道 fork（4 个），由 docsis_mac_manager 启动，pcd 里只是模板"),
     "DOCSIS_USMNGR$": ("管理与监控", "上行管理器", "upstream_manager",
-                       "另一套上行管理实现"),
+                       "按上行信道 fork（4 个），由 docsis_mac_manager 启动"),
     "DOCSIS_MPT_INT": ("管理与监控", "MPEG 调谐器中断", "mptint",
                        "MPEG 调谐器中断处理"),
     "DOCSIS_EROUTERTESTAPP": ("管理与监控", "路由器测试应用", "erouter_test",
@@ -146,6 +146,11 @@ OURS = [
 # 构建时会被改掉的状态（tools/build_device_firmware.sh 里同样有一处）：
 #   MOTO_WEB: ACTIVE=YES -> NO，免得原厂网页跟我们的 /www 抢 80 端口
 OVERRIDES = {"MOTO_WEB": "NO"}
+
+# 这些进程不在 pcd 里启动，而是由 docsis_mac_manager 按信道自己 fork 的，
+# ps 里能看到（downstream_manager 1 5 / upstream_manager 2 25 …），
+# 所以"原厂"列不能写"关"，写"自动"。
+AUTO_STARTED = {"DOCSIS_DSMNGR$", "DOCSIS_USMNGR$"}
 
 SKIP = {"DOCSIS_HALREADY", "DOCSIS_LASTRULE", "SYSTEM_LASTRULE"}
 
@@ -177,17 +182,18 @@ def main():
                 rows.append(("未分类", name, active == "YES", "", cmd))
                 continue
             group, zh, proc, desc = meta
-            rows.append((group, zh, active == "YES", proc, desc))
+            cfg = 2 if name in AUTO_STARTED else (1 if active == "YES" else 0)
+            rows.append((group, zh, cfg, proc, desc))
     for group, zh, proc, desc in OURS:
         rows.append((group, zh, True, proc, desc))
 
     lines = ["# group|name|cfg|proc|desc"]
     for group, zh, on, proc, desc in rows:
         desc = desc.replace("|", "/").replace("\n", " ")
-        lines.append("%s|%s|%d|%s|%s" % (group, zh, 1 if on else 0, proc, desc))
+        lines.append("%s|%s|%d|%s|%s" % (group, zh, on, proc, desc))
     data = "\n".join(lines) + "\n"
     OUT.write_text(data, encoding="utf-8")
-    on = sum(1 for r in rows if r[2])
+    on = sum(1 for r in rows if r[2] == 1)
     print(f"{len(rows)} 项：原厂开启 {on} 项、关闭 {len(rows) - on} 项 → {OUT.relative_to(ROOT)} "
           f"({len(data.encode())} 字节)")
 

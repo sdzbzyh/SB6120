@@ -1,0 +1,125 @@
+#!/bin/sh
+# /www/cgi-bin/sbdiag -- 预置诊断（短 URL，不靠长命令传输）
+#
+#   /cgi-bin/sbdiag?mem    内存：free + 每进程常驻页数
+#   /cgi-bin/sbdiag?cpu    负载 + 每进程 CPU jiffies
+#   /cgi-bin/sbdiag?net    网卡/路由/网线状态
+#   /cgi-bin/sbdiag?ps     进程表
+#   /cgi-bin/sbdiag?mods   已加载模块
+#   /cgi-bin/sbdiag?web    web server 状态与日志
+#   /cgi-bin/sbdiag?telnet-on / ?telnet-off   远程终端开关
+#   /cgi-bin/sbdiag?all    以上全跑一遍
+#
+# 设备没有 sed/awk/head/tail/wc/printf，这里只用 cat/grep/cut/echo/ps 和 shell 内建。
+
+echo "Content-Type: text/plain; charset=utf-8"
+echo
+
+q=$(echo "$QUERY_STRING" | cut -d'&' -f1)
+[ -z "$q" ] && q=list
+
+d_mem() {
+    echo "===== free ====="
+    free
+    echo
+    echo "===== 每进程常驻页数（×4KB，含共享库） ====="
+    for d in /proc/[0-9]*; do
+        echo "${d#/proc/} $(cut -d' ' -f2 $d/statm 2>/dev/null)"
+    done
+}
+
+d_cpu() {
+    echo "===== loadavg ====="
+    cat /proc/loadavg
+    echo
+    echo "===== jiffies（utime stime，USER_HZ=100） ====="
+    for d in /proc/[0-9]*; do
+        echo "${d#/proc/} $(cut -d' ' -f14,15 $d/stat 2>/dev/null)"
+    done
+}
+
+d_net() {
+    echo "===== ifconfig -a ====="
+    ifconfig -a
+    echo
+    echo "===== 网线状态 ====="
+    /sbin/ethtool eth0 2>&1
+    echo
+    echo "===== 路由 ====="
+    route -n 2>&1
+    echo
+    echo "===== /var/tmp/ethmode ====="
+    cat /var/tmp/ethmode 2>/dev/null || echo "(无)"
+}
+
+d_ps() {
+    echo "===== ps ====="
+    ps
+}
+
+d_mods() {
+    echo "===== lsmod ====="
+    lsmod 2>&1
+    echo
+    echo "===== /sys/module ====="
+    ls /sys/module 2>&1
+}
+
+d_web() {
+    echo "===== web console ====="
+    /etc/init.d/websrv status 2>&1
+    echo
+    echo "===== websrv.log（websrv: 行） ====="
+    grep -a "websrv:" /var/log/websrv.log 2>/dev/null || echo "(无)"
+    echo
+    echo "===== 最近的启动记录 ====="
+    grep -a -- "----" /var/log/websrv.log 2>/dev/null || echo "(无)"
+}
+
+d_telnet() {
+    echo "===== telnetd ====="
+    ps | grep -a utelnetd | grep -av grep
+    echo "(端口 2323)"
+}
+
+t_on() {
+    if ps | grep -a utelnetd | grep -av grep >/dev/null 2>&1; then
+        echo "telnetd 已在运行"
+        return 0
+    fi
+    /sbin/utelnetd -p 2323 -l /bin/sh -d >/dev/null 2>&1
+    sleep 1
+    if ps | grep -a utelnetd | grep -av grep >/dev/null 2>&1; then
+        echo "telnetd 已启动：telnet <设备IP> 2323"
+    else
+        echo "telnetd 启动失败"
+    fi
+}
+
+t_off() {
+    for d in /proc/[0-9]*; do
+        grep -qa utelnetd "$d/cmdline" 2>/dev/null && kill "${d#/proc/}" 2>/dev/null
+    done
+    echo "telnetd 已停止"
+}
+
+case "$q" in
+  mem) d_mem ;;
+  cpu) d_cpu ;;
+  net) d_net ;;
+  ps)  d_ps ;;
+  mods) d_mods ;;
+  web) d_web ;;
+  telnet) d_telnet ;;
+  telnet-on) t_on ;;
+  telnet-off) t_off ;;
+  all)
+      d_mem; echo; d_net; echo; d_mods; echo; d_web; echo; d_ps
+      ;;
+  list|*)
+      echo "诊断项目（把 ?xxx 拼到地址后面）："
+      echo "  mem  cpu  net  ps  mods  web  telnet  all"
+      echo "  telnet-on / telnet-off  开启/关闭 2323 端口的 telnet"
+      ;;
+esac
+exit 0

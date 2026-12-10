@@ -1,0 +1,39 @@
+#!/bin/sh
+# /etc/init.d/telnetd -- 2323 端口上的远程终端（utelnetd，镜像自带）
+#
+# 为什么用 telnet 而不是 SSH：镜像里没有 dropbearkey，没法生成 host key；
+# utelnetd 直接 exec /bin/sh，得到的是真 pty（top/Ctrl-C/管道都正常），
+# 这是真机上验证过的。SSH 留到有 key 之后再说。
+#
+#   telnetd start|stop|status
+PORT=2323
+
+alive() {
+    for d in /proc/[0-9]*; do
+        grep -qa utelnetd "$d/cmdline" 2>/dev/null && return 0
+    done
+    return 1
+}
+
+case "$1" in
+  start)
+    alive && { echo "telnetd: already running"; exit 0; }
+    [ -x /sbin/utelnetd ] || { echo "telnetd: /sbin/utelnetd missing"; exit 1; }
+    /sbin/utelnetd -p "$PORT" -l /bin/sh -d >/dev/null 2>&1
+    sleep 1
+    if alive; then echo "telnetd: listening on :$PORT"; else echo "telnetd: FAILED"; fi
+    ;;
+  stop)
+    for d in /proc/[0-9]*; do
+        grep -qa utelnetd "$d/cmdline" 2>/dev/null && kill "${d#/proc/}" 2>/dev/null
+    done
+    echo "telnetd: stopped"
+    ;;
+  status)
+    if alive; then echo "telnetd: running on :$PORT"; else echo "telnetd: stopped"; fi
+    ;;
+  *)
+    echo "usage: $0 start|stop|status"
+    ;;
+esac
+exit 0
