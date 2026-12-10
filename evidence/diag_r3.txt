@@ -1,0 +1,304 @@
+===== date =====
+Thu Jan  1 00:03:22 UTC 1970
+
+===== /proc/cmdline =====
+root=/dev/mtdblock6 mtdparts=spansion:0x20000(U-Boot)ro,0x10000(env1),0x10000(env2),0x3b0000@0x40000(UBFI1),0x3b0000@0x3f0000(UBFI2),0xbdf44@0x41cbc(Kernel)ro,0x23f000(RootFileSystem)ro,0x50000@0x7b0000(nvram) console=ttyS0,115200n8 ethaddr0=00.50.f1.10.00.01 usbhostaddr= boardtype= clock_25_mhz=
+
+===== serial ports (rx/tx counters) =====
+serinfo:1.0 driver revision:
+0: uart:TI 16550A mmio:0x08610F03 irq:8 membase 0xD8610F03 tx:453562 rx:18 RTS|DTR
+1: uart:TI 16550A mmio:0x08610E03 irq:7 membase 0xD8610E03 tx:0 rx:0
+
+===== /proc/interrupts =====
+           CPU0
+  4:      20260  [INTC Primary]  Puma5 Timer Tick
+  8:      58334  [INTC Primary]  serial
+ 15:          0  [INTC Primary]  DOCINT
+ 16:          0  [INTC Primary]  DOCINT
+ 17:       1756  [INTC Primary]  DOCINT
+ 18:          0  [INTC Primary]  DOCINT
+ 19:          0  [INTC Primary]  DOCINT
+ 20:          0  [INTC Primary]  DOCINT
+ 24:          0  [INTC Primary]  musb_hdrc
+ 27:        170  [INTC Primary]  Cpmac Driver
+ 28:         59  [INTC Primary]  Cpmac Driver
+ 29:          0  [INTC Primary]  musb_hdrc
+ 37:          0  [INTC Primary]  mpeg
+ 39:          0  [INTC Primary]  cni0
+ 40:          0  [INTC Primary]  cni0
+ 41:      41892  [INTC Primary]  TI IIC
+ 43:          2  [INTC Primary]  DOCINT
+Err:          0
+
+===== processes =====
+  PID USER       VSZ STAT COMMAND
+    1 root       520 S    init       
+    2 root         0 SW   [posix_cpu_timer]
+    3 root         0 SW   [softirq-high/0]
+    4 root         0 SW   [softirq-timer/0]
+    5 root         0 SW   [softirq-net-tx/]
+    6 root         0 SWN  [softirq-net-rx/]
+    7 root         0 SW   [softirq-block/0]
+    8 root         0 SW   [softirq-tasklet]
+    9 root         0 SW   [softirq-rcu/0]
+   10 root         0 SW<  [desched/0]
+   11 root         0 SW<  [events/0]
+   12 root         0 SW<  [khelper]
+   13 root         0 SW<  [kthread]
+   17 root         0 SW<  [kblockd/0]
+   46 root         0 SW   [pdflush]
+   47 root         0 SW   [pdflush]
+   48 root         0 DW<  [kswapd0]
+   49 root         0 SW<  [aio/0]
+   74 root         0 SW<  [IRQ 41]
+   77 root         0 SW   [mtdblockd]
+   81 root         0 SW<  [ti_spi.0]
+  110 root         0 SW<  [ti_codec_spi.0]
+  116 root         0 SW<  [IRQ 29]
+  117 root         0 SW<  [IRQ 24]
+  121 root         0 SW<  [IRQ 8]
+  137 root         0 SWN  [jffs2_gcd_mtd7]
+  185 root       524 S    /bin/sh /etc/init.d/websrv watch 
+  187 root       520 S    /bin/sh /etc/init.d/logcap 
+  204 root      1120 S    /usr/sbin/pcd -f /etc/scripts/dsdk.pcd -v -t 20 -d -e
+  205 root       520 S    init       
+  206 root       372 S    /usr/sbin/watchdog_rt -t 10 /dev/watchdog -n 
+  207 root      1080 S N  /usr/sbin/logger --no-fork --output=/var/log/messages
+  208 root      9392 S    /usr/sbin/gptimer --timer-tick=50 
+  209 root      1172 S    /usr/sbin/gim 
+  220 root      2248 S    /usr/sbin/cm_status 
+  224 root         0 SW<  [IRQ 37]
+  247 root     35544 S    /usr/sbin/hal_event_mbox 
+  248 root     35552 S    /usr/sbin/hal_cmd_mbox 
+  256 root     37160 S    /usr/sbin/mlx -d DOCINT -n 8 
+  257 root         0 SW<  [IRQ 15]
+  258 root         0 SW<  [IRQ 16]
+  259 root         0 SW<  [IRQ 17]
+  260 root         0 SW<  [IRQ 18]
+  261 root         0 SW<  [IRQ 19]
+  262 root         0 SW<  [IRQ 43]
+  263 root         0 SW<  [IRQ 20]
+  265 root     36380 S    /usr/sbin/hal_tuner_mgr 
+  270 root         0 SW<  [IRQ 28]
+  271 root         0 SW<  [IRQ 27]
+  272 root         0 SW<  [IRQ 39]
+  273 root         0 SW<  [IRQ 40]
+  274 root       592 S    udhcpd 
+  291 root      4908 S    /usr/sbin/ledd -c -i 500 
+  292 root     38700 S    /usr/sbin/snmp_agent_cm -c /etc/agent_cm.cnf -n 
+  293 root     36932 S    /usr/sbin/qos_dsx_sm 
+  294 root     38688 S    /usr/sbin/dispatcher 
+  295 root     37500 S    /usr/sbin/bpi_auth 
+  296 root     38684 S    /usr/sbin/docsis_mac_driver 
+  304 root     36512 S    /usr/sbin/bpi_tek 
+  305 root      3556 S    /usr/sbin/bpi_sa_map 
+  308 root     36668 S    /usr/sbin/downstream_manager 4 8 
+  309 root     36668 S    /usr/sbin/downstream_manager 3 7 
+  310 root     36668 S    /usr/sbin/downstream_manager 2 6 
+  311 root     36668 S    /usr/sbin/downstream_manager 1 5 
+  319 root     36356 S    /usr/sbin/upstream_manager 1 24 
+  320 root     36356 S    /usr/sbin/upstream_manager 2 25 
+  321 root     36356 S    /usr/sbin/upstream_manager 3 26 
+  322 root     36356 S    /usr/sbin/upstream_manager 4 27 
+  323 root      2196 S    /usr/sbin/eventmgr_cm 
+  324 root     38756 S    /usr/sbin/docsis_mac_manager 
+  400 root     38364 S    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /
+  432 root       512 S    sleep 60 
+  434 root       512 S    sleep 30 
+  437 root       520 S N  /bin/sh cgi-bin/diag 
+  438 root     38372 S    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /
+  443 root       520 R N  ps 
+
+===== listening sockets =====
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode                                                     
+   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1627 1 806cfac0 300 0 0 2 -1                              
+   1: C0A86401:0050 C0A86402:08AE 01 0000001F:00000000 01:00000018 00000000     0        0 5989 2 806cf580 24 4 1 3 100                              
+   2: C0A86401:0050 C0A86402:08AD 06 00000000:00000000 03:00001742 00000000     0        0 0 2 80e97600                                              
+   3: C0A86401:0050 C0A86402:08AC 06 00000000:00000000 03:00001706 00000000     0        0 0 2 80e97660                                              
+
+===== mtd partitions =====
+dev:    size   erasesize  name
+mtd0: 00020000 00010000 "U-Boot"
+mtd1: 00010000 00010000 "env1"
+mtd2: 00010000 00010000 "env2"
+mtd3: 003b0000 00010000 "UBFI1"
+mtd4: 003b0000 00010000 "UBFI2"
+mtd5: 000bdf44 00010000 "Kernel"
+mtd6: 0023f000 00010000 "RootFileSystem"
+mtd7: 00050000 00010000 "nvram"
+
+===== memory =====
+              total         used         free       shared      buffers
+  Mem:        30104        28992         1112            0         1724
+ Swap:            0            0            0
+Total:        30104        28992         1112
+
+===== websrv log =====
+---- Thu Jan  1 00:00:05 UTC 1970 start pid=179 ----
+websrv: alive
+websrv: NOT listening on :80
+  PID USER       VSZ STAT COMMAND
+    1 root       520 S    init       
+    2 root         0 SW   [posix_cpu_timer]
+    3 root         0 SW   [softirq-high/0]
+    4 root         0 SW   [softirq-timer/0]
+    5 root         0 SW   [softirq-net-tx/]
+    6 root         0 SW   [softirq-net-rx/]
+    7 root         0 SW   [softirq-block/0]
+    8 root         0 SW   [softirq-tasklet]
+    9 root         0 SW   [softirq-rcu/0]
+   10 root         0 SW<  [desched/0]
+   11 root         0 SW<  [events/0]
+   12 root         0 SW<  [khelper]
+   13 root         0 SW<  [kthread]
+   17 root         0 SW<  [kblockd/0]
+   46 root         0 SW   [pdflush]
+   47 root         0 SW   [pdflush]
+   48 root         0 SW<  [kswapd0]
+   49 root         0 SW<  [aio/0]
+   74 root         0 SW<  [IRQ 41]
+   77 root         0 SW   [mtdblockd]
+   81 root         0 SW<  [ti_spi.0]
+  110 root         0 SW<  [ti_codec_spi.0]
+  116 root         0 SW<  [IRQ 29]
+  117 root         0 SW<  [IRQ 24]
+  121 root         0 SW<  [IRQ 8]
+  122 root       520 S    /bin/sh /etc/init.d/rcS 
+  137 root         0 SWN  [jffs2_gcd_mtd7]
+  146 root       524 S    /bin/sh /etc/init.d/websrv start 
+  179 root      4624 R    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /
+  184 root       520 R    ps 
+Unable to bind to device wan0 Error:No such device
+Unable to bind to device lan0 Error:No such device
+LOG (pid=179): CHDB_Main --> Init Failed, exiting
+---- Thu Jan  1 00:00:35 UTC 1970 watchdog: restart ----
+---- Thu Jan  1 00:00:37 UTC 1970 start pid=400 ----
+websrv: alive
+websrv: listening on :80
+  PID USER       VSZ STAT COMMAND
+    1 root       520 S    init       
+    2 root         0 SW   [posix_cpu_timer]
+    3 root         0 SW   [softirq-high/0]
+    4 root         0 SW   [softirq-timer/0]
+    5 root         0 SW   [softirq-net-tx/]
+    6 root         0 SWN  [softirq-net-rx/]
+    7 root         0 SW   [softirq-block/0]
+    8 root         0 SW   [softirq-tasklet]
+    9 root         0 SW   [softirq-rcu/0]
+   10 root         0 SW<  [desched/0]
+   11 root         0 SW<  [events/0]
+   12 root         0 SW<  [khelper]
+   13 root         0 SW<  [kthread]
+   17 root         0 SW<  [kblockd/0]
+   46 root         0 SW   [pdflush]
+   47 root         0 SW   [pdflush]
+   48 root         0 SW<  [kswapd0]
+   49 root         0 SW<  [aio/0]
+   74 root         0 SW<  [IRQ 41]
+   77 root         0 SW   [mtdblockd]
+   81 root         0 SW<  [ti_spi.0]
+  110 root         0 SW<  [ti_codec_spi.0]
+  116 root         0 SW<  [IRQ 29]
+  117 root         0 SW<  [IRQ 24]
+  121 root         0 SW<  [IRQ 8]
+  137 root         0 SWN  [jffs2_gcd_mtd7]
+  185 root       524 S    /bin/sh /etc/init.d/websrv watch 
+  187 root       516 S    /bin/sh /etc/init.d/logcap 
+  191 root       512 S    sleep 60 
+  204 root      1120 S    /usr/sbin/pcd -f /etc/scripts/dsdk.pcd -v -t 20 -d -e
+  205 root       520 S    init       
+  206 root       372 S    /usr/sbin/watchdog_rt -t 10 /dev/watchdog -n 
+  207 root      1080 S N  /usr/sbin/logger --no-fork --output=/var/log/messages
+  208 root      9392 S    /usr/sbin/gptimer --timer-tick=50 
+  209 root      1172 S    /usr/sbin/gim 
+  220 root      2248 S    /usr/sbin/cm_status 
+  224 root         0 SW<  [IRQ 37]
+  247 root     35544 S    /usr/sbin/hal_event_mbox 
+  248 root     35552 S    /usr/sbin/hal_cmd_mbox 
+  256 root     37160 S    /usr/sbin/mlx -d DOCINT -n 8 
+  257 root         0 SW<  [IRQ 15]
+  258 root         0 SW<  [IRQ 16]
+  259 root         0 SW<  [IRQ 17]
+  260 root         0 SW<  [IRQ 18]
+  261 root         0 SW<  [IRQ 19]
+  262 root         0 SW<  [IRQ 43]
+  263 root         0 SW<  [IRQ 20]
+  265 root     36380 S    /usr/sbin/hal_tuner_mgr 
+  270 root         0 SW<  [IRQ 28]
+  271 root         0 SW<  [IRQ 27]
+  272 root         0 SW<  [IRQ 39]
+  273 root         0 SW<  [IRQ 40]
+  274 root       592 S    udhcpd 
+  291 root      4908 S    /usr/sbin/ledd -c -i 500 
+  292 root     38700 S    /usr/sbin/snmp_agent_cm -c /etc/agent_cm.cnf -n 
+  293 root     36932 S    /usr/sbin/qos_dsx_sm 
+  294 root     38688 S    /usr/sbin/dispatcher 
+  295 root     37500 S    /usr/sbin/bpi_auth 
+  296 root     38684 S    /usr/sbin/docsis_mac_driver 
+  304 root     36512 S    /usr/sbin/bpi_tek 
+  305 root      3556 S    /usr/sbin/bpi_sa_map 
+  308 root     36668 S    /usr/sbin/downstream_manager 4 8 
+  309 root     36668 S    /usr/sbin/downstream_manager 3 7 
+  310 root     36668 S    /usr/sbin/downstream_manager 2 6 
+  311 root     36668 S    /usr/sbin/downstream_manager 1 5 
+  319 root     36356 S    /usr/sbin/upstream_manager 1 24 
+  320 root     36356 S    /usr/sbin/upstream_manager 2 25 
+  321 root     36356 S    /usr/sbin/upstream_manager 3 26 
+  322 root     36356 S    /usr/sbin/upstream_manager 4 27 
+  323 root      2196 S    /usr/sbin/eventmgr_cm 
+  324 root     38756 S    /usr/sbin/docsis_mac_manager 
+  400 root     38364 S    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /
+  412 root       520 R    ps 
+Web Server receive packet failed
+Web Server receive packet failed
+
+===== websrv status =====
+alive
+listening :80
+pid 400
+pid 438
+
+===== /var (ramfs) =====
+/var/run:
+-rw-r--r--    1         4 webconsole.pid
+-rw-r--r--    1         4 udhcpd.pid
+
+/var/tmp:
+-rw-r--r--    1         0 gateways
+-rw-r--r--    1        25 shadow
+-rw-r--r--    1         0 resolv.conf
+-rw-r--r--    1        26 passwd
+-rw-r--r--    1        20 hosts
+-rw-r--r--    1      6763 udhcpd.conf
+-rw-r--r--    1        14 group
+-rw-r--r--    1         0 icc_handle
+-rw-r--r--    1        15 init_once_params
+-r--------    1         4 app_run
+-rw-r--r--    1       729 sm_trace
+srwxr-xr-x    1         0 dispatcher_ctrl
+srwxr-xr-x    1         0 cm_snmp_ctrl
+srwxr-xr-x    1         0 cm_evmgr_ctrl
+---sr--r-T    1     12108 temp_http.txt
+
+/var/log:
+-rw-r--r--    1      5120 websrv.log
+
+/var:
+drwxr-xr-x    2         0 cache
+drwxr-xr-x    2         0 proc
+drwxr-xr-x    2         0 run
+drwxr-xr-x    2         0 log
+drwxr-xr-x    2         0 tmp
+drwxr-xr-x    2         0 lock
+drwxr-xr-x    3         0 lib
+drwxr-xr-x    2         0 sys
+drwxr-xr-x    2         0 flash
+drwxr-xr-x    2         0 dev
+-rw-r--r--    1         6 webport
+prw-r--r--    1         0 pcd_except
+
+===== logger cmdline =====
+pid 207
+
+===== /var/log/messages =====
+(no /var/log/messages)
