@@ -94,7 +94,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"fi\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
-         b"fi\n\n")
+         b"fi\n"
+         # 唯一的一行静音：此后 rcS -> runall -> pcd -> 所有 DSDK 守护进程的
+         # stdout/stderr 都指向 /dev/null（串口只剩 tts/0 上的 shell 和内核日志）。
+         # 前面已确认 /dev/null 存在（udev 早已跑过），仍然加判断防止 exec 失败自杀。
+         b"if [ -c /dev/null ]; then exec >/dev/null 2>&1; fi\n\n")
 
 if b"SB6120 web console" not in s:
     i = s.find(mark)

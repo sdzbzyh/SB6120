@@ -31,7 +31,8 @@ echo; echo "===== printk (kernel console level) ====="
 cat /proc/sys/kernel/printk 2>/dev/null
 echo; echo "===== /dev (mtd + console) ====="
 ls -l /dev/mtd? /dev/mtdblock? /dev/console /dev/tts/0 2>&1
-echo; echo "===== 谁在往 console 写（5 秒采样 write_bytes） ====="
+echo; echo "===== who writes to console (5s write_bytes delta) ====="
+# 这个 busybox 编译时关掉了算术支持（算术表达式是 fatal syntax error），所以这里只用字符串比较
 for d in /proc/[0-9]*; do
     p=${d#/proc/}
     w=$(grep -a write_bytes "$d/io" 2>/dev/null | cut -d" " -f2)
@@ -44,11 +45,10 @@ for d in /proc/[0-9]*; do
     w=$(grep -a write_bytes "$d/io" 2>/dev/null | cut -d" " -f2)
     [ -n "$w" ] || continue
     o=$(grep "^$p " /var/tmp/io1 2>/dev/null | cut -d" " -f2)
-    [ -n "$o" ] || o=0
-    delta=$((w - o))
-    if [ "$delta" -gt 300 ]; then
+    [ -n "$o" ] || continue
+    if [ "$w" != "$o" ]; then
         nm=$(cut -d" " -f2 "$d/stat" 2>/dev/null)
-        echo "pid $p $nm +$delta B / 5s"
+        echo "pid $p $nm write_bytes $o -> $w"
     fi
 done
 rm -f /var/tmp/io1
