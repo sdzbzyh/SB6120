@@ -179,3 +179,24 @@ python3 tools/patch_bootcmd_hook.py firmware/sb6120-web-1.0.6.15.bin --remove   
 
 现成的三个脚本：`firmware/recovery.scr`（只打印信息）、`firmware/recovery-flash.scr`
 （`run update1` 从 TFTP 刷 1 号槽）、`firmware/recovery-revert.scr`（撤钩子）。
+
+## 6. `build_device_firmware.sh`（一条命令出设备固件）
+
+从原厂 `extracted/rootfs-1.0.6.14` + 本仓库 `device/` overlay 出整套产物：
+
+```bash
+ZINC=/usr/local/include/node ./tools/build-mksquashfs.sh      # 一次性，编参考 mksquashfs
+VER=1.0.6.15-r2 ./tools/build_device_firmware.sh /tmp/b --install
+```
+
+它做六件事：装 overlay（`sbflash`、`/www`、`/cgi-bin/{api,diag,sh}`、`/etc/init.d/websrv`）→
+**补回空目录**（见下）→ 改 `rcS`（启动 websrv+守护）→ 把 `docsis.pcd` 的
+`RULE = MOTO_WEB` 设成 `ACTIVE = NO`（否则 pcd 会在 rcS 之后把原厂 web server 拉到 80 端口）→
+`build_rootfs_sqfs.py` 打包 → `make_image.py` 合成整片 + `patch_bootcmd_hook.py` 装 TFTP 钩子 →
+按 UBFI 长度表切出槽 1 的 3,140,608 字节切片。
+
+**空目录的坑**：`/nvram`、`/proc`、`/sys`、`/var`、`/usr/www*`、`/usr/lib`、`/usr/share`
+在原厂 rootfs 里是**空目录**，git 不保存空目录，所以从仓库里的解包树直接打包会缺它们——
+`/nvram` 缺了 `rcS` 的 jffs2 mount 就失败（DOCSIS 证书读不到），`/proc` 缺了更严重。
+脚本第 1.5 步会从 `SB6120.bin` 里解出原厂 rootfs 的目录骨架补回去，并打印目录数对比
+（原厂 400 / 新树 400+）。

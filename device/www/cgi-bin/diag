@@ -1,0 +1,24 @@
+#!/bin/sh
+# Read-only diagnostics as text/plain (no sbflash needed, pure busybox).
+#
+#   http://192.168.100.1/cgi-bin/diag
+#
+# The serial section is the one that answers "is the board receiving what I
+# type into the UART?":  watch /proc/tty/driver/serial, type into the terminal
+# and reload the page -- `rx:` on ttyS0 must grow.  If it stays at 0 while the
+# terminal shows output, the wire/adapter/series-resistor on the board's RX
+# side is the problem (docs/hardware.md 2.1: R271/R272), not the firmware.
+echo "Content-Type: text/plain"
+echo
+echo "===== date ====="            ; date
+echo; echo "===== /proc/cmdline =====" ; cat /proc/cmdline
+echo; echo "===== serial ports (rx/tx counters) ====="
+cat /proc/tty/driver/serial 2>/dev/null || echo "(no /proc/tty/driver/serial)"
+echo; echo "===== /proc/interrupts =====" ; cat /proc/interrupts
+echo; echo "===== processes ====="        ; ps
+echo; echo "===== listening sockets ====="; cat /proc/net/tcp
+echo; echo "===== mtd partitions ====="   ; cat /proc/mtd
+echo; echo "===== memory ====="           ; free
+echo; echo "===== websrv log (tail) ====="
+tail -n 40 /var/tmp/websrv.log 2>/dev/null || echo "(no /var/tmp/websrv.log)"
+echo; echo "===== websrv status ====="    ; /etc/init.d/websrv status 2>/dev/null

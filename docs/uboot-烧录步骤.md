@@ -224,6 +224,49 @@ python3 tools/mk_script_image.py firmware/recovery.txt firmware/recovery.scr --t
 
 ---
 
+### 2.4 实战：不用拆焊、**也不用串口输入**，把 r2 刷进槽 1
+
+这是 2026-12-10 真机验证过的那条路（`bootcmd` 钩子 → `recovery.scr` → `run update1`）。
+前提只有一条：**U-Boot 的网口能起来**（串口里不能一直是 `Link TIMEOUT.`）。
+
+1. 电脑网卡设 **192.168.100.2 / 255.255.255.0**，网线接板子的 LAN 口；
+2. 建一个目录，放两个文件（**名字必须是这样**）：
+   ```
+   recovery.scr   ← 复制 firmware/recovery-flash.scr（内容：run update1）
+   puma5_ubfi     ← 复制 firmware/puma5_ubfi-1.0.6.15-r2.bin（3,140,608 字节）
+   ```
+3. 起服务器：`python3 tools/tftp_server.py --dir . --port 69`；
+4. **重启板子**：拔插电源，或者用它现在还开着的原厂网页点 "Restart Cable Modem"；
+5. 盯串口，正常会一路看到：
+   ```
+   Link TIMEOUT.                       ← 若仍是这行，说明网口没链上，跳到下面"失败了怎么办"
+   TFTP from server 192.168.100.2; our IP address is 192.168.100.1
+   Filename 'recovery.scr'.
+   ...
+   ## Executing script at 80000100
+   *** recovery: flashing slot 1 from TFTP file puma5_ubfi ***
+   Filename 'puma5_ubfi'.
+   ...
+   Bytes transferred = 3140608 (2fec00 hex)
+   Erase Flash Sectors 48-59 in Bank # 1 ... done
+   Copy to Flash... done
+   Saving Environment to Flash... done          ← update1 里最后一步
+   *** update1 finished, ACTIMAGE=1 ***
+   *** ACTIMAGE = 1, will try to boot UBFI1 stored @0x48040000   ← 接着就启动新槽 1
+   ```
+   擦除+写入大约 1 分钟，中间串口会安静，**别断电**。
+6. 起来以后：浏览器 `http://192.168.100.1/` 应该是**我们自己的控制台**（不再是 SURFboard 界面），
+   `http://192.168.100.1/cgi-bin/diag` 是纯文本诊断页（里面有串口 rx/tx 计数，用来判断"能看不能输"）。
+
+**失败了怎么办**
+
+| 现象 | 含义 / 处理 |
+|---|---|
+| 串口仍是 `Link TIMEOUT.`，没有 `TFTP from server ...` | U-Boot 的网口没链上（PHY/网线/交换机）。换网线、直连电脑、确认电脑网卡是 100M 而不是 1G 强制；仍不行就只能走串口 shell（先把 RX 修好）或再拆焊 |
+| `TFTP error: 'File not found'` | 文件名不是 `recovery.scr` / `puma5_ubfi`，或 TFTP 目录选错 |
+| `Retry count exceeded` | 电脑不在 `192.168.100.2`，或防火墙挡了 UDP 69 |
+| 写了但起不来 | 槽 2 的原厂 1.0.6.12 还在：TFTP 目录里放 `recovery-revert` 那类脚本，或用 `firmware/recovery.scr` 里提示的 `setenv ACTIMAGE 2; saveenv; reset` |
+
 > 下面第 3～9 节是"**如果侥幸进到了 `=>` 提示符**"才用得上的流程（TFTP 只写槽 1，最快最稳）。
 > 进不去就用 2.2，写完的效果和第 4～6 节完全一样。
 

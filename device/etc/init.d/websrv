@@ -1,27 +1,94 @@
 #!/bin/sh
-# Start / stop the SB6120 web console.
+# SB6120 web console: serve /www on port 80 with the factory CGI container.
 #
-# The factory web server is spawned by the DOCSIS application and holds
-# port 80, so we stop it first and serve our own document root on the same
-# port.  Everything under /www is ours; the DOCSIS pages in /mot/web are
-# left untouched on disk.
+# Why the takeover is done this way (learned on hardware, 2026-12-10):
+#   the factory server is started by pcd from /etc/scripts/docsis.pcd
+#   (RULE = MOTO_WEB, `-d /mot/web`, DAEMON = YES) with
+#   START_COND = RULE_COMPLETED,DOCSIS_MACMANAGER -- i.e. *long after* rcS has
+#   already started us.  pcd respawns it, so "kill it and start ours" from rcS
+#   is a race we lose: the browser keeps getting the Motorola UI.
+#   The durable fix is in the image: that rule is set to ACTIVE = NO, and this
+#   script additionally kills any leftover instance and verifies its own child.
+#
+# Logs go to /var/tmp/websrv.log, which the web console shows on its Logs tab
+# and /cgi-bin/diag dumps.
+LOG=/var/tmp/websrv.log
+PID=/var/run/webconsole.pid
+
+# every process whose cmdline mentions ti_webserver
+find_servers() {
+    for d in /proc/[0-9]*; do
+        case "$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" in
+            *ti_webserver*) echo "${d#/proc/}" ;;
+        esac
+    done
+}
+
+kill_servers() {
+    for p in $(find_servers); do
+        [ "$p" = "$$" ] && continue
+        kill "$p" 2>/dev/null
+    done
+}
+
+alive() {
+    for d in /proc/[0-9]*; do
+        case "$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" in
+            *ti_webserver*"-d /www"*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+listening() {
+    # :0050 = port 80 in /proc/net/tcp (state 0A = LISTEN)
+    while read -r line; do
+        case "$line" in
+            *":0050 "*) case "$line" in *" 0A "*) return 0 ;; esac ;;
+        esac
+    done < /proc/net/tcp
+    return 1
+}
+
+start_server() {
+    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /www -c cgi-bin \
+        >> "$LOG" 2>&1 &
+    echo $! > "$PID"
+    sleep 2
+    {
+        echo "---- $(date) start pid=$(cat $PID 2>/dev/null) ----"
+        if alive; then echo "websrv: alive"; else echo "websrv: DIED"; fi
+        if listening; then echo "websrv: listening on :80"; else echo "websrv: NOT listening on :80"; fi
+        ps
+    } >> "$LOG" 2>&1
+}
+
 case "$1" in
   stop)
-    for p in $(ps | grep ti_webserver | grep -v grep | while read a b; do echo $a; done); do
-        kill $p 2>/dev/null
-    done
+    kill_servers
     ;;
   start|"")
     [ -d /www ] || exit 0
-    for p in $(ps | grep ti_webserver | grep -v grep | while read a b; do echo $a; done); do
-        kill $p 2>/dev/null
-    done
+    kill_servers
     sleep 1
-    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /www -c cgi-bin \
-        >/var/tmp/websrv.log 2>&1 &
-    echo "websrv: started (log: /var/tmp/websrv.log)"
+    start_server
+    echo "websrv: started (log: $LOG)"
+    ;;
+  watch)
+    # supervisor loop: bring the console back if something kills it
+    while :; do
+        sleep 30
+        if ! alive; then
+            echo "---- $(date) watchdog: restarting ----" >> "$LOG"
+            start_server
+        fi
+    done
+    ;;
+  status)
+    if alive; then echo "alive"; else echo "dead"; fi
+    if listening; then echo "listening :80"; else echo "not listening :80"; fi
     ;;
   *)
-    echo "usage: $0 start|stop"
+    echo "usage: $0 start|stop|watch|status"
     ;;
 esac

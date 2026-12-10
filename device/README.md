@@ -94,3 +94,34 @@ python3 tools/emu_sbflash.py device/bin/sbflash www "cmd=upload" --method POST \
 scp -r device root@192.168.100.1:/nvram/
 cd /nvram/device && ./install.sh --replace
 ```
+
+## 六、真机教训：原厂 web server 会抢 80 端口（r2 修复）
+
+第一版上机后浏览器打开 `192.168.100.1` 得到的是**摩托罗拉原厂界面**（SURFboard Cable Modem
+Status），不是我们的控制台。原因不在我们的脚本，而在 pcd：
+
+```
+extracted/rootfs-1.0.6.14/etc/scripts/docsis.pcd
+
+RULE = MOTO_WEB
+START_COND = RULE_COMPLETED,DOCSIS_MACMANAGER     ← 等 DOCSIS_MACMANAGER 跑完才启动
+COMMAND = /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /mot/web -c cgi-bin
+DAEMON = YES                                      ← 被杀了 pcd 还会拉起来
+```
+
+它在 `rcS`（我们启动 websrv 的地方）**之后**才起来，而且有守护重启，所以
+"杀掉它、起我们的" 是必输的竞态。**r2 的做法是把这条规则设成 `ACTIVE = NO`**
+（`tools/build_device_firmware.sh` 自动改），工厂界面让位，`/www` 从开机就占着 80 端口；
+`/etc/init.d/websrv` 另外还有 `watch` 守护循环，进程意外死掉 30 秒内会自己回来。
+
+### 6.1 额外的两个 CGI（远程诊断用）
+
+| URL | 作用 |
+|---|---|
+| `/cgi-bin/diag` | 纯文本诊断：`/proc/cmdline`、**`/proc/tty/driver/serial`（串口 rx/tx 计数）**、`/proc/interrupts`、`ps`、`/proc/net/tcp`、`/proc/mtd`、`free`、websrv 日志尾部 |
+| `/cgi-bin/sh?c=<命令，空格写 +>` | 最小命令通道（`POST` 时请求体就是命令），只接受 `192.168.*`/`10.*`/`127.*` 来源；用法：`curl 'http://192.168.100.1/cgi-bin/sh?c=ls+-l+/'` |
+
+**串口"能看不能输"怎么判定**：开着 `/cgi-bin/diag` 页面，在终端里敲任意键再刷新——
+`serial` 那节里 ttyS0 的 `rx:` 计数如果**不涨**，就是板子根本没收到（USB-TTL 的 TX→板子 RX
+那一路、共地、或 `docs/hardware.md` 2.1 里新批次板缺失的 **R271/R272** 0 Ω 电阻），与固件无关；
+如果 `rx:` 在涨但拿不到 shell，那才是 getty/输入缓冲的问题。

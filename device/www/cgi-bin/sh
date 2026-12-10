@@ -1,0 +1,32 @@
+#!/bin/sh
+# Tiny command channel over HTTP, for when the serial console cannot be used.
+#
+#   GET  http://192.168.100.1/cgi-bin/sh?c=ls+-l+/        (+ = space)
+#   POST http://192.168.100.1/cgi-bin/sh   body = command
+#
+# LAN only: requests from a REMOTE_ADDR outside 192.168./10./127. are refused
+# (and the CM's WAN side is not routed to this UI anyway).  Delete this file
+# from the image to remove the feature.
+echo "Content-Type: text/plain"
+echo
+case "$REMOTE_ADDR" in
+    192.168.*|10.*|127.*|"") ;;
+    *) echo "denied: remote address $REMOTE_ADDR"; exit 0 ;;
+esac
+
+if [ "$REQUEST_METHOD" = "POST" ]; then
+    cmd=$(cat)
+else
+    cmd=$(printf '%s' "$QUERY_STRING" | sed -e 's/^c=//' -e 's/+/ /g')
+fi
+
+if [ -z "$cmd" ]; then
+    echo "usage: ?c=<command with + for spaces>, or POST body"
+    exit 0
+fi
+
+echo "$ $cmd"
+echo "----"
+(cd / && sh -c "$cmd") 2>&1
+echo "----"
+echo "exit=$?"
