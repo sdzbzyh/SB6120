@@ -84,13 +84,28 @@ s = open(p, "rb").read()
 mark = b"# If startup is disabled, run the watchdog manually"
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
+         b"[ -f /var/log/messages ] || : > /var/log/messages\n"
+         # udev of this rootfs only renames ttys; the mtd char nodes never appear,
+         # so sbflash (env/backup/flash) had nothing to open.  MTD char = 90,2N;
+         # mtdblock = 31,N.
+         b"i=0; while [ $i -le 7 ]; do\n"
+         b"  [ -e /dev/mtd$i ] || mknod /dev/mtd$i c 90 $((i*2))\n"
+         b"  [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n"
+         b"  i=$((i+1))\n"
+         b"done\n"
+         # logger 打不开 --output 时会退回 /dev/console（按路径打开），把
+         # /dev/console 指到 null 设备就彻底断了这条路；串口 shell 用 /dev/tts/0，
+         # 内核 console 是独立注册的，都不受影响。
+         b"rm -f /dev/console; mknod /dev/console c 1 3; chmod 600 /dev/console\n"
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
          b"fi\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
-         b"fi\n\n")
+         b"fi\n"
+         # 开机日志先照常打（排障要用），45 秒后把 printk 降到 4，之后内核只报 warn 以上
+         b"( sleep 45; echo 4 > /proc/sys/kernel/printk ) &\n\n")
 if b"SB6120 web console" not in s:
     i = s.find(mark)
     if i < 0:
@@ -100,6 +115,28 @@ if b"SB6120 web console" not in s:
     print("   rcS: websrv start/watch inserted")
 else:
     print("   rcS: already patched")
+
+# --- inittab: 串口刷屏与串口 shell -----------------------------------------
+# 原厂:  tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console
+#        之后 rcS 会 exec sys_startup.sh -> pcd -> 所有 DSDK 守护进程,
+#        stdout/stderr 全是继承来的 /dev/console = 串口, 于是一刻不停地刷屏,
+#        把 shell 的提示符和回显全冲掉 (真机 rx:18 说明输入其实是通的).
+# r4:   rcS 的输出全部丢进 /dev/null, 守护进程不再写串口;
+#        askfirst 改成 respawn, 开机直接在 tts/0 上起 shell, 不需要按 Enter。
+p = rfs + "/etc/inittab"
+s = open(p, "rb").read()
+a = b"tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console"
+b_ = b"tts/0::sysinit:/etc/init.d/rcS > /dev/null 2> /dev/null"
+c = b"tts/0::askfirst:-/bin/sh"
+d = b"tts/0::respawn:-/bin/sh"
+if a in s or c in s:
+    s = s.replace(a, b_).replace(c, d)
+    open(p, "wb").write(s)
+    print("   inittab: rcS -> /dev/null, shell respawn on tts/0")
+elif b_ in s and d in s:
+    print("   inittab: already patched")
+else:
+    raise SystemExit("inittab: console lines not found")
 
 # --- system.pcd: TI logger 默认把日志写到 /dev/console（串口刷屏源头）------
 p = rfs + "/etc/scripts/system.pcd"

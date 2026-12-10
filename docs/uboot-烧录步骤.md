@@ -233,8 +233,8 @@ python3 tools/mk_script_image.py firmware/recovery.txt firmware/recovery.scr --t
 2. 建一个目录，放两个文件（**名字必须是这样**）：
    ```
    recovery.scr   ← 复制 firmware/recovery-flash.scr（内容：run update1）
-   puma5_ubfi     ← 复制 firmware/puma5_ubfi-1.0.6.15-r3.bin（3,140,608 字节）
-                    （想刷 r2 就把 r2 那份拷过来改名，尺寸一样；当前推荐 r3）
+   puma5_ubfi     ← 复制 firmware/puma5_ubfi-1.0.6.15-r4.bin（3,140,608 字节）
+                    （r2/r3/r4 尺寸完全一样，换哪个就把哪个拷过来改名；当前推荐 r4）
    ```
 3. 起服务器：`python3 tools/tftp_server.py --dir . --port 69`；
 4. **重启板子**：拔插电源，或者用它现在还开着的原厂网页点 "Restart Cable Modem"；
@@ -256,7 +256,7 @@ python3 tools/mk_script_image.py firmware/recovery.txt firmware/recovery.scr --t
    *** ACTIMAGE = 1, will try to boot UBFI1 stored @0x48040000   ← 接着就启动新槽 1
    ```
    擦除+写入大约 1 分钟，中间串口会安静，**别断电**。
-6. 起来以后：浏览器 `http://192.168.100.1/` 应该是**我们自己的控制台**（不再是 SURFboard 界面；r3 起 `/` 不再 404，见固件说明 0.7），
+6. 起来以后：浏览器 `http://192.168.100.1/` 应该是**我们自己的控制台**（不再是 SURFboard 界面；r3 起 `/` 不再 404，r4 起串口安静并直接给 `#`，见固件说明 0.7/0.8），
    `http://192.168.100.1/cgi-bin/diag` 是纯文本诊断页（里面有串口 rx/tx 计数，用来判断"能看不能输"）。
 
 **失败了怎么办**

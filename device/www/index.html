@@ -175,7 +175,7 @@ function loadParts(){
     var rows='', d=t.split('\n'), names={}, sizes={};
     d.forEach(function(l){
       if(!l) return;
-      var f=l.split('|'); if(f.length<4) return;
+      var f=l.split('|'); if(f.length<3) return;
       names[f[0]]=f[1]; sizes[f[0]]=f[2];
       rows+='<tr><th>mtd'+f[0]+' <code>'+esc(f[1])+'</code></th><td>'+esc(f[2])+
             ' <button class="ghost" onclick="dl('+f[0]+')">下载</button></td></tr>';

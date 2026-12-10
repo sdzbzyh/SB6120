@@ -155,3 +155,16 @@ mknod chroot vi reboot poweroff halt init login insmod rmmod lsmod wget
 r3 还顺手治了两件事：**默认文档名是 `index.htm`**（原厂 `/mot/web/index.htm`，我们以前只放了
 `index.html`，`/` 因此 404；现在两个名字都有），**TI logger 默认写 `/dev/console`**
 （`system.pcd` 里改成 `--output=/var/log/messages`，串口才安静下来，日志页也才有内容）。
+
+### 7.1 r4 追加
+
+- **串口刷屏的真凶是 rcS 的 stdout**：`inittab` 里 `tts/0::sysinit:…rcS > /dev/console 2> /dev/console`，
+  rcS 最后 `exec runall` → `pcd` → 所有守护进程继承这个 fd。改成 `> /dev/null` 后串口只剩 shell 和内核。
+  同时把 `askfirst` 换成 `respawn`，开机直接出 `#`，不用按 Enter。
+  另外 `rm -f /dev/console; mknod /dev/console c 1 3`：全 rootfs 里按路径打开 `/dev/console` 的只有
+  `logger`，把节点指到 null 就断了它退回控制台的路。
+- **这个 rootfs 的 udev 不创建 `/dev/mtdN`**（只把 ttyS 改名成 tts/），于是 `sbflash` 报
+  `cannot read env`、备份也打不开设备。rcS 里补 `mknod /dev/mtdN c 90 2N`、`/dev/mtdblockN b 31 N`，
+  `sbflash` 的 `mtd_open()` 再对 `/dev/mtdblockN` 兜底。
+- **`index.html` 里 `f.length<4` 是错的**：`/cgi-bin/api?cmd=parts` 每行是 `num|name|size` 三段。
+- `/cgi-bin/diag` 现在会做 5 秒 `write_bytes` 采样，直接点名「谁在往 console 写」。

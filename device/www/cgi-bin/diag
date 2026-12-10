@@ -25,6 +25,31 @@ echo; echo "===== websrv status ====="    ; /etc/init.d/websrv status 2>/dev/nul
 echo; echo "===== /var (ramfs) ====="       ; ls -l /var /var/log /var/tmp /var/run 2>&1
 echo; echo "===== logger cmdline ====="
 for d in /proc/[0-9]*; do grep -qa logger "$d/cmdline" 2>/dev/null && echo "pid ${d#/proc/}"; done
+echo; echo "===== printk (kernel console level) ====="
+cat /proc/sys/kernel/printk 2>/dev/null
+echo; echo "===== /dev (mtd + console) ====="
+ls -l /dev/mtd? /dev/mtdblock? /dev/console /dev/tts/0 2>&1
+echo; echo "===== 谁在往 console 写（5 秒采样 write_bytes） ====="
+for d in /proc/[0-9]*; do
+    p=${d#/proc/}
+    w=$(grep -a write_bytes "$d/io" 2>/dev/null | cut -d" " -f2)
+    [ -n "$w" ] || continue
+    echo "$p $w"
+done > /var/tmp/io1 2>/dev/null
+sleep 5
+for d in /proc/[0-9]*; do
+    p=${d#/proc/}
+    w=$(grep -a write_bytes "$d/io" 2>/dev/null | cut -d" " -f2)
+    [ -n "$w" ] || continue
+    o=$(grep "^$p " /var/tmp/io1 2>/dev/null | cut -d" " -f2)
+    [ -n "$o" ] || o=0
+    delta=$((w - o))
+    if [ "$delta" -gt 300 ]; then
+        nm=$(cut -d" " -f2 "$d/stat" 2>/dev/null)
+        echo "pid $p $nm +$delta B / 5s"
+    fi
+done
+rm -f /var/tmp/io1
 echo; echo "===== /var/log/messages ====="
 ls -l /var/log/messages 2>/dev/null
 cat /var/log/messages 2>/dev/null || echo "(no /var/log/messages)"

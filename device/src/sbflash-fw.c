@@ -288,6 +288,20 @@ static void mkpath(const char *pre, int n)
     pathbuf[i] = 0;
 }
 
+/* Open mtdN.  Some firmware boots with no /dev/mtdN nodes at all (the udev of
+ * this rootfs only renames ttys), so fall back to /dev/mtdblockN, which is what
+ * the kernel always registers.  Reads work either way; erase/write needs the
+ * character device, and rcS now mknod's them. */
+static int mtd_open(int part, int flags)
+{
+    int fd;
+    mkpath("/dev/mtd", part);
+    fd = (int)sys_open(pathbuf, flags);
+    if (fd >= 0) return fd;
+    mkpath("/dev/mtdblock", part);
+    return (int)sys_open(pathbuf, flags);
+}
+
 /* ---- U-Boot environment (on-flash format) -------------------------------
  * Each env partition is 64 KB:
  *     u32 crc (big endian) | u8 flags | "k=v\0k=v\0...\0" + zero padding,
@@ -341,8 +355,7 @@ static long env_read(int part, u8 *dst)
     struct mtd_info_user info;
     int fd;
     long got = 0;
-    mkpath("/dev/mtd", part);
-    fd = (int)sys_open(pathbuf, O_RDONLY);
+    fd = mtd_open(part, O_RDONLY);
     if (fd < 0) return -1;
     if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return -1; }
     if (info.size > ENV_SIZE) info.size = ENV_SIZE;
@@ -400,8 +413,7 @@ static int env_write(int part, const u8 *b, long size)
     struct erase_info_user ei;
     int fd;
     long done = 0;
-    mkpath("/dev/mtd", part);
-    fd = (int)sys_open(pathbuf, O_RDWR);
+    fd = mtd_open(part, O_RDWR);
     if (fd < 0) { errputs("cannot open env partition"); return -1; }
     if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return -1; }
     if ((u32)size > info.size) size = (long)info.size;
@@ -514,8 +526,7 @@ static int do_dump(int n, const char *out)
     int fd, ofd;
     struct mtd_info_user info;
     long left;
-    mkpath("/dev/mtd", n);
-    fd = (int)sys_open(pathbuf, O_RDONLY);
+    fd = mtd_open(n, O_RDONLY);
     if (fd < 0) { errputs("cannot open mtd device"); return 1; }
     if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
     ofd = (int)sys_open(out, O_WRONLY | O_CREAT | O_TRUNC);
@@ -555,8 +566,7 @@ static int do_write(int n, const char *path)
     size = sys_lseek(sfd, 0, 2);
     if (size <= 0) { errputs("empty image"); sys_close(sfd); return 1; }
 
-    mkpath("/dev/mtd", n);
-    fd = (int)sys_open(pathbuf, O_RDWR);
+    fd = mtd_open(n, O_RDWR);
     if (fd < 0) { errputs("cannot open mtd (rw)"); sys_close(sfd); return 1; }
     if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); sys_close(sfd); return 1; }
     if ((u32)size > info.size) { errputs("image larger than partition"); sys_close(fd); sys_close(sfd); return 1; }
@@ -854,9 +864,8 @@ static int do_www(const char *qs, const char *method, const char *clen)
         int num;
         qs_value(qs, "part", part, sizeof(part));
         num = atoi_(part);
-        mkpath("/dev/mtd", num);
         {
-            int fd = (int)sys_open(pathbuf, O_RDONLY);
+            int fd = mtd_open(num, O_RDONLY);
             struct mtd_info_user info;
             long left;
             if (fd < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=no such partition\n"); oflush(); return 0; }
