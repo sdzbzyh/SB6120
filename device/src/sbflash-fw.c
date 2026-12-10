@@ -302,6 +302,75 @@ static int mtd_open(int part, int flags)
     return (int)sys_open(pathbuf, flags);
 }
 
+/* ---- console termios ----------------------------------------------------
+ * The ash on /dev/tts/0 can only be used if the port is in cooked mode: echo on,
+ * canonical, ICRNL (a PC terminal sends CR, not LF), 8N1.  Something in the
+ * DSDK stack leaves ttyS0 in raw mode on some boots, and then typed keys are
+ * neither echoed nor delivered as lines -- that is exactly what "串口能看不能输"
+ * looks like.  `sbflash tty set` restores a known-good termios (read-modify-
+ * write, the baud rate bits are never touched); `sbflash tty` only prints it,
+ * which is what /cgi-bin/diag uses.
+ */
+#define TCGETS 0x5401
+#define TCSETS 0x5402
+struct ktermios {
+    unsigned int iflag, oflag, cflag, lflag;
+    unsigned char line;
+    unsigned char cc[19];
+};
+#define I_BRKINT 0x2
+#define I_ISTRIP 0x20
+#define I_INLCR  0x40
+#define I_IGNCR  0x80
+#define I_ICRNL  0x100
+#define I_IXON   0x400
+#define O_OPOST  0x1
+#define O_ONLCR  0x4
+#define C_CSTOPB 0x40
+#define C_CREAD  0x80
+#define C_PARENB 0x100
+#define C_CLOCAL 0x800
+#define C_CS8    0x30
+#define L_ISIG   0x1
+#define L_ICANON 0x2
+#define L_ECHO   0x8
+#define L_ECHOE  0x10
+#define L_ECHOK  0x20
+#define L_ECHONL 0x40
+#define L_IEXTEN 0x8000
+
+static int do_tty(int set)
+{
+    struct ktermios t;
+    int fd = (int)sys_open("/dev/tts/0", O_RDWR);
+    if (fd < 0) fd = (int)sys_open("/dev/ttyS0", O_RDWR);
+    if (fd < 0) { errputs("no console tty (/dev/tts/0)"); return 1; }
+    if (sys_ioctl(fd, TCGETS, &t) < 0) { errputs("TCGETS failed"); sys_close(fd); return 1; }
+    oputs("tty iflag="); oputhex(t.iflag, 4);
+    oputs(" oflag=");    oputhex(t.oflag, 4);
+    oputs(" cflag=");    oputhex(t.cflag, 4);
+    oputs(" lflag=");    oputhex(t.lflag, 4);
+    oputs(" echo=");     oputs((t.lflag & L_ECHO) ? "on" : "OFF");
+    oputs(" icanon=");   oputs((t.lflag & L_ICANON) ? "on" : "OFF");
+    oputs(" icrnl=");    oputs((t.iflag & I_ICRNL) ? "on" : "OFF");
+    oputs("\n");
+    if (set) {
+        t.lflag |= (L_ECHO | L_ECHOE | L_ECHOK | L_ECHONL | L_ICANON | L_ISIG | L_IEXTEN);
+        t.iflag |= (I_ICRNL | I_IXON | I_BRKINT);
+        t.iflag &= ~(unsigned)(I_INLCR | I_IGNCR | I_ISTRIP);
+        t.oflag |= (O_OPOST | O_ONLCR);
+        t.cflag |= (C_CS8 | C_CREAD | C_CLOCAL);
+        t.cflag &= ~(unsigned)(C_CSTOPB | C_PARENB);
+        t.cc[6] = 1;                             /* VMIN  */
+        t.cc[5] = 0;                             /* VTIME */
+        if (sys_ioctl(fd, TCSETS, &t) < 0) { errputs("TCSETS failed"); sys_close(fd); return 1; }
+        oputs("tty: cooked mode restored\n");
+    }
+    oflush();
+    sys_close(fd);
+    return 0;
+}
+
 /* ---- U-Boot environment (on-flash format) -------------------------------
  * Each env partition is 64 KB:
  *     u32 crc (big endian) | u8 flags | "k=v\0k=v\0...\0" + zero padding,
@@ -1014,7 +1083,7 @@ int sbflash_main(int argc, char **argv)
     if (argc < 2) {
         errputs("usage: sbflash info | dump <n> <out> | verify <file> | "
                 "write <n> <file> | envget | envset <k> <v> | envunset <k> | "
-                "www <query> <method> <length>");
+                "www <query> <method> <length> | tty [set]");
         return 2;
     }
     if (streq(argv[1], "info")) return do_info();
@@ -1024,6 +1093,7 @@ int sbflash_main(int argc, char **argv)
     if (streq(argv[1], "www"))
         return do_www(argc > 2 ? argv[2] : "", argc > 3 ? argv[3] : "",
                       argc > 4 ? argv[4] : "0");
+    if (streq(argv[1], "tty")) return do_tty(argc > 2 && streq(argv[2], "set"));
     if (streq(argv[1], "dump") && argc == 4) return do_dump(atoi_(argv[2]), argv[3]);
     if (streq(argv[1], "verify") && argc == 3) return do_verify(argv[2]);
     if (streq(argv[1], "write") && argc == 4) return do_write(atoi_(argv[2]), argv[3]);

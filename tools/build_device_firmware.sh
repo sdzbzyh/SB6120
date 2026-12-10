@@ -82,6 +82,25 @@ rfs = sys.argv[1]
 p = rfs + "/etc/init.d/rcS"
 s = open(p, "rb").read()
 mark = b"# If startup is disabled, run the watchdog manually"
+
+# --- 真正的静音点：rcS 自己（它是所有 DSDK 守护进程的 stdout 祖先）-------------
+quiet_mark = b"mount /dev/pts\n"
+quiet = (b"mount /dev/pts\n"
+         b"# SB6120: everything rcS spawns (exec runall -> pcd -> DSDK daemons)\n"
+         b"# inherits this stdout, so send it to /dev/null: the serial line then\n"
+         b"# only carries the shell on tts/0.  /dev is an empty tmpfs at this\n"
+         b"# point (udev fills it later), so make sure /dev/null exists first.\n"
+         b"[ -c /dev/null ] || mknod /dev/null c 1 3 2>/dev/null\n"
+         b"[ -c /dev/null ] && chmod 666 /dev/null 2>/dev/null\n"
+         b"exec >/dev/null 2>&1\n")
+if b"SB6120: rcS" not in s:
+    if quiet_mark not in s:
+        raise SystemExit("rcS: mount /dev/pts not found")
+    s = s.replace(quiet_mark, quiet, 1)
+    open(p, "wb").write(s)
+    print("   rcS: exec >/dev/null（守护进程不再写串口）")
+else:
+    print("   rcS: quiet block already present")
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
          b"[ -f /var/log/messages ] || : > /var/log/messages\n"
@@ -97,6 +116,8 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # /dev/console 指到 null 设备就彻底断了这条路；串口 shell 用 /dev/tts/0，
          # 内核 console 是独立注册的，都不受影响。
          b"rm -f /dev/console; mknod /dev/console c 1 3; chmod 600 /dev/console\n"
+         # 串口终端模式：echo + canonical + ICRNL，否则敲键既不回显也不成行
+         b"[ -x /usr/sbin/sbflash ] && /usr/sbin/sbflash tty set\n"
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
@@ -126,17 +147,21 @@ else:
 p = rfs + "/etc/inittab"
 s = open(p, "rb").read()
 a = b"tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console"
-b_ = b"tts/0::sysinit:/etc/init.d/rcS > /dev/null 2> /dev/null"
+bad = b"tts/0::sysinit:/etc/init.d/rcS > /dev/null 2> /dev/null"
 c = b"tts/0::askfirst:-/bin/sh"
 d = b"tts/0::respawn:-/bin/sh"
-if a in s or c in s:
-    s = s.replace(a, b_).replace(c, d)
-    open(p, "wb").write(s)
-    print("   inittab: rcS -> /dev/null, shell respawn on tts/0")
-elif b_ in s and d in s:
-    print("   inittab: already patched")
-else:
-    raise SystemExit("inittab: console lines not found")
+if bad in s:
+    # r4 的做法是错的：init 拉起 rcS 时 /dev/null 还不存在（/dev 是空的 tmpfs，
+    # 节点由 rcS 里的 udev 才创建），重定向失败 -> rcS 根本没跑 -> 无守护进程、
+    # 无网页、42 秒后被看门狗复位。恢复原厂写法，改在 rcS 内部静音。
+    s = s.replace(bad, a)
+    print("   inittab: sysinit 行恢复 /dev/console（r4 的 /dev/null 导致 rcS 没启动）")
+if c in s:
+    s = s.replace(c, d)
+    print("   inittab: askfirst -> respawn:-/bin/sh")
+if d not in s:
+    raise SystemExit("inittab: respawn line not found")
+open(p, "wb").write(s)
 
 # --- system.pcd: TI logger 默认把日志写到 /dev/console（串口刷屏源头）------
 p = rfs + "/etc/scripts/system.pcd"

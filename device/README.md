@@ -168,3 +168,14 @@ r3 还顺手治了两件事：**默认文档名是 `index.htm`**（原厂 `/mot/
   `sbflash` 的 `mtd_open()` 再对 `/dev/mtdblockN` 兜底。
 - **`index.html` 里 `f.length<4` 是错的**：`/cgi-bin/api?cmd=parts` 每行是 `num|name|size` 三段。
 - `/cgi-bin/diag` 现在会做 5 秒 `write_bytes` 采样，直接点名「谁在往 console 写」。
+
+### 7.2 r5 追加（r4 的翻车 与 串口终端模式）
+
+- **绝不能在 inittab 里把 rcS 重定向到 `/dev/null`**：init 执行 sysinit 的那一刻 `/dev` 还是空 tmpfs
+  （空目录 + `console.dev`/`tts/0.dev` 两个描述文件），`/dev/null` 不存在 → `sh -c "... > /dev/null"`
+  直接失败 → rcS 一行都没跑 → 没有 pcd/DSDK/网页，42 秒后被 Avalanche 看门狗复位。
+  静音要写在 rcS 内部（`mount /dev/pts` 之后先 `mknod /dev/null c 1 3`，再 `exec >/dev/null 2>&1`）。
+- **`/dev/console` 在 init 阶段是可用的**（内核按 `console.dev` 建节点），`/dev/null` 不是。
+- `sbflash tty [set]`：读写 `/dev/tts/0` 的 termios。raw 模式下串口"能看不能输"（不回显、不成行），
+  rcS 和 websrv 的 30 秒循环都会 `sbflash tty set` 把它修回来；`/cgi-bin/diag` 会打印当前
+  `echo=/icanon=/icrnl=`，用来区分"终端模式问题"和"RX 线没接"。

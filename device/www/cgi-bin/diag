@@ -25,6 +25,8 @@ echo; echo "===== websrv status ====="    ; /etc/init.d/websrv status 2>/dev/nul
 echo; echo "===== /var (ramfs) ====="       ; ls -l /var /var/log /var/tmp /var/run 2>&1
 echo; echo "===== logger cmdline ====="
 for d in /proc/[0-9]*; do grep -qa logger "$d/cmdline" 2>/dev/null && echo "pid ${d#/proc/}"; done
+echo; echo "===== console termios (tts/0) ====="
+/usr/sbin/sbflash tty 2>&1 || echo "(sbflash tty failed)"
 echo; echo "===== printk (kernel console level) ====="
 cat /proc/sys/kernel/printk 2>/dev/null
 echo; echo "===== /dev (mtd + console) ====="

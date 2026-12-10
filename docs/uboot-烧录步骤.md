@@ -233,8 +233,8 @@ python3 tools/mk_script_image.py firmware/recovery.txt firmware/recovery.scr --t
 2. 建一个目录，放两个文件（**名字必须是这样**）：
    ```
    recovery.scr   ← 复制 firmware/recovery-flash.scr（内容：run update1）
-   puma5_ubfi     ← 复制 firmware/puma5_ubfi-1.0.6.15-r4.bin（3,140,608 字节）
-                    （r2/r3/r4 尺寸完全一样，换哪个就把哪个拷过来改名；当前推荐 r4）
+   puma5_ubfi     ← 复制 firmware/puma5_ubfi-1.0.6.15-r5.bin（3,140,608 字节）
+                    （r2~r5 尺寸完全一样，换哪个就把哪个拷过来改名；当前推荐 r5）
    ```
 3. 起服务器：`python3 tools/tftp_server.py --dir . --port 69`；
 4. **重启板子**：拔插电源，或者用它现在还开着的原厂网页点 "Restart Cable Modem"；
