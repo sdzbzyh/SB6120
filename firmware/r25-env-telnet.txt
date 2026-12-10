@@ -1,30 +1,47 @@
+# ============================================================================
 # r25 的 U-Boot 环境更新（不拆焊、不用编程器）
+# ============================================================================
 #
-# 适用：已经用『刷槽 1』的方式更新了固件，但 U-Boot 环境还是旧的——
-#       现象是上电仍然打印 Link TIMEOUT.，且 /usr/sbin/printenv FORCE_RECOVERY
-#       报 'not defined'。因为 env1/env2 在 0x20000-0x40000，不在槽 1 里，刷槽 1 不会改它。
+# 适用：已经用『刷槽 1』更新了 rootfs，但 U-Boot 环境还是旧的。
+#       现象：上电仍打印 Link TIMEOUT.，printenv FORCE_RECOVERY 报 not defined。
+#       原因：env1/env2 在 0x20000-0x40000，槽 1 从 0x40000 开始，刷槽 1 不碰它。
 #
-# 在哪跑：设备串口控制台，或 telnet 192.168.100.1 2323。**一行一条**，整段复制粘贴即可。
-#        不要放进网页『命令』框：ti_webserver 的 URL 长度撑不住 1 KB 以上的命令。
+# 在哪跑：设备串口控制台，或 telnet 192.168.100.1 2323。一行一条。
+#   ✗ 不要放网页『命令』框：ti_webserver 的 URL 长度撑不住 1 KB 以上的命令。
+#   ✗ 不要抄聊天里带省略号（…980 字符…）的缩写，那种会把 bootcmd 写成垃圾。
+#     第 2、3 条命令必须从本文件整行复制（文件里的就是完整字符串）。
 #
-# 写的是 flash 环境区（原厂 fw_setenv，冗余两份）。写之前先确认 /dev/mtd* 在：
-#   ls -l /dev/mtd*
-#
-# 1) 开关变量，默认 0（不动）
+# 顺序：先 0) 止血，再 1)/2) 正式写入，最后 3) 校验。校验不过就别断电。
+# ============================================================================
+
+# ---- 0) 止血：先把 bootcmd 还原成一条能启动的短命令（55 字符，立刻生效）----
+#      作用：万一下一步粘贴出错 / 掉电，上电仍然能从槽 1 启动。
+/usr/sbin/setenv bootcmd 'if autoscr 0x48040000;then bootm ${LOADADDR};fi'
+#    校验：下面这条应输出 55（bootcmd= 8 字符 + 47）
+X=$(/usr/sbin/printenv bootcmd); echo ${#X}
+
+# ---- 1) 开关变量（1 字节，无害）----
 /usr/sbin/setenv FORCE_RECOVERY 0
-# 2) 原厂 bootcmd + 尾部恢复钩子（980 字节）
+
+# ---- 2) 原厂 bootcmd + 尾部恢复钩子（980 字符，整行复制）----
 /usr/sbin/setenv bootcmd_normal 'while itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIADDR2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADDR1}; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgname is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save updated ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;exit;done;'
-# 3) 带 FORCE_RECOVERY 闸门的 bootcmd（1173 字节）——这一条是真正省掉等待的那条
+
+# ---- 3) 带 FORCE_RECOVERY 闸门的 bootcmd（1173 字符，整行复制）----
+#      真正省掉 33 秒等待的就是这一条
 /usr/sbin/setenv bootcmd 'if itest.b ${FORCE_RECOVERY} == 1;then echo *** FORCE_RECOVERY=1, trying TFTP recovery.scr ...;if tftpboot 0x80000100 recovery.scr;then setenv FORCE_RECOVERY 0;saveenv;autoscr 0x80000100;fi;fi;while itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIADDR2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADDR1}; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgname is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save updated ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;exit;done;'
-#
-# 4) 校验：下面每条都应输出 1（不是 1 就停下来，把输出发我）
-/usr/sbin/printenv bootcmd | grep -c "FORCE_RECOVERY"
-/usr/sbin/printenv bootcmd_normal | grep -c "Backup image also corrupted"
-/usr/sbin/printenv bootcmd | grep -c "recovery.scr"
-#
-# 5) 想让 U-Boot 打印出来的东西能核对，把这一条的输出整段发我（1173 字符）
+
+# ---- 4) 校验（每一条都要对得上，不对就别断电，把输出发出来）----
+#      长度：bootcmd= 前缀 8 字符 + 1173 = 1181；bootcmd_normal = 8 + 980 = 988
+X=$(/usr/sbin/printenv bootcmd); echo ${#X}                 # 期望 1181
+X=$(/usr/sbin/printenv bootcmd_normal); echo ${#X}          # 期望 988
+/usr/sbin/printenv bootcmd | grep -c "FORCE_RECOVERY"      # 期望 1
+/usr/sbin/printenv bootcmd | grep -c "Backup image also corrupted"   # 期望 1
+/usr/sbin/printenv bootcmd | grep -c "Link"                # 期望 0（老钩子已不在开头）
+
+# ---- 5) 想让我逐字节比对，就把这条的整段输出贴给我 ----
 /usr/sbin/printenv bootcmd
-#
-# 6) 都核对完，下电再上电：串口里 Link TIMEOUT. 应当消失，Err: serial 之后直接
-#    *** ACTIMAGE = 1 ...。若上电后什么都没打印，说明 env 写坏了——用编程器重新写
-#    整片 firmware/sb6120-web-1.0.6.15-r25.bin 即可（U-Boot 区没被动过）。
+
+# ---- 6) 全部对上以后，下电再上电 ----
+#      串口应当：Err: serial 之后直接 *** ACTIMAGE = 1 ...（不再有 Link TIMEOUT.）
+#      万一上电无任何输出：env 写坏了，用编程器重写整片
+#      firmware/sb6120-web-1.0.6.15-r25.bin（U-Boot 区从没动过）。
