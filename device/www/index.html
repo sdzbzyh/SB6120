@@ -299,13 +299,28 @@ function out(t){
   p.textContent+=t;
   p.scrollTop=p.scrollHeight;
 }
+function fetchT(url,ms){
+  // 带超时的 fetch：设备是 300 MHz 的老 CPU，一条命令卡住（比如 dd /proc/kmsg）
+  // 会让请求永远不返回，按钮就一直是灰的。超时后一定要把 UI 解锁。
+  var opt={cache:'no-store'}, ctl=null;
+  if(window.AbortController){ ctl=new AbortController(); opt.signal=ctl.signal; }
+  var p=fetch(url,opt).then(function(r){return r.text();});
+  if(!ctl) return p;
+  return new Promise(function(res,rej){
+    var t=setTimeout(function(){
+      try{ctl.abort();}catch(e){}
+      rej(new Error('超过 '+Math.round(ms/1000)+' 秒没返回，已放弃等待（命令可能还在设备上跑）'));
+    },ms);
+    p.then(function(v){clearTimeout(t);res(v);},
+           function(e){clearTimeout(t);rej(e);});
+  });
+}
 function shCall(cmd){
   // 只用 GET：这台 ti_webserver 处理 POST 请求体是坏的（websrv.log 里
   // "WebSrv Error: Read Timeout." / "In redirect input Error:Cannot assign
   // requested address"），网关会把 CGI 卡住直到超时。
   // 命令整体 encodeURIComponent，服务端 /cgi-bin/sh 自己解 %XX。
-  return fetch('cgi-bin/sh?c='+encodeURIComponent(cmd),{cache:'no-store'})
-    .then(function(r){return r.text();});
+  return fetchT('cgi-bin/sh?c='+encodeURIComponent(cmd), 25000);
 }
 function runSh(cmd){
   if(typeof cmd!=='string') cmd=$('sh-cmd').value;
@@ -318,12 +333,14 @@ function runSh(cmd){
     if(t&&t.charAt(t.length-1)!=='\n') out('\n');
   }).catch(function(e){
     out('!! 执行失败：'+e.message+'\n');
-  }).then(function(){ $('sh-run').disabled=false; });
+  }).then(function(){
+    $('sh-run').disabled=false;   // 无论成功、失败、超时都必须解锁
+  });
 }
 function loadDiag(){
   $('sh-run').disabled=true;
   out('$ /cgi-bin/diag  （采样 5 秒，稍等）\n');
-  fetch('cgi-bin/diag',{cache:'no-store'}).then(function(r){return r.text();})
+  fetchT('cgi-bin/diag',60000)
     .then(function(t){ out(t); }).catch(function(e){ out('!! '+e.message+'\n'); })
     .then(function(){ $('sh-run').disabled=false; });
 }

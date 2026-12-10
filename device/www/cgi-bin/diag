@@ -37,7 +37,9 @@ echo; echo "===== who has the console open ====="
 # fd0 = 谁在读串口（能回答“shell 起来没有”），fd1/fd2 = 谁在往串口写（刷屏源）。
 ls -l /proc/[0-9]*/fd/0 2>/dev/null | grep -a "console\|tts"
 echo "-- stdout/stderr --"
-ls -l /proc/[0-9]*/fd/1 /proc/[0-9]*/fd/2 2>/dev/null | grep -a "console\|tts"
+# 全部 fd（不只 0/1/2）：TI 的 LOG 宏自己 open("/dev/console")，通常落在 fd 3/4。
+# 真机上就是这样抓到 /proc/207/fd/4 -> /dev/console（207 = logger）。
+ls -l /proc/[0-9]*/fd/* 2>/dev/null | grep -a "console"
 echo; echo "===== raw 模式自愈记录（最近 10 次）====="
 cat /var/log/ttyraw.log 2>/dev/null || echo "(没有记录：说明 5 秒巡检每次都读到 echo=on)"
 

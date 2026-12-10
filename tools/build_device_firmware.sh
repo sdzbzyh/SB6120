@@ -88,6 +88,11 @@ mark = b"# If startup is disabled, run the watchdog manually"
 # /dev/console 写一行 [rcS] N: xxx；真正的静音放在我们这一块的末尾。
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
+         # TI logger 以 --output=/var/log/messages 启动；这个文件原来根本不存在，
+         # 于是它退化成往自己 open 的 /dev/console（fd 4）狂写 —— 真机 fd 扫描抓到了
+         # /proc/207/fd/4 -> /dev/console，207 就是 logger。先把这个文件建出来。
+         b"[ -f /var/log/messages ] || echo \"\" > /var/log/messages 2>/dev/null\n"
+         b"chmod 666 /var/log/messages 2>/dev/null\n"
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
