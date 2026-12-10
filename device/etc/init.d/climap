@@ -27,21 +27,27 @@ rm -f "$DONE"
 # Feed a menu path plus one command line to the CLI (it reads commands from
 # stdin, no isatty required -- verified on hardware with `docsis` / `scan 0`).
 run_cli() {
+    local a
     for a in "$@"; do echo "$a"; done
     echo exit
     echo quit
 }
 
 # crawl <path> <depth-marker>
+#
+# 所有函数内变量必须 local：busybox ash 的变量是全局的，递归时不声明 local，
+# 子层的 _p/_d 会把父层的覆盖掉 —— 真机上表现为"只走一条链"（
+# PATH 变成 system > system startup > system startup nvram ...），
+# 采集几秒就"完成"，只拿到 9 个菜单。
 crawl() {
-    _p=$1
-    _d=$2
+    local _p="$1" _d="$2"
+    local _n_seen _help _names _n
 
     # 深度上限 5 层（_d 是点号串，用字符串比较，不需要算术）
     case "$_d" in ".....") return 0 ;; esac
     _n_seen=$(grep -c . "$SEEN" 2>/dev/null)
     [ -z "$_n_seen" ] && _n_seen=0
-    [ "$_n_seen" -gt 60 ] && return 0
+    [ "$_n_seen" -gt 150 ] && return 0
     if [ -n "$_p" ]; then
         grep -q "^$_p\$" "$SEEN" 2>/dev/null && return 0
         echo "$_p" >> "$SEEN"
@@ -52,21 +58,19 @@ crawl() {
     echo "$_help" >> "$OUT"
     echo >> "$OUT"
 
-    # Navigation entries look like " docsis - Go to DOCSIS Menu." and
-    # " startup - Go to Startup Sub-menu."; the first word is the menu name.
-    echo "$_help" | grep -ai "go to .*menu" > "/var/tmp/climap.sub$_d" 2>/dev/null
-
-    while read -r line; do
-        set -- $line
-        _n=$1
+    # 导航条目形如 " docsis               - Go to DOCSIS Menu."；
+    # 用 cut -d'-' -f1 砍掉 "- 说明" 那段，剩下的按空白分词就是菜单名。
+    # 不用 while read 逐行读文件：父层正在读的句柄会被子层的重定向影响，
+    # 结果就是"每个菜单只走第一个子菜单"。
+    _names=$(echo "$_help" | grep -ai "go to .*menu" | cut -d'-' -f1)
+    for _n in $_names; do
         case "$_n" in
             ""|help|exit|quit|shell|top|reboot|shortcuts) continue ;;
         esac
         # 同一个名字在当前路径里出现过就不再进（防菜单互相指来指去）
         case " $_p " in *" $_n "*) continue ;; esac
         crawl "${_p:+$_p }$_n" "$_d."
-    done < "/var/tmp/climap.sub$_d"
-    rm -f "/var/tmp/climap.sub$_d"
+    done
 }
 
 crawl "" ""
