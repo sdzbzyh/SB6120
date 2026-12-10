@@ -1,0 +1,74 @@
+#!/bin/sh
+# Walk the whole Motorola Console CLI menu tree and dump every menu's help to
+# /var/tmp/climap.txt, so the menu can be translated into Chinese offline.
+#
+# Driven from the web console ("CLI 诊断" tab -> 采集全部菜单). Runs in the
+# background; a full walk costs one `cli` invocation per menu (~1 s each).
+#
+# Written for this busybox: no stat/wc/head/tail/sed/awk/sort/readlink, and no
+# arithmetic ($(( ))).  Only shell builtins + grep/cut/cat are used.
+#
+# Two traps learned on the host before shipping:
+#   1) `grep -c` prints "0" *and* exits 1 on an empty file; `|| echo 0`
+#      then yields "0\n0" and `[ -gt ]` dies with "bad number".
+#   2) recursion must not reuse one submenu file per level: a child that
+#      redirected the same file would truncate the parent's read handle and the
+#      parent would stop after the first child.  Each depth gets its own file.
+CLI=/usr/sbin/cli
+OUT=/var/tmp/climap.txt
+SEEN=/var/tmp/climap.seen
+DONE=/var/tmp/climap.done
+
+[ -x "$CLI" ] || { echo "no $CLI" > "$OUT"; exit 1; }
+: > "$OUT"
+: > "$SEEN"
+rm -f "$DONE"
+
+# Feed a menu path plus one command line to the CLI (it reads commands from
+# stdin, no isatty required -- verified on hardware with `docsis` / `scan 0`).
+run_cli() {
+    for a in "$@"; do echo "$a"; done
+    echo exit
+    echo quit
+}
+
+# crawl <path> <depth-marker>
+crawl() {
+    _p=$1
+    _d=$2
+
+    # 深度上限 5 层（_d 是点号串，用字符串比较，不需要算术）
+    case "$_d" in ".....") return 0 ;; esac
+    _n_seen=$(grep -c . "$SEEN" 2>/dev/null)
+    [ -z "$_n_seen" ] && _n_seen=0
+    [ "$_n_seen" -gt 60 ] && return 0
+    if [ -n "$_p" ]; then
+        grep -q "^$_p\$" "$SEEN" 2>/dev/null && return 0
+        echo "$_p" >> "$SEEN"
+    fi
+
+    echo "===== PATH: [${_p:-mainMenu}] =====" >> "$OUT"
+    _help=$(run_cli $_p help | "$CLI" 2>&1)
+    echo "$_help" >> "$OUT"
+    echo >> "$OUT"
+
+    # Navigation entries look like " docsis - Go to DOCSIS Menu." and
+    # " startup - Go to Startup Sub-menu."; the first word is the menu name.
+    echo "$_help" | grep -ai "go to .*menu" > "/var/tmp/climap.sub$_d" 2>/dev/null
+
+    while read -r line; do
+        set -- $line
+        _n=$1
+        case "$_n" in
+            ""|help|exit|quit|shell|top|reboot|shortcuts) continue ;;
+        esac
+        # 同一个名字在当前路径里出现过就不再进（防菜单互相指来指去）
+        case " $_p " in *" $_n "*) continue ;; esac
+        crawl "${_p:+$_p }$_n" "$_d."
+    done < "/var/tmp/climap.sub$_d"
+    rm -f "/var/tmp/climap.sub$_d"
+}
+
+crawl "" ""
+echo "===== END =====" >> "$OUT"
+date > "$DONE"

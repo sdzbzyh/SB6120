@@ -206,6 +206,18 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <button class="ghost" onclick="$('cli-out').textContent='';">清空输出</button>
   </div>
 
+  <h3 style="font-size:14px;margin:20px 0 6px">全菜单采集（导出给翻译用）</h3>
+  <div class="hint" style="margin:0 0 8px">
+    点「开始采集」后，设备会自己逐个走进每个菜单执行 <code>help</code>（每个菜单约 1 秒，
+    全部约 1~2 分钟），原文写到 <code>/var/tmp/climap.txt</code>。
+    采集完点「下载」，把 <code>cli-menu-map.txt</code> 发我，我按原文做中文译制。
+  </div>
+  <div class="row">
+    <button class="act" onclick="cliMapStart()">开始采集</button>
+    <button class="ghost" onclick="cliMapDownload()">下载 cli-menu-map.txt</button>
+    <span id="cmap-status" class="hint" style="margin:0"></span>
+  </div>
+
   <pre id="cli-out">…</pre>
 </section>
 
@@ -435,6 +447,41 @@ function cliRun(parts){
   }).then(function(){
     document.querySelectorAll('#tab-cli button').forEach(function(b){ b.disabled=false; });
   });
+}
+// ---- 全菜单采集 ----
+var cmapTimer=null, cmapText='';
+function cmapStatus(t){ $('cmap-status').textContent=t; }
+function cliMapStart(){
+  clearTimeout(cmapTimer);
+  cmapText='';
+  cmapStatus('正在启动采集…');
+  shCall('rm -f /var/tmp/climap.txt /var/tmp/climap.seen /var/tmp/climap.done; ' +
+         '( /etc/init.d/climap >/dev/null 2>&1 & ); echo started')
+    .then(function(){ setTimeout(pollClimap, 2500); })
+    .catch(function(e){ cmapStatus('启动失败：'+e.message); });
+}
+function pollClimap(){
+  clearTimeout(cmapTimer);
+  shCall('cat /var/tmp/climap.txt 2>/dev/null').then(function(t){
+    cmapText=t;
+    var n=(t.match(/===== PATH:/g)||[]).length;
+    var done=t.indexOf('===== END =====')>=0;
+    cmapStatus(done ? ('采集完成：'+n+' 个菜单，可以下载了')
+                    : ('进行中…已采集 '+n+' 个菜单（每 4 秒刷新）'));
+    if(!done) cmapTimer=setTimeout(pollClimap, 4000);
+  }).catch(function(e){ cmapStatus('读取失败：'+e.message); });
+}
+function cliMapDownload(){
+  if(!cmapText){ cmapStatus('还没有采集结果，先点「开始采集」'); return; }
+  var body=cmapText
+    .replace(/^\$ [^\n]*\n----\n/,'')
+    .replace(/\n----\nexit=\d+\s*$/,'');
+  var b=new Blob([body],{type:'text/plain;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(b);
+  a.download='cli-menu-map.txt';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function cliHelp(){
   var v=$('cli-menu').value.split('|');
