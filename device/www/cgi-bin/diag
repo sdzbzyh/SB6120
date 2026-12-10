@@ -31,27 +31,24 @@ echo; echo "===== printk (kernel console level) ====="
 cat /proc/sys/kernel/printk 2>/dev/null
 echo; echo "===== /dev (mtd + console) ====="
 ls -l /dev/mtd? /dev/mtdblock? /dev/console /dev/tts/0 2>&1
-echo; echo "===== who writes to console (5s write_bytes delta) ====="
-# 这个 busybox 编译时关掉了算术支持（算术表达式是 fatal syntax error），所以这里只用字符串比较
+echo; echo "===== who has the console open (fd scan) ====="
+# 2.6.18 内核没开 CONFIG_TASK_IO_ACCOUNTING 时根本没有 /proc/<pid>/io，
+# 用 write_bytes 差值找刷屏源必然一无所获（r10 真机这一节为空正是此因）。
+# 改看 fd：谁的 stdin/stdout/stderr 指着 /dev/console 或 /dev/tts/0 谁就是
+# 往串口写的进程；内核 printk 不占 fd，所以这一节也能反证“是不是内核在刷”。
+ls -l /proc/1/io 2>&1 | cut -c1-70
 for d in /proc/[0-9]*; do
     p=${d#/proc/}
-    w=$(grep -a write_bytes "$d/io" 2>/dev/null | cut -d" " -f2)
-    [ -n "$w" ] || continue
-    echo "$p $w"
-done > /var/tmp/io1 2>/dev/null
-sleep 5
-for d in /proc/[0-9]*; do
-    p=${d#/proc/}
-    w=$(grep -a write_bytes "$d/io" 2>/dev/null | cut -d" " -f2)
-    [ -n "$w" ] || continue
-    o=$(grep "^$p " /var/tmp/io1 2>/dev/null | cut -d" " -f2)
-    [ -n "$o" ] || continue
-    if [ "$w" != "$o" ]; then
-        nm=$(cut -d" " -f2 "$d/stat" 2>/dev/null)
-        echo "pid $p $nm write_bytes $o -> $w"
-    fi
+    nm=$(cut -d" " -f2 "$d/stat" 2>/dev/null)
+    for f in 0 1 2; do
+        t=$(readlink "$d/fd/$f" 2>/dev/null)
+        case "$t" in
+            *tts*|*console*) echo "pid $p fd$f -> $t   ($nm)" ;;
+        esac
+    done
 done
-rm -f /var/tmp/io1
+echo; echo "===== /dev/null ====="
+ls -l /dev/null 2>&1
 echo; echo "===== /var/log/messages ====="
 ls -l /var/log/messages 2>/dev/null
 cat /var/log/messages 2>/dev/null || echo "(no /var/log/messages)"

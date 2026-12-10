@@ -85,6 +85,9 @@ case "$1" in
         fi
         # 串口控制台自愈：有的 DSDK 组件会把 ttyS0 留在 raw 模式（不回显、不按行交付）
         [ -x /usr/sbin/sbflash ] && [ -c /dev/tts/0 ] && /usr/sbin/sbflash tty set >> "$LOG" 2>&1
+        # 原厂 rcS 用 "echo 5" 打开内核 console 日志；每轮巡检压回 3（只留
+        # emerg/alert/crit/err），否则内核 NOTICE 级消息会一直往串口刷。
+        echo 3 > /proc/sys/kernel/printk 2>/dev/null
     done
     ;;
   status)

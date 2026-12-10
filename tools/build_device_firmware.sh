@@ -95,10 +95,17 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
          b"fi\n"
-         # 唯一的一行静音：此后 rcS -> runall -> pcd -> 所有 DSDK 守护进程的
-         # stdout/stderr 都指向 /dev/null（串口只剩 tts/0 上的 shell 和内核日志）。
-         # 前面已确认 /dev/null 存在（udev 早已跑过），仍然加判断防止 exec 失败自杀。
-         b"if [ -c /dev/null ]; then exec >/dev/null 2>&1; fi\n\n")
+         # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
+         # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，
+         # 也就是 KERN_NOTICE 及更严重的消息全部打到串口 —— 这是刷屏的头号嫌疑。
+         # 延迟 25 秒是为了让 DSDK 的初始化消息（最有诊断价值的那段）照常可见。
+         b"( sleep 25; echo 3 > /proc/sys/kernel/printk ) >/dev/null 2>&1 &\n"
+         # 静音：/dev/null 一定自己建（r4 的教训：早起的 rcS 时代 /dev/null 可能不存在，
+         # 重定向失败会让整条 inittab 项不执行 -> rcS 直接不跑，网页全灭）。
+         # 从这里往下 rcS（随后被 exec $startup_file 取代）及其所有子进程的
+         # stdout/stderr 都指向 /dev/null。
+         b"[ -c /dev/null ] || mknod /dev/null c 1 3\n"
+         b"exec >/dev/null 2>&1\n\n")
 
 if b"SB6120 web console" not in s:
     i = s.find(mark)
