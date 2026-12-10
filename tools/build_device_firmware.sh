@@ -104,8 +104,20 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 重定向失败会让整条 inittab 项不执行 -> rcS 直接不跑，网页全灭）。
          # 从这里往下 rcS（随后被 exec $startup_file 取代）及其所有子进程的
          # stdout/stderr 都指向 /dev/null。
-         b"[ -c /dev/null ] || mknod /dev/null c 1 3\n"
-         b"exec >/dev/null 2>&1\n\n")
+         # 记录 /dev/null 在 rcS 时刻到底存不存在 —— r9/r10 用的 if [ -c ] 守卫
+         # 有可能直接跳过了静音（真机 r10 仍然刷屏，需要证据而不是猜测）。
+         b"if [ -c /dev/null ] || mknod /dev/null c 1 3 2>/dev/null; then\n"
+         b"    echo null-ok > /var/tmp/boot-null 2>/dev/null\n"
+         b"    exec >/dev/null 2>&1\n"
+         b"else\n"
+         b"    echo null-MISSING > /var/tmp/boot-null 2>/dev/null\n"
+         b"fi\n"
+         # 串口流量计量：每 30 秒把 ttyS0 的 tx/rx 计数记一行（8 个样本 = 4 分钟）。
+         # busybox 没有算术，所以只记原始数字，差值由人/网页算。
+         b"( for w in 1 2 3 4 5 6 7 8; do\n"
+         b"    sleep 30\n"
+         b"    echo \"$(date +%s) $(grep -a '^0:' /proc/tty/driver/serial | cut -d' ' -f8,9)\" >> /var/tmp/txlog\n"
+         b"  done ) >/dev/null 2>&1 &\n\n")
 
 if b"SB6120 web console" not in s:
     i = s.find(mark)

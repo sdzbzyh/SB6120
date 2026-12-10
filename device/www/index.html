@@ -85,6 +85,13 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 
 <section id="tab-flash">
   <h2>刷写固件（UBFI）</h2>
+  <div id="fl-warn" class="msg info">
+    这台设备的 <code>ti_webserver</code> <b>不接受请求体</b>（<code>websrv.log</code> 里是
+    <code>WebSrv Error: Read Timeout.</code>），而 30104 KB 内存里只剩约 1 MB 空闲，
+    装不下 3 MB 的镜像 —— <b>网页刷固件在这台机器上走不通</b>。
+    请继续用 TFTP + U-Boot 钩子：电脑上跑 <code>tools/tftp_server.py</code>，
+    U-Boot 里 <code>run update1</code>。下面这些按钮仅供其它设备参考，不会生效。
+  </div>
   <div id="fl-msg" class="msg"></div>
   <div class="row">
     <input type="file" id="file" accept=".bin,.ubfi,*/*">
@@ -292,20 +299,12 @@ function out(t){
   p.scrollTop=p.scrollHeight;
 }
 function shCall(cmd){
-  // 先试 POST（请求体=命令）；有的 ti_webserver 不给 CGI 传 body，
-  // 那就退回 GET ?c=<urlencoded>，服务端自己解码 %XX。
-  var post=fetch('cgi-bin/sh',{
-    method:'POST',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body:'cmd='+encodeURIComponent(cmd),
-    cache:'no-store'
-  }).then(function(r){return r.text();});
-  return post.then(function(t){
-    if(t.indexOf('内容类型是 text/plain')===0)
-      return fetch('cgi-bin/sh?c='+encodeURIComponent(cmd),{cache:'no-store'})
-        .then(function(r){return r.text();});
-    return t;
-  });
+  // 只用 GET：这台 ti_webserver 处理 POST 请求体是坏的（websrv.log 里
+  // "WebSrv Error: Read Timeout." / "In redirect input Error:Cannot assign
+  // requested address"），网关会把 CGI 卡住直到超时。
+  // 命令整体 encodeURIComponent，服务端 /cgi-bin/sh 自己解 %XX。
+  return fetch('cgi-bin/sh?c='+encodeURIComponent(cmd),{cache:'no-store'})
+    .then(function(r){return r.text();});
 }
 function runSh(cmd){
   if(typeof cmd!=='string') cmd=$('sh-cmd').value;

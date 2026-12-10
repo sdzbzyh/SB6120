@@ -48,7 +48,10 @@ for d in /proc/[0-9]*; do
     done
 done
 echo; echo "===== /dev/null ====="
-ls -l /dev/null 2>&1
+ls -l /dev/null 2>&1; echo "rcS 时刻: $(cat /var/tmp/boot-null 2>/dev/null)"
+echo; echo "===== 串口流量（每 30 秒一个样本：tx,rx） ====="
+echo "# 相邻两行做差 / 30 秒 = 每秒写入串口的字节数。持续 >100 B/s 就是刷屏。"
+cat /var/tmp/txlog 2>/dev/null || echo "(还没有样本，开机 30 秒后才有)"
 echo; echo "===== /var/log/messages ====="
 ls -l /var/log/messages 2>/dev/null
 cat /var/log/messages 2>/dev/null || echo "(no /var/log/messages)"
