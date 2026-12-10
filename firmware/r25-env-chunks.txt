@@ -1,39 +1,55 @@
-# ============================================================================
-# r25 环境更新 —— 分段版（怕长行被终端截断时用这个）
-# ============================================================================
-# 每行都短（≤200 字符），先拼到 /tmp/bc.txt，长度对上再一次性写进 env。
-# 设备上跑：串口控制台或 telnet 192.168.100.1 2323。一行一条。
-#
-# ---- 0) 止血（55 字符，先让 bootcmd 能启动）----
+# r25 环境更新（设备上 **没有 /tmp**，临时文件一律写 /var/tmp）
+# 串口控制台或 telnet 192.168.100.1 2323；**一行一行粘，看到提示符再粘下一行**。
+# 每行末尾都会打印当前文件长度，和下面的 # 期望 核对，对不上就重做那一行。
+
+# ---- 0) 止血：bootcmd 现在是空的，先写回一条能启动的（47 字符）----
 /usr/sbin/setenv bootcmd 'if autoscr 0x48040000;then bootm ${LOADADDR};fi'
+# 期望 55
+X=$(/usr/sbin/printenv bootcmd); echo ${#X}
 
-# ---- 1) 拼 bootcmd（1173 字符，6 段）----
-: > /tmp/bc.txt
-echo -n 'if itest.b ${FORCE_RECOVERY} == 1;then echo *** FORCE_RECOVERY=1, trying TFTP recovery.scr ...;if tftpboot 0x80000100 recovery.scr;then setenv FORCE_RECOVERY 0;saveenv;autoscr 0x80000100;fi;fi;whi' >> /tmp/bc.txt
-echo -n 'le itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIADDR' >> /tmp/bc.txt
-echo -n '2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADDR1}' >> /tmp/bc.txt
-echo -n '; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgname' >> /tmp/bc.txt
-echo -n ' is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save updat' >> /tmp/bc.txt
-echo -n 'ed ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;exit;done;' >> /tmp/bc.txt
-X=$(cat /tmp/bc.txt); echo ${#X}          # 期望 1173
-/usr/sbin/setenv bootcmd "$(cat /tmp/bc.txt)"
-X=$(/usr/sbin/printenv bootcmd); echo ${#X}    # 期望 1181
+# ---- 1) 拼 bootcmd 到 /var/tmp/bc.txt（1173 字符，6 段）----
+# 期望 0
+: > /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo ${#X}
+# 期望 1-196
+echo -n 'if itest.b ${FORCE_RECOVERY} == 1;then echo *** FORCE_RECOVERY=1, trying TFTP recovery.scr ...;if tftpboot 0x80000100 recovery.scr;then setenv FORCE_RECOVERY 0;saveenv;autoscr 0x80000100;fi;fi;whi' >> /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo 1-${#X}
+# 期望 2-392
+echo -n 'le itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIADDR' >> /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo 2-${#X}
+# 期望 3-588
+echo -n '2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADDR1}' >> /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo 3-${#X}
+# 期望 4-784
+echo -n '; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgname' >> /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo 4-${#X}
+# 期望 5-980
+echo -n ' is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save updat' >> /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo 5-${#X}
+# 期望 6-1173
+echo -n 'ed ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;exit;done;' >> /var/tmp/bc.txt; X=$(cat /var/tmp/bc.txt); echo 6-${#X}
+# 期望 1173 —— 不是 1173 就别往下走
+X=$(cat /var/tmp/bc.txt); echo ${#X}
 
-# ---- 2) 拼 bootcmd_normal（980 字符，5 段）----
-: > /tmp/bn.txt
-echo -n 'while itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIA' >> /tmp/bn.txt
-echo -n 'DDR2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADD' >> /tmp/bn.txt
-echo -n 'R1}; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgn' >> /tmp/bn.txt
-echo -n 'ame is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save up' >> /tmp/bn.txt
-echo -n 'dated ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;exit;done;' >> /tmp/bn.txt
-X=$(cat /tmp/bn.txt); echo ${#X}          # 期望 980
-/usr/sbin/setenv bootcmd_normal "$(cat /tmp/bn.txt)"
-X=$(/usr/sbin/printenv bootcmd_normal); echo ${#X}   # 期望 988
+# ---- 2) 写进 env，读回应为 1181（8 + 1173）----
+/usr/sbin/setenv bootcmd "$(cat /var/tmp/bc.txt)"
+X=$(/usr/sbin/printenv bootcmd); echo ${#X}
 
-# ---- 3) 开关变量 ----
+# ---- 3) 拼 bootcmd_normal 到 /var/tmp/bn.txt（980 字符，5 段）----
+# 期望 0
+: > /var/tmp/bn.txt; X=$(cat /var/tmp/bn.txt); echo ${#X}
+# 期望 n1-196
+echo -n 'while itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE = 1, will try to boot UBFI1 stored @${UBFIADDR1};aimgname=UBFI1; aubfiaddr=${UBFIADDR1};bimgname=UBFI2; bubfiaddr=${UBFIA' >> /var/tmp/bn.txt; X=$(cat /var/tmp/bn.txt); echo n1-${#X}
+# 期望 n2-392
+echo -n 'DDR2}; bimgnum=2;else if itest.b ${ACTIMAGE} == 2;then echo *** ACTIMAGE = 2, will try to boot UBFI2 stored @${UBFIADDR2};aimgname=UBFI2; aubfiaddr=${UBFIADDR2};bimgname=UBFI1; bubfiaddr=${UBFIADD' >> /var/tmp/bn.txt; X=$(cat /var/tmp/bn.txt); echo n2-${#X}
+# 期望 n3-588
+echo -n 'R1}; bimgnum=1;else echo *** ACTIMAGE invalid; exit;fi;fi;if autoscr $aubfiaddr;then echo *** $aimgname bootscript executed successfully.;echo Start booting...;bootm ${LOADADDR};fi;echo *** $aimgn' >> /var/tmp/bn.txt; X=$(cat /var/tmp/bn.txt); echo n3-${#X}
+# 期望 n4-784
+echo -n 'ame is corrupted, try $bimgname...;setenv ACTIMAGE $bimgnum;if autoscr $bubfiaddr;then echo *** $bimgname bootscript executed successfully.;echo Check image...;if imi ${LOADADDR};then echo Save up' >> /var/tmp/bn.txt; X=$(cat /var/tmp/bn.txt); echo n4-${#X}
+# 期望 n5-980
+echo -n 'dated ACTIMAGE...;saveenv;echo Image OK, start booting...;bootm ${LOADADDR};fi;fi;echo Backup image also corrupted...exit.;if tftpboot 0x80000100 recovery.scr;then autoscr 0x80000100;fi;exit;done;' >> /var/tmp/bn.txt; X=$(cat /var/tmp/bn.txt); echo n5-${#X}
+# 期望 980
+X=$(cat /var/tmp/bn.txt); echo ${#X}
+
+# ---- 4) 写入 env，读回应为 988 ----
+/usr/sbin/setenv bootcmd_normal "$(cat /var/tmp/bn.txt)"
+X=$(/usr/sbin/printenv bootcmd_normal); echo ${#X}
+
+# ---- 5) 开关变量 + 最终自检（两条都应为 1）----
 /usr/sbin/setenv FORCE_RECOVERY 0
-
-# ---- 4) 最终自检（都应为 1）----
-/usr/sbin/printenv bootcmd | grep -c "FORCE_RECOVERY"
-/usr/sbin/printenv bootcmd | grep -c "Backup image also corrupted"
-/usr/sbin/printenv bootcmd | grep -c "autoscr 0x80000100"
+/usr/sbin/printenv bootcmd | grep -c FORCE_RECOVERY
+/usr/sbin/printenv bootcmd | grep -c 'Backup image also corrupted'
