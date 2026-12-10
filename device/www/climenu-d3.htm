@@ -1,0 +1,85 @@
+15	phystatus		<DS index 0-7>;Display status of PHY channels.	DS index 0-7
+15	read		<reg>;Read from PHY register.	reg
+15	write		<data> <reg>;Write data to PHY register.	data
+15	berstatus		<DS index 0-7> <time[sec]>;Display BER statistics of PHY channels.	DS index 0-7
+15	periodicCer		<DS index 0-7> <sec>;Display every second for <sec> the CER counters.	DS index 0-7
+15	cerreset		<DS index 0-7> Reset CER counter.	DS index 0-7
+15	trr		<Tuner index> <reg address>;Reads tuner register.	Tuner index
+15	trw		<Tuner index> <reg address> <Value>;Write tuner register.	Tuner index
+15	iictrr		<Tuner iic addr> <reg address>;Reads tuner register.	Tuner iic addr
+15	iictrw		<Tuner iic addr> <reg address> <Value>;Write tuner register.	Tuner iic addr
+15	dsstatus		Output all DS channel status.	
+15	gettunerparam		<Tuner index> <param id>; Get tuner's parameters.	Tuner index
+15	settunerparam		<Tuner index> <param id>; Get tuner's parameters.	Tuner index
+15	phylock		<DS index 0-3> <IF-Freq>; Program the phy-port to IF-Frequency (MHz).	DS index 0-3
+15	setprimary		<DS index 0-7> ;Set DS primary.	DS index 0-7
+15	TunerSet		<Tuner index>  <Rf Freq MHz> <BW - MHz>; Program the tuner to frequency (MHz) with BW (MHz).	Tuner index
+15	ChannelSet		<DS index 1-8> <Rf Freq MHz> <Tuner index>; Program the PHY or MPEG tuner to frequency (MHz).	DS index 1-8
+15	reInitTuner		Reset tuner, FW DL and Init of Tuner.	
+15	resetTuner		Reset and FW DL for Tuner.	
+15	HandOver261		PSM mode .	
+15	RecoverHandOver261		Disable PSM mode .	
+15	Debug261DemodLock		<DS index 5-8> <Rf Freq MHz> <Tuner Inx 1-2>; Program the MPEG tuner to frequency (MHz).	DS index 5-8
+15	mptSetQam		<DS index 5-8> <QAM-type   0-256  ; 1-64>; Program QAM type of MPEG tuner's Demod.	DS index 5-8
+15	mptSetAnnex		<DS index 5-8> <Annex-type 0-AnxB ; 1-AnxA>; Program Annex type of MPEG tuner's Demod.	DS index 5-8
+15	mptSetSpectInv		<DS index 5-8> <0-Normal ; 1-Invert>; Program SpectInv of MPEG tuner's Demod.	DS index 5-8
+15	mptOverwriteDef		<Tuner index> <DS index 1-8>; Overwrite Def to MPEG tuner.	Tuner index
+15	mptSetNbChan		<DS index 5-8> <Rf Freq MHz> <CBW 8-6 MHz> <Connected to Tuner index 1-2>; Program MPEG (Demod) NB channel.	DS index 5-8
+15	mptSetIFNbChan		<DS index 1-4> <Rf Freq MHz> <CBW 8-6 MHz> <Connected to Tuner index 1-2>; Program MPEG (IF) NB channel.	DS index 1-4
+15	disableTuner		<Tuner index> ; disbale tuner and relevant NB channels mapped to this tuner.	Tuner index
+15	setIfLevel		<DS index 1-4> <Power Level dBmV>; IF out power level in dBmV unit.	DS index 1-4
+15	printDsCalInfo		Print Tuner DS Calibration info.	
+15	printTunerStatus		Print Tuner Status.	
+15	lock8ds		<Freq-1> <Freq-2> <Freq-3> <Freq-4> <Freq-5> <Freq-6> <Freq-7> <Freq-8>in MHz.	Freq-1
+15	disableNbChannel		<DS index 1-8>; Disables NB channel.	DS index 1-8
+15	printTunerPSMInfo		Print Tuner PSM Info (including Demods).	
+15	setDemodPSM		Set the Demod PSM mode <DS index 5-8> <0/1>.	DS index 5-8
+15	help	显示本层命令		
+15	shortcuts	按键快捷方式		
+15	exit	返回上一层		
+15	top	回到主菜单		
+15	shell	打开 shell（CLI 留在后台）		
+15	quit	退出 CLI		
+15	reboot	重启设备		
+16	status	认证状态（BPI 开/关）		
+16	accesstime	接入起始时间		
+16	resetaccesstime	复位接入起始时间		
+16	cmcert	CM 证书字段		
+16	mfgcert	厂商标书字段		
+16	rootpublickey	根公钥		
+16	help	显示本层命令		
+16	shortcuts	按键快捷方式		
+16	exit	返回上一层		
+16	top	回到主菜单		
+16	shell	打开 shell（CLI 留在后台）		
+16	quit	退出 CLI		
+16	reboot	重启设备		
+17	ucd	UCD 信息 <序号 1-4>		number (1..4)
+17	ipcable	打印 Cable 侧 IP		
+17	goto	设频并指定上行信道 <频率> <信道>		Freq
+17	tune	调谐到指定频率 <频率>		Freq
+17	next	用下一个频点重新初始化 MAC		
+17	rem	保持 <毫秒> 后用当前频点重新初始化		holdoff mSec
+17	macaddr	Cable MAC 地址		
+17	hwcounters	硬件计数器		
+17	help	显示本层命令		
+17	shortcuts	按键快捷方式		
+17	exit	返回上一层		
+17	top	回到主菜单		
+17	shell	打开 shell（CLI 留在后台）		
+17	quit	退出 CLI		
+17	reboot	重启设备		
+18	addcpe	添加 CPE MAC <MAC>		MAC
+18	snmp	创建内部 SNMPv3 用户		
+18	triggercmstatus	触发 CM-STATUS 上报 <事件 1-10> <开关> <信道>		eventType 1-10
+18	suspendcmstatus	暂停/恢复 CM-STATUS <1 暂停 0 恢复>		1-Suspend 0-Resume
+18	printcmstatusevents	打印 CM-STATUS 事件		
+18	overdsidholdoffovr	覆盖 CM-STATUS DSID		
+18	deldsidholdoff	删除 CM-STATUS DSID		
+18	help	显示本层命令		
+18	shortcuts	按键快捷方式		
+18	exit	返回上一层		
+18	top	回到主菜单		
+18	shell	打开 shell（CLI 留在后台）		
+18	quit	退出 CLI		
+18	reboot	重启设备		

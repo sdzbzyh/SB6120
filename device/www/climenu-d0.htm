@@ -1,0 +1,143 @@
+0	version		prints system version.	
+0	help	显示本层命令		
+0	shortcuts	按键快捷方式		
+0	exit	返回上一层		
+0	shell	打开 shell（CLI 留在后台）		
+0	quit	退出 CLI		
+0	reboot	重启设备		
+1	network	网络信息（接口/IP/路由）		
+1	memory	内存信息		
+1	timers	定时器请求列表		
+1	gimdb	GIM 数据库		
+1	netrxReduce	降低 net-rx 任务优先级		
+1	netrxRestore	恢复 net-rx 任务优先级		
+1	ipPrint	打印系统用的 IP 地址		
+1	help	显示本层命令		
+1	shortcuts	按键快捷方式		
+1	exit	返回上一层		
+1	top	回到主菜单		
+1	shell	打开 shell（CLI 留在后台）		
+1	quit	退出 CLI		
+1	reboot	重启设备		
+2	enable	启用自动启动（执行启动脚本）		
+2	disable	关闭自动启动（进命令行）		
+2	filename	设置启动脚本文件名		startup script
+2	default	恢复默认启动脚本并启用		
+2	show	查看当前设置		
+2	help	显示本层命令		
+2	shortcuts	按键快捷方式		
+2	exit	返回上一层		
+2	top	回到主菜单		
+2	shell	打开 shell（CLI 留在后台）		
+2	quit	退出 CLI		
+2	reboot	重启设备		
+3	show	列出某组件的某模块数据库 [组件 模块]		
+3	remove	删除某组件的某模块数据库 [组件 模块]		
+3	help	显示本层命令		
+3	shortcuts	按键快捷方式		
+3	exit	返回上一层		
+3	top	回到主菜单		
+3	shell	打开 shell（CLI 留在后台）		
+3	quit	退出 CLI		
+3	reboot	重启设备		
+4	printenv	打印环境变量		
+4	setenv	设置环境变量 [变量 值]		
+4	hexgetenv	以十六进制读取环境变量 [变量]		
+4	help	显示本层命令		
+4	shortcuts	按键快捷方式		
+4	exit	返回上一层		
+4	top	回到主菜单		
+4	shell	打开 shell（CLI 留在后台）		
+4	quit	退出 CLI		
+4	reboot	重启设备		
+5	version		Show Firmware version.	
+5	enable		Enable  packet processor.	
+5	disable		Disable packet processor.	
+5	deinit		Deinitialize all the packet processor components.	
+5	setTimeout		Set the session timeout to given value in seconds.	
+5	resetTimeout		Reset the session timeout to default 30 seconds.	
+5	resetStats		Reset the HIL Analysis stats.	
+5	dbg		Enable  debug.	
+5	nodbg		Disable debug.	
+5	global		Show global statistics.	
+5	stats		Show HIL Analysis report.	
+5	pids		Show pids.	
+5	vpids		Show counters by vpids.	
+5	session		Show sessions.	
+5	devs		Show counters by network devices.	
+5	brief		Show global, vpids and sessions summary.	
+5	psm		Put  C/Q/M-PDSPs into Power Save mode.	
+5	nopsm		Take C/Q/M-PDSPs out of Power Save mode.	
+5	qos		Enable  QoS processing scheme (Debug purpoces only).	
+5	noqos		Disable QoS processing scheme (Debug purpoces only).	
+5	setThreshold		Set the RTT threshold for TDOX cacelation.	
+5	thresholdDisable		Disable dynamic TDOX cacelation functionality.	
+5	help	显示本层命令		
+5	shortcuts	按键快捷方式		
+5	exit	返回上一层		
+5	top	回到主菜单		
+5	shell	打开 shell（CLI 留在后台）		
+5	quit	退出 CLI		
+5	reboot	重启设备		
+6	list		List all top-level state machines.	
+6	lshort		List all state machines [filters].	
+6	llong		List all state machines with state path [filters].	
+6	SetModule		Set the LOG module (SM name (partial), Module index, [Component index]).	
+6	SetSeverity		Set the LOG Severity (SM name (partial), Severity index).	
+6	help	显示本层命令		
+6	shortcuts	按键快捷方式		
+6	exit	返回上一层		
+6	top	回到主菜单		
+6	shell	打开 shell（CLI 留在后台）		
+6	quit	退出 CLI		
+6	reboot	重启设备		
+7	version	DOCSIS 版本		
+7	phystatus	各信道 PHY 状态 <0 1 2 3>		0 1 2 3
+7	tuner	调谐器设频 <主-1/从-0> <频率 MHz>		Master -1 / Slave - 0
+7	statustuner	调谐器配置/状态		
+7	scan	下行扫描开关 <0 停 / 1 开>		0=停止 1=开启
+7	cerreset	复位 CER 计数 <信道 0-3>		Rx channel 0,1,2,3
+7	cmstatus	CM 状态		
+7	listDocsisModules	模块列表（含启用/禁用状态）		
+7	configDocsisModule	启用/禁用模块 <模块号> <1/0>		
+7	testDsLoss	模拟下行信号丢失 <上行口> <秒> <恢复方式>		
+7	help	显示本层命令		
+7	shortcuts	按键快捷方式		
+7	exit	返回上一层		
+7	top	回到主菜单		
+7	shell	打开 shell（CLI 留在后台）		
+7	quit	退出 CLI		
+7	reboot	重启设备		
+8	cpe	已学习到的 CPE 列表		
+8	timeoverversion	镜像编译日期时间		
+8	cmstatusmasks	CM-STATUS 掩码		
+8	help	显示本层命令		
+8	shortcuts	按键快捷方式		
+8	exit	返回上一层		
+8	top	回到主菜单		
+8	shell	打开 shell（CLI 留在后台）		
+8	quit	退出 CLI		
+8	reboot	重启设备		
+9	mCmDsSpeed	下行测速 <用户名> <密码> <端口> <服务器> <文件名>		UserName
+9	help	显示本层命令		
+9	shortcuts	按键快捷方式		
+9	exit	返回上一层		
+9	top	回到主菜单		
+9	shell	打开 shell（CLI 留在后台）		
+9	quit	退出 CLI		
+9	reboot	重启设备		
+10	docsisPlatformFeature	查看/设置 DOCSIS 平台特性		
+10	basePlatformType	查看/设置基础平台类型		
+10	prodmibGet	读取产测 MIB 值		
+10	prodmibSet	设置产测 MIB 值		
+10	htmlReadOnly	网页只读开关		
+10	extendedUpstreamHw	硬件是否支持 85 MHz 扩展上行		
+10	usbCapableHw	硬件是否带 USB		
+10	disableSWUP	查看/设置禁用 SWUP		
+10	help	显示本层命令		
+10	shortcuts	按键快捷方式		
+10	exit	返回上一层		
+10	top	回到主菜单		
+10	shell	打开 shell（CLI 留在后台）		
+10	quit	退出 CLI		
+10	reboot	重启设备		

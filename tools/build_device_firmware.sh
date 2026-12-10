@@ -45,6 +45,11 @@ echo "== 1/5 root filesystem tree"
 cp -a extracted/rootfs-1.0.6.14 "$RFS"
 mkdir -p "$RFS/www/cgi-bin"
 cp device/www/index.html        "$RFS/www/"
+# CLI 菜单树数据：拆成多个小文件，网页按需 XHR 读取
+# （r20 把 63KB 数据塞进 index.html，页面直接卡死——见文档 §0.28）
+for f in device/www/climenu-*.htm; do
+  [ -f "$f" ] && cp "$f" "$RFS/www/"
+done
 cp device/www/cgi-bin/api       "$RFS/www/cgi-bin/api"
 cp device/www/cgi-bin/diag      "$RFS/www/cgi-bin/diag"
 cp device/www/cgi-bin/sh        "$RFS/www/cgi-bin/sh"
@@ -53,6 +58,7 @@ cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
 cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
+chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap"

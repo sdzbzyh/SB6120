@@ -240,17 +240,62 @@ def build(menus):
     return [nodes[p] for p in menus]
 
 
+def emit(tree):
+    """拆成 meta + 若干 <=6KB 的块，写到 device/www/climenu-*.htm"""
+    www = ROOT / "device" / "www"
+    for old in www.glob("climenu-*.htm"):
+        old.unlink()
+
+    idx = {m["path"]: i for i, m in enumerate(tree)}
+    meta = ["# chunks menus"]
+    for i, m in enumerate(tree):
+        # 父菜单 = 路径前缀里最长的那个
+        parent = -1
+        if m["path"]:
+            cands = [q for q in idx
+                     if q != m["path"] and (q == "" or m["path"].startswith(q + " "))]
+            if cands:
+                parent = idx[max(cands, key=len)]
+        meta.append("\t".join([str(i), str(parent), m["zh"], m["path"]]))
+
+    chunks, cur, cur_len = [], [], 0
+    for i, m in enumerate(tree):
+        lines = []
+        for c in m["cmds"]:
+            if c["z"]:
+                lines.append("\t".join([str(i), c["n"], c["z"], "", c["p"]]))
+            else:
+                lines.append("\t".join([str(i), c["n"], "", c["d"].replace("\t", " "), c["p"]]))
+        blob = "\n".join(lines) + ("\n" if lines else "")
+        if cur and cur_len + len(blob.encode()) > 5500:
+            chunks.append(cur); cur, cur_len = [], 0
+        cur.append(blob); cur_len += len(blob.encode())
+    if cur:
+        chunks.append(cur)
+
+    meta[0] = "# %d %d" % (len(chunks), len(tree))
+    (www / "climenu-meta.htm").write_text("\n".join(meta) + "\n", encoding="utf-8")
+    sizes = []
+    for k, ch in enumerate(chunks):
+        data = "".join(ch)
+        (www / ("climenu-d%d.htm" % k)).write_text(data, encoding="utf-8")
+        sizes.append(len(data.encode()))
+    return len(chunks), sizes
+
+
 def main():
     cap = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else CAPTURE
     menus = parse(cap)
     tree = build(menus)
     total = sum(len(m["cmds"]) for m in tree)
     done = sum(1 for m in tree for c in m["cmds"] if c["z"])
-    data = json.dumps(tree, ensure_ascii=False, separators=(",", ":"))
     print(f"菜单 {len(tree)} 个，命令 {total} 条，已翻译 {done} 条 "
-          f"({100 * done // max(total, 1)}%)，数据 {len(data)} 字节")
+          f"({100 * done // max(total, 1)}%)")
     if "--check" in sys.argv:
         return
+    nchunks, sizes = emit(tree)
+    print(f"数据拆成 {nchunks} 块，最大 {max(sizes)} 字节，合计 {sum(sizes)} 字节")
+
     html = INDEX.read_text(encoding="utf-8")
     start = "/* CLI_TREE_START */"
     end = "/* CLI_TREE_END */"
@@ -258,9 +303,9 @@ def main():
         raise SystemExit("index.html 里找不到 CLI_TREE 标记")
     a = html.index(start) + len(start)
     b = html.index(end)
-    html = html[:a] + "\nvar CLI_TREE=" + data + ";\n" + html[b:]
+    html = html[:a] + "\nvar CLI_CHUNKS=%d;\n" % nchunks + html[b:]
     INDEX.write_text(html, encoding="utf-8")
-    print("已写入 device/www/index.html")
+    print("index.html %d 字节" % len(html.encode()))
 
 
 if __name__ == "__main__":

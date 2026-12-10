@@ -1,0 +1,66 @@
+14	phytest		<test case> run phy test.	test case
+14	txpower		<tx power for US 1> <tx power for US 2> <tx power for US 3> <tx power for US 4> Set TX power..	tx power for US 1
+14	adcdump		<ADC num: 0-WBADC 1-3:NBADC 4:WBADC as NB> <NB Mode: 0-75MHz ,1-60MHz> <length (in pairs)> <Configure PHY and BOOTCFG registers? 0-No,1-Yes>;Print/Saves ADC dump.	ADC num: 0-WBADC 1-3:NBADC 4:WBADC as NB
+14	dump		<Registers area:0= global 1= common downstream 2= common upstream 3 = rx/tx ; Dump PHY registers.	
+14	read		<reg>;Read from PHY register.	reg
+14	stattuner		Tuner configuration data. In WBT � regular status. In NBT � status for all tuner.	
+14	usstatus		Upstream configuration data.	
+14	write		<data> <reg>;Write data to PHY register.	data
+14	phystatus		<0 1 2 3 >;Display status of PHY  given channels.	0 1 2 3
+14	berstatus		<0 1 2 3 > <time[sec]>;Display BER statistics of PHY given channels.	0 1 2 3
+14	periodicCer		<DS index> <sec>;Display every second for <sec> the CER counters.	DS index
+14	allphystatus		Display status of PHY  for all active channels (in case of D3.0).	
+14	testmode		Activate test mode.	
+14	tuner		<Master -1 / Slave - 0> <Freq>;Program the WB tuner to frequency (MHz).	Master -1 / Slave - 0
+14	wbtuner		<Freq(recv1)> <Freq(recv2)> <Freq(recv3)> <Freq(recv4)>;Program the WB tuner on master puma to frequency (MHz)using rekevant receivers.	Freq(recv1)
+14	babywbtuner		<Freq(recv1)> <Freq(recv2)> <Freq(recv3)> <Freq(recv4)>;Program the WB tuner on baby puma to frequency (MHz)using relevants receivers.	Freq(recv1)
+14	secondarywbtuner		<Freq(recv1)> <Freq(recv2)> <Freq(recv3)> <Freq(recv4)>;Program the WB tuner on secondary puma to frequency (MHz)using relevants receivers.	Freq(recv1)
+14	nbtuner		<DS index> <Freq>; Program the NB tuner to frequency (MHz).	DS index
+14	clearfreq		<DS index> ; Clears the Tuner RF frequency (only for MxL242 tuners) .	DS index
+14	freq		<US Index>  <freq- MHz> ;Sets freq to US channel 0,1,2,3.	US Index
+14	sdattn		<US Index>  <val dB> ;Sets digital gain to US channel 0,1,2,3.	US Index
+14	gdattn		<US Index>  ;gets digital gain dB for US channel 0,1,2,3.	US Index
+14	gain		<val> ;program pga gain CODE.	val
+14	greppow		Read Reported Power of current upstream channel <US Index> [0-3].	US Index
+14	activecodes		<US Index>  <64-128>;Active codes.	US Index
+14	pgaon		0: normal mode 1:Amplifier always on ;Sets Amplifier mode.	
+14	bcounter		Sets delay between bursts.	
+14	blength		<US Index>  <val>;Sets burst length for US Index.	US Index
+14	bmode		<US Index>  <mode:0=ATDMA 1=SCDMA>;Selects US mode.	US Index
+14	bPRBS		<US Index> <1=PRBS or 0=funcional>;Sets data mode.	US Index
+14	bseedprbsload		Loads different seed to each prbs transmitter.	
+14	upstream		<US Index> <1=PRBS or 0=off>;Sets data mode.	US Index
+14	bprlen		<US Index>  <len> <0=off, 2-1536>;Set PRBS preamble.	US Index
+14	bprtype		<US Index>  <va: 0=QPSK low power  1=QPSK high power 2=QAM16>;Sets preamble type.	US Index
+14	bsinus		<US Index>  <1=on or 0=off>;Sinus test.	US Index
+14	codesperms		<US Index>  <2-32>;activecodes % codesperms must be 0.	US Index
+14	cont		<US Index>  <mode 0-normal 1-continuous>;Program US cont.	US Index
+14	txtestsig		<0=off or 1=on>.  QPSK=1280K,gain=25,freq=41.2MHz.	0=off or 1=on
+14	initphy		Init PHY.	
+14	ledhelp		Displays LED help.	
+14	ledset		<LED_ID> <start> <1=on, 0=off>;.	LED_ID
+14	modulation		<US Index>  <mod=QPSK-1 QAM8-2 QAM16-3 QAM32-4 QAM64-5 QAM128-6 QAM256-7>;Set US modulation.	US Index
+14	sethightr		Set high power thresholds.	
+14	setthrenable		<1,0>;Select PGA special or normal mode.	1,0
+14	spreader		<US Index>  <1=on or 0=off>;Spreader mode.	US Index
+14	symb		<US Index>  <1,2,4,8,16,32>;Set US symbolRate*160Ksymb.	US Index
+14	tcm		<US Index>  <1=on or 0=off>;TCM mode.	US Index
+14	ucd		<number>;Display UCD number information .	number
+14	mml		<data> <address>  write data to physical Soc address .	data
+14	dml		<address> <length> dump data from physical Soc address.	address
+14	cerreset		<Rx channel 0,1,2,3> Reset CER counter.	Rx channel 0,1,2,3
+14	macread		<offset address from 0x90000000> Read from MAC register.	offset address from 0x90000000
+14	macwrite		<val> <offset address from 0x90000000> Write to MAC register.	val
+14	temptuner		<tuner type:0- WB , 1 - NB > <tuner index> Read the tuner temperature (in MT tuners only).	tuner type:0- WB , 1 - NB
+14	oobtxon		<Symbol Rate 0-128-03 1-128-05 2-772 3-1024 4-1544> <Freq> <Tx-Power> Set US OOB channel (port 4).	Symbol Rate 0-128-03 1-128-05 2-772 3-1024 4-1544
+14	oobrxon		<Symbol Rate 0-772 1-1024 2-1544> <Freq> <SpectralInvr 1-inverted 0-non-inverted> Set DS OOB channel (port 4).	Symbol Rate 0-772 1-1024 2-1544
+14	dsstatus		DS channel status.	
+14	calibtuner		<0-Not need 1-need>; Set Tuner Calibration needed indication.	0-Not need 1-need
+14	phylock		<1 2 3 4> <Freq>; Program the phy-port to frequency (MHz), without moving the tuner	1 2 3 4
+14	help	显示本层命令		
+14	shortcuts	按键快捷方式		
+14	exit	返回上一层		
+14	top	回到主菜单		
+14	shell	打开 shell（CLI 留在后台）		
+14	quit	退出 CLI		
+14	reboot	重启设备		
