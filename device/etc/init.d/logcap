@@ -3,15 +3,19 @@
 # The TI logger holds the file open, so truncate in place -- replacing the file
 # would make the logger write into an unlinked inode. No wc/mv in this rootfs:
 # busybox stat gives the size.
+#
+# 上限 64 KB / 20 秒检查一次：真机上 TI logger 以约 2.3 KB/s 的速度写这个文件，
+# 而 /var 是 ramfs（30 MB 内存里只剩约 1 MB 空闲），512 KB 的上限会直接把可用内存吃掉。
+# 用 `> "$FILE"` 而不是 `: >`——`:` 是特殊内建，重定向失败会让非交互 ash 直接退出（r4 的教训）。
 FILE=${1:-/var/log/messages}
-MAX=${2:-524288}
+MAX=${2:-65536}
 mkdir -p /var/log 2>/dev/null
 while :; do
-    sleep 60
+    sleep 20
     if [ -f "$FILE" ]; then
         sz=$(stat -c %s "$FILE" 2>/dev/null || echo 0)
         if [ "$sz" -gt "$MAX" ]; then
-            : > "$FILE"
+            > "$FILE" 2>/dev/null
             echo "logcap: truncated $FILE ($sz bytes) $(date)" >> /var/log/logcap.log
         fi
     fi
