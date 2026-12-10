@@ -84,24 +84,30 @@ s = open(p, "rb").read()
 mark = b"# If startup is disabled, run the watchdog manually"
 
 # --- 真正的静音点：rcS 自己（它是所有 DSDK 守护进程的 stdout 祖先）-------------
-quiet_mark = b"mount /dev/pts\n"
-quiet = (b"mount /dev/pts\n"
-         b"# SB6120: everything rcS spawns (exec runall -> pcd -> DSDK daemons)\n"
-         b"# inherits this stdout, so send it to /dev/null: the serial line then\n"
-         b"# only carries the shell on tts/0.  /dev is an empty tmpfs at this\n"
-         b"# point (udev fills it later), so make sure /dev/null exists first.\n"
-         b"[ -c /dev/null ] || mknod /dev/null c 1 3 2>/dev/null\n"
-         b"[ -c /dev/null ] && chmod 666 /dev/null 2>/dev/null\n"
-         b"exec >/dev/null 2>&1\n")
-if b"SB6120: rcS" not in s:
-    if quiet_mark not in s:
-        raise SystemExit("rcS: mount /dev/pts not found")
-    s = s.replace(quiet_mark, quiet, 1)
+# --- r6: 进度标记。串口是“网页打不开”时唯一还能用的通道，rcS 每走几步就往
+# /dev/console 写一行 [rcS] N: xxx；真正的静音放在我们这一块的末尾。
+marks = [
+    (b'mount -n /proc\n',
+     b'mount -n /proc\necho "[rcS] 1: /proc mounted" > /dev/console\n'),
+    (b'(cd /; tar xf var.tar)\n',
+     b'(cd /; tar xf var.tar)\necho "[rcS] 2: /dev,/var mounted + var.tar unpacked" > /dev/console\n'),
+    (b'udevstart\n',
+     b'udevstart\necho "[rcS] 3: udevstart done" > /dev/console\n'),
+    (b"# Setup hostname\n",
+     b'echo "[rcS] 4: nvram + hostname done" > /dev/console\n# Setup hostname\n'),
+]
+if b"[rcS] 1:" not in s:
+    for _a, _b in marks:
+        if _a not in s:
+            raise SystemExit("rcS: marker anchor not found: %r" % _a)
+        s = s.replace(_a, _b, 1)
     open(p, "wb").write(s)
-    print("   rcS: exec >/dev/null（守护进程不再写串口）")
+    print("   rcS: 进度标记 1..4 已插入")
 else:
-    print("   rcS: quiet block already present")
+    print("   rcS: markers already present")
+
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
+         b"echo \"[rcS] 5: our block start\" > /dev/console\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
          b"[ -f /var/log/messages ] || : > /var/log/messages\n"
          # udev of this rootfs only renames ttys; the mtd char nodes never appear,
@@ -112,21 +118,26 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"  [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n"
          b"  i=$((i+1))\n"
          b"done\n"
-         # logger 打不开 --output 时会退回 /dev/console（按路径打开），把
-         # /dev/console 指到 null 设备就彻底断了这条路；串口 shell 用 /dev/tts/0，
-         # 内核 console 是独立注册的，都不受影响。
-         b"rm -f /dev/console; mknod /dev/console c 1 3; chmod 600 /dev/console\n"
-         # 串口终端模式：echo + canonical + ICRNL，否则敲键既不回显也不成行
-         b"[ -x /usr/sbin/sbflash ] && /usr/sbin/sbflash tty set\n"
+         b"echo \"[rcS] 6: mtd nodes ok\" > /dev/console\n"
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
          b"fi\n"
+         b"echo \"[rcS] 7: websrv started\" > /dev/console\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
          b"fi\n"
-         # 开机日志先照常打（排障要用），45 秒后把 printk 降到 4，之后内核只报 warn 以上
-         b"( sleep 45; echo 4 > /proc/sys/kernel/printk ) &\n\n")
+         # 串口终端模式（echo + canonical + ICRNL）。timeout 兜底：万一 open() 卡住等载波，
+         # 也不能把 rcS 拖死（rcS 死 = 没人喂看门狗 = 42 秒复位）。
+         b"if [ -x /usr/sbin/sbflash ]; then\n"
+         b"    echo \"[rcS] 8: tty setup ...\" > /dev/console\n"
+         b"    timeout 3 /usr/sbin/sbflash tty set > /dev/console 2>&1\n"
+         b"    echo \"[rcS] 9: tty setup done\" > /dev/console\n"
+         b"fi\n"
+         b"( sleep 45; echo 4 > /proc/sys/kernel/printk ) &\n"
+         # 最后才静音：此后 rcS -> runall -> pcd -> DSDK 守护进程全写 /dev/null
+         b"echo \"[rcS] 10: daemons silenced, console quiet from here\" > /dev/console\n"
+         b"exec >/dev/null 2>&1\n\n")
 if b"SB6120 web console" not in s:
     i = s.find(mark)
     if i < 0:
