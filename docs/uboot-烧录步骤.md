@@ -198,8 +198,9 @@ ACTIMAGE=1
 *** ACTIMAGE = 1, will try to boot UBFI1 stored @0x48040000     ← 之后和以前一样启动
 ```
 
-没有服务器（或目录里没这个文件）时，`tftpboot` 失败、多等几秒，然后**照旧启动**，
-不会有任何破坏。
+没有服务器（或目录里没这个文件）时，`tftpboot` 失败，然后**照旧启动**，不会有任何破坏。
+**注意：没插网线时串口会先安静十几秒**（emac 驱动在等 PHY 链路），然后打印一行 `Link TIMEOUT.`
+才开始正常启动 —— 这不是卡死（真机实测日志见 `analysis/真机启动日志-1.0.6.15.txt`）。
 
 **常用动作**（写进 `firmware/recovery.txt` 再打包成 `.scr`）：
 

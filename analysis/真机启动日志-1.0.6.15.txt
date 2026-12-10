@@ -1,0 +1,365 @@
+# SB6120 上电日志：刷新镜像 sb6120-web-1.0.6.15.bin
+# sha256 = 2f5b8dea575ab925d80ce430f9a21aab2079a3adb6749143b6dede4fc9bfabca
+# 串口 115200 8N1；这一份是"拆焊烧写 → 焊回 → 第一次上电"的完整启动过程
+
+
+U-Boot 1.2.0 (Apr  3 2008 - 14:23:32)
+PSPU-Boot 1.0.0.4m1
+
+DRAM:  32 MB
+Found SPANSION Flash 
+Flash:  8 MB
+In:    serial
+Out:   serial
+Err:   serial
+Link TIMEOUT.
+*** ACTIMAGE = 1, will try to boot UBFI1 stored @0x48040000
+## Executing script at 48040000
+============== Running script =========
+*** Running from UBFI1 partition @0x48040000
+Load address = 0x48041c70 (0x1c70)
+Kernel address = 0x48041cbc (0x1cbc)
+kernel size = 0xbdf44
+FS address = 0x480ffc00 (0xbfc00)
+FS size = 0x23e000
+NVRAM offset = 0x7b0000
+NVRAM size = 0x50000
+*** UBFI1 bootscript executed successfully.
+Start booting...
+## Booting image at 48041c70 ...
+   Image Name:   Multi Image File
+   Image Type:   ARM Linux Multi-File Image (uncompressed)
+   Data Size:    3129168 Bytes =  3 MB
+   Load Address: 80a00000
+   Entry Point:  80a00000
+   Contents:
+   Image 0:   778052 Bytes = 759.8 kB
+   Image 1:  2351104 Bytes =  2.2 MB
+   Verifying Checksum ... OK
+OK
+
+Starting kernel ...
+
+Starting LZMA Uncompression Algorithm.
+Compressed file is LZMA format.
+Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma5 20090519) #1 PREEMPT Thu Mar 6 15:15:09 IST 2014
+CPU: ARMv6-compatible processor [410fb764] revision 4 (ARMv6TEJ), cr=00c538ff
+Machine: puma5
+Ignoring unrecognised tag 0x00000000
+Memory policy: ECC disabled, Data cache writethrough
+Reserved 0k DSP memory starting from Physical 0x82000000
+CPU0: D VIPT write-back cache
+CPU0: I cache: 32768 bytes, associativity 4, 32 byte lines, 256 sets
+CPU0: D cache: 16384 bytes, associativity 4, 32 byte lines, 128 sets
+Real-Time Preemption Support (C) 2004-2006 Ingo Molnar
+Built 1 zonelists.  Total pages: 8192
+Kernel command line: root=/dev/mtdblock6 mtdparts=spansion:0x20000(U-Boot)ro,0x10000(env1),0x10000(env2),0x3b0000@0x40000(UBFI1),0x3b0000@0x3f0000(UBFI2),0xbdf44@0x41cbc(Kernel)ro,0x23e000(RootFileSystem)ro,0x50000@0x7b0000(nvram) console=ttyS0,115200n8 ethaddr0=00.50.f1.10.00.01 usbhostaddr= boardtype= clock_25_mhz=
+WARNING: experimental RCU implementation.
+Interrupt controller revision : 4e822100
+PID hash table entries: 256 (order: 8, 1024 bytes)
+Power & Sleep Controller @ 0xd8621000 Initialized [id-0x44822905]
+USB PHY POR Bypass enabled
+WARN: boardtype variable was set incorrectly, using default (tnetc550)
+Board type: tnetc550
+Initialized Peripheral Port Remap Register to base : 0x50000000
+Puma5 Timer0 initialized
+Dentry cache hash table entries: 4096 (order: 2, 16384 bytes)
+Inode-cache hash table entries: 2048 (order: 1, 8192 bytes)
+Memory: 32MB = 32MB total
+Memory: 30024KB available (1916K code, 424K data, 80K init)
+Mount-cache hash table entries: 512
+CPU: Testing write buffer coherency: ok
+NET: Registered protocol family 16
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x80213BF4 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+ PAL_cppi4Init : Before MEM Test 
+ PAL_cppi4Init : Before QMGR Init 
+ PAL_cppi4Init : QMGR [0] Init ... 
+PAL_cppi4Init : There is a room for 1314 more descriptors
+Off chip memory allocated: 349184
+QMgr Init: buffer after alignment: 80380000
+ PAL_cppi4Init : QMGR [1] Init ... 
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+avalanche_ppd_init: PP system  initialized successfully.
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+PAL_cppi4BufPoolDirectInit : Pool[10] is at 0x80340000 of 0x00040000 size
+PAL_cppi4BufPoolDirectInit : Pool[11] is at 0x81C00000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[13] is at 0x80320000 of 0x00020000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 6] is at 0x81C80000 of 0x00020000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 7] is at 0x81D00000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 0] is at 0x81D80000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 1] is at 0x81E00000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 4] is at 0x81E80000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 5] is at 0x81CA0000 of 0x00010000 size
+PAL_cppi4BufPoolDirectInit : Pool[12] is at 0x81F00000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 2] is at 0x81F80000 of 0x00080000 size
+PAL_cppi4BufPoolDirectInit : Pool[ 8] is at 0x81CB0000 of 0x00010000 size
+avalanche_ppd_init(926):return code 0x00
+HIL Core: Profile intrusive has been Loaded.
+NET: Registered protocol family 2
+IP route cache hash table entries: 256 (order: -2, 1024 bytes)
+TCP established hash table entries: 1024 (order: 3, 32768 bytes)
+TCP bind hash table entries: 512 (order: 1, 14336 bytes)
+TCP: Hash tables configured (established 1024 bind 512)
+TCP reno registered
+squashfs: version 3.3 (2007/10/31) Phillip Lougher
+squashfs: LZMA suppport for slax.org by jro
+JFFS2 version 2.2. (NAND) (C) 2001-2006 Red Hat, Inc.
+Initializing Cryptographic API
+io scheduler noop registered (default)
+watchdog: TI Avalanche Watchdog Timer: timer margin 42 sec
+TI LED driver initialized [major=254]
+Serial: 8250/16550 driver $Revision: 1.90 $ 2 ports, IRQ sharing disabled
+serial8250: ttyS0 at MMIO map 0x8610f03 mem 0xd8610f03 (irq = 8) is a TI 16550A
+serial8250: ttyS1 at MMIO map 0x8610e03 mem 0xd8610e03 (irq = 7) is a TI 16550A
+loop: loaded (max 8 devices)
+Loading cpgmac driver for puma5
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+TI CPGMAC_F Linux DDA version 0.1 - CPGMAC_F DDC version 0.2
+Cpmac: Installed 1 instances.
+i2c /dev entries driver
+Serial Flash [Bus:0 CS:0] : s25fl064a 8192KB, 128 sectors each  64KB 
+8 cmdlinepart partitions found on MTD device spansion
+partitions[0] = {.name = U-Boot, .offset = 0x00000000,.size = 0x00020000 (128K) }
+partitions[1] = {.name = env1, .offset = 0x00020000,.size = 0x00010000 (64K) }
+partitions[2] = {.name = env2, .offset = 0x00030000,.size = 0x00010000 (64K) }
+partitions[3] = {.name = UBFI1, .offset = 0x00040000,.size = 0x003b0000 (3776K) }
+partitions[4] = {.name = UBFI2, .offset = 0x003f0000,.size = 0x003b0000 (3776K) }
+partitions[5] = {.name = Kernel, .offset = 0x00041cbc,.size = 0x000bdf44 (759K) }
+partitions[6] = {.name = RootFileSystem, .offset = 0x000ffc00,.size = 0x0023e000 (2296K) }
+partitions[7] = {.name = nvram, .offset = 0x007b0000,.size = 0x00050000 (320K) }
+Creating 8 MTD partitions on "spansion":
+0x00000000-0x00020000 : "U-Boot"
+0x00020000-0x00030000 : "env1"
+0x00030000-0x00040000 : "env2"
+0x00040000-0x003f0000 : "UBFI1"
+0x003f0000-0x007a0000 : "UBFI2"
+0x00041cbc-0x000ffc00 : "Kernel"
+0x000ffc00-0x0033dc00 : "RootFileSystem"
+0x007b0000-0x00800000 : "nvram"
+Serial Flash [Bus:0 CS:1] : No device found
+ti_spi.0: AVALANCHE SPI Controller driver at 0xd8612500           (irq = 0)
+ti_codec_spi.0: TI Codec SPI Controller driver at 0xd86040c8           (irq = 0)
+musb_hdrc: version 6.0, cppi-dma, peripheral, debug=0
+VBUS off(0)-GPIO14(HIGH)
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+musb_hdrc: USB Peripheral mode controller at d3300000 using DMA, IRQ 24
+TCP bic registered
+Initializing XFRM netlink socket
+NET: Registered protocol family 1
+NET: Registered protocol family 10
+IPv6 over IPv4 tunneling driver
+NET: Registered protocol family 17
+NET: Registered protocol family 15
+VFS: Mounted root (squashfs filesystem) readonly.
+Freeing init memory: 80K
+init started: BusyBox v1.15.2 (2014-03-06 15:17:09 IST)
+starting pid 122, tty '/dev/tts/0': '/etc/init.d/rcS > /dev/console 2> /dev/console'
+
+
+========================================================
+TI DSDK release 1.0.6.14
+Build date: Thursday, March 06 2014, 15:26:38
+Copyright (c) 2006 - 2010 Texas Instruments Incorporated
+========================================================
+
+
+websrv: started (log: /var/tmp/websrv.log)
+EMIF Controller and DDR PHY in Sync
+Using DOCSIS Initialization process parameters: -us_channels 4
+
+Please press Enter to activate this console. pcd: Starting TI Process Control Daemon.
+pcd: Loaded 54 rules.
+pcd: Initialization complete.
+pcd: Starting process /usr/sbin/watchdog_rt (Rule SYSTEM_WATCHDOG).
+TI Watchdog-RT daemon started <kick interval = 10 seconds>
+pcd: Starting process /usr/sbin/logger (Rule SYSTEM_LOGGER).
+pcd: Rule SYSTEM_WATCHDOG: Success (Process /usr/sbin/watchdog_rt (168)).
+pcd: Rule SYSTEM_LOGGER: Success (Process /usr/sbin/logger (169)).
+pcd: Starting process /usr/sbin/gptimer (Rule SYSTEM_GPTIMER).
+pcd: Starting process /usr/sbin/gim (Rule SYSTEM_GIM).
+pcd: Rule SYSTEM_GIM: Success (Process /usr/sbin/gim (171)).
+pcd: Rule SYSTEM_GPTIMER: Success (Process /usr/sbin/gptimer (170)).
+pcd: Rule SYSTEM_LASTRULE: Success.
+pcd: Starting process echo (Rule DOCSIS_APPRUN).
+pcd: Rule DOCSIS_APPRUN: Success (Process echo (173)).
+pcd: Starting process /usr/sbin/docsis_init_once (Rule DOCSIS_INITONCE).
+TI Logger: Init complete
+[INFO] [COMMON_COMPONENTS.GPTIMER(pid=170)]: Initialized successfully, timer tick 50ms
+[INFO] [COMMON_COMPONENTS.GIM(pid=171)]: GIM initializing...
+[INFO] [COMMON_COMPONENTS.GIM(pid=171)]: GIM initialization complete. GIM_MODULE=3086
+[INFO] [DOCSIS.PROD_DB(pid=174)]: Restoring motorola platform DB from NVRAM ... SUCCESS
+[ERROR] [DOCSIS.ESAFE(pid=174)]: Cannot read file: /proc/net/dbrctl/esafe_config
+[INFO] [DOCSIS.PROD_DB(pid=174)]: Restoring motorola NVRAM DB from NVRAM ... SUCCESS
+[INFO] [DOCSIS.PROD_DB(pid=174)]: Restoring motorola platform DB from NVRAM ... SUCCESS
+[INFO] [DOCSIS.INIT(pid=174)]: Using NV IpProvMode 4
+[INFO] [DOCSIS.DOCSISCFG_DB(pid=174)]: IpProvisMode=0
+pcd: Setting low priority for softirq-net-rx task.
+pcd: Rule DOCSIS_INITONCE: Success (Process /usr/sbin/docsis_init_once (174)).
+pcd: Starting process insmod (Rule DOCSIS_HALVLYNQ).
+pcd: Starting process /usr/sbin/cm_status (Rule DOCSIS_CMSTATUS).
+pcd: Rule DOCSIS_HALVLYNQ: Success (Process insmod (181)).
+pcd: Starting process insmod (Rule DOCSIS_SOCIFDRV).
+pcd: Rule DOCSIS_CMSTATUS: Success (Process /usr/sbin/cm_status (182)).
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+RX Init CPPI: open free descriptor queue
+RX Init CPPI: allocate descriptors
+init_cppi_rx: Allocate descriptors to the embedded free queues
+RX Init CPPI: Fill free discriptor queue
+RX Init CPPI: Set DMA channel
+init_cppi_rx: Call PAL_cppi4RxChOpen channel=12, REF_CNT=1 BUF COUNT=512
+RX Init CPPI: Init accumulator
+RX Init RX CPPI pass
+TX Init CPPI: open free descriptor queue
+TX Init CPPI: allocate descriptors
+init_cppi_tx: Allocate descriptors to the embedded free queues
+TX Init CPPI: Fill free discriptor queue
+TX Init CPPI: Create CPGMAC TX handler
+TX Init CPPI: open mpeg TX channel
+TX Init CPPI pass
+WQ Init CPPI: open queue descriptor queue
+WQ Init pass
+MPEG driver initialization complete.
+pcd: Rule DOCSIS_SOCIFDRV: Success (Process insmod (184)).
+pcd: Starting process mknod (Rule DOCSIS_MKNODSOCIFDRV).
+pcd: Starting process insmod (Rule DOCSIS_BRIDGE).
+pcd: Rule DOCSIS_MKNODSOCIFDRV: Success (Process mknod (187)).
+pcd: Starting process insmod (Rule DOCSIS_MNG).
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+ PAL_cppi4Init : Object Address is 0x8022607C 
+ Entered HAL_DocsisCppiInit 
+ PAL_cppi4Init : domain is 1, cfg ptr is 0x7F01351C 
+ PAL_cppi4Init : Object Address is 0x8022795C 
+ PAL_cppi4Init : Before MEM Test 
+ PAL_cppi4Init : Before QMGR Init 
+ PAL_cppi4Init : QMGR [0] Init ... 
+ PAL_cppi4Init : QMGR [1] Init ... 
+Off chip memory allocated: 32768
+QMgr Init: buffer after alignment: 81118000
+PAL_cppi4BufPoolDirectInit : Pool[ 0] is at 0x01040000 of 0x00008000 size
+pcd: Rule DOCSIS_MNG: Success (Process insmod (189)).
+pcd: Starting process mknod (Rule DOCSIS_MKNODMNG).
+pcd: Starting process insmod (Rule DOCSIS_KINTR).
+Dbridge MDF control init done
+pcd: Rule DOCSIS_BRIDGE: Success (Process insmod (188)).
+pcd: Starting process insmod (Rule DOCSIS_CNI).
+pcd: Rule DOCSIS_MKNODMNG: Success (Process mknod (191)).
+pcd: Starting process insmod (Rule DOCSIS_FILTERCLASS).
+ PAL_cppi4Init : domain is 0, cfg ptr is 0x00000000 
+pcd: Rule DOCSIS PAL_cppi4Init : Object Address is 0x8022607C 
+_CNI: Success (Process insmod (194)).
+pcd: Rule DOCSIS_KINTR: Success (Process insmod (192)).
+pcd: Starting process /usr/sbin/hal_event_mbox (Rule DOCSIS_HALEVENTMBOX).
+pcd: Starting process /usr/sbin/hal_cmd_mbox (Rule DOCSIS_HALCMDMBOX).
+pcd: Rule DOCSIS_FILTERCLASS: Success (Process insmod (195)).
+pcd: Starting process /bin/sh (Rule DOCSIS_FCDEV).
+pcd: Rule DOCSIS_HALEVENTMBOX: Success (Process /usr/sbin/hal_event_mbox (209)).
+pcd: Rule DOCSIS_FCDEV: Success (Process /bin/sh (212)).
+pcd: Rule DOCSIS_HALCMDMBOX: Success (Process /usr/sbin/hal_cmd_mbox (210)).
+pcd: Starting process /usr/sbin/mlx (Rule DOCSIS_MLX).
+pcd: Starting process /usr/sbin/dbridge_init (Rule DOCSIS_DBRIDGEINIT).
+pcd: Rule DOCSIS_MLX: Success (Process /usr/sbin/mlx (218)).
+pcd: Starting process /usr/sbin/hal_tuner_mgr (Rule DOCSIS_HALTUNERMGR).
+Dbridge Init SUCSESS
+Autoconfiguration disabled for br0
+Autoconfiguration disabled for lbr0
+Autoconfiguration disabled for lan0
+Autoconfiguration disabled for wan0
+Autoconfiguration disabled for cni0
+pcd: Rule DOCSIS_DBRIDGEINIT: Success (Process /usr/sbin/dbridge_init (226)).
+pcd: Rule DOCSIS_HALTUNERMGR: Success (Process /usr/sbin/hal_tuner_mgr (227)).
+pcd: Starting process /bin/sh (Rule DOCSIS_DBRIDGEMDFINIT).
+pcd: Starting process /bin/sh (Rule DOCSIS_DBRIDGEL2VPNDSI).
+info, udhcp server (v0.9.7) started
+error, Unable to open /var/lib/misc/udhcpd00.host for reading
+error, Unable to open /var/lib/misc/udhcpd01.host for reading
+error, Unable to open /var/lib/misc/udhcpd02.host for reading
+error, Unable to open /var/lib/misc/udhcpd03.host for reading
+info, interface: lan0, start : c0a8640a end : c0a8643f
+
+pcd: Rule DOCSIS_DBRIDGEMDFINIT: Success (Process /bin/sh (237)).
+pcd: Starting process insmod (Rule DOCSIS_PP).
+pcd: Rule DOCSIS_DBRIDGEL2VPNDSI: Success (Process /bin/sh (238)).
+Create DOCSIS Packet Processor counters char device done
+Init Docsis Packet Processor counters DB done.
+DOCSIS Packet Processor counters control init done
+DOCSIS Packet Processor psm control init done
+Create DOCSIS Packet Processor tunnel char device done
+DOCSIS Packet Processor tunnel control init done
+DOCSIS Packet Processor control init done
+pcd: Rule DOCSIS_PP: Success (Process insmod (248)).
+pcd: Starting process /bin/sh (Rule DOCSIS_PPDEV).
+pcd: Starting process /usr/sbin/ledd (Rule DOCSIS_LED).
+pcd: Rule DOCSIS_HALREADY: Success.
+pcd: Rule DOCSIS_LED: Success (Process /usr/sbin/ledd (253)).
+pcd: Starting process /usr/sbin/snmp_agent_cm (Rule DOCSIS_SNMPAGENT).
+pcd: Starting process /usr/sbin/qos_dsx_sm (Rule DOCSIS_QOSDSXSM).
+pcd: Starting process /usr/sbin/dispatcher (Rule DOCSIS_DISPATCHER).
+netlink_open: initialized fd 6
+pcd: Starting process /usr/sbin/bpi_auth (Rule DOCSIS_BPIAUTH).
+pcd: Rule DOCSIS_DISPATCHER: Success (Process /usr/sbin/dispatcher (256)).
+pcd: Starting process /usr/sbin/docsis_mac_driver (Rule DOCSIS_MACDRIVER).
+pcd: Rule DOCSIS_PPDEV: Success (Process /bin/sh (251)).
+pcd: Rule DOCSIS_BPIAUTH: Success (Process /usr/sbin/bpi_auth (257)).
+pcd: Starting process /usr/sbin/bpi_tek (Rule DOCSIS_BPITEK).
+pcd: Starting process /usr/sbin/bpi_sa_map (Rule DOCSIS_BPISAMAP).
+pcd: Rule DOCSIS_QOSDSXSM: Success (Process /usr/sbin/qos_dsx_sm (255)).
+pcd: Starting process /usr/sbin/downstream_manager (Rule DOCSIS_DSMNGR4).
+pcd: Rule DOCSIS_BPISAMAP: Success (Process /usr/sbin/bpi_sa_map (269)).
+pcd: Starting process /usr/sbin/downstream_manager (Rule DOCSIS_DSMNGR3).
+pcd: Starting process /usr/sbin/downstream_manager (Rule DOCSIS_DSMNGR2).
+pcd: Starting process /usr/sbin/downstream_manager (Rule DOCSIS_DSMNGR1).
+pcd: Rule DOCSIS_BPITEK: Success (Process /usr/sbin/bpi_tek (268)).
+[INFO] [DOCSIS.SNMP(pid=254)]: MotPrivateMibsInit: Cache = 0 813000 825000 573000 579000.
+[INFO] [DOCSIS.SNMP(pid=254)]: MotPrivateMibsInit: Head = 1, Tail = 0, Cached Frequencies num = 4
+rm: cannot remove '/var/tmp/vendorSwServer': No such file or directory
+rm: cannot remove '/var/tmp/vendorSwFilename': No such file or directory
+pcd: Rule DOCSIS_DSMNGR2: Success (Process /usr/sbin/downstream_manager (272)).
+rm: cannot remove '/var/tmp/vendorCVC': No such file or directory
+pcd: Rule DOCSIS_DSMNGR1: Success (Process /usr/sbin/downstream_manager (274)).
+SNMPA_CreateSocketEntry : type 0, addr = 0, port = 0, ifname = /var/tmp/cm_snmp_ctrl List = (nil)
+Cntl Entry created
+pcd: Rule DOCSIS_DSMNGR3: Success (Process /usr/sbin/downstream_manager (271)).
+pcd: Rule DOCSIS_DSMNGR4: Success (Process /usr/sbin/downstream_manager (270)).
+[INFO] [DOCSIS.HAL(pid=258)]:  PGA enable. AMP_OFF - Normal
+pcd: Starting process /usr/sbin/upstream_manager (Rule DOCSIS_USMNGR1).
+pcd: Starting process /usr/sbin/upstream_manager (Rule DOCSIS_USMNGR2).
+pcd: Starting process /usr/sbin/upstream_manager (Rule DOCSIS_USMNGR3).
+pcd: Starting process /usr/sbin/upstream_manager (Rule DOCSIS_USMNGR4).
+pcd: Rule DOCSIS_USMNGR2: Success (Process /usr/sbin/upstream_manager (282)).
+pcd: Rule DOCSIS_USMNGR3: Success (Process /usr/sbin/upstream_manager (283)).
+pcd: Rule DOCSIS_USMNGR4: Success (Process /usr/sbin/upstream_manager (284)).
+pcd: Rule DOCSIS_USMNGR1: Success (Process /usr/sbin/upstream_manager (281)).
+pcd: Rule DOCSIS_MACDRIVER: Success (Process /usr/sbin/docsis_mac_driver (258)).
+SNMPA_CreateSocketEntry : type 1, addr = c0a86401, port = 161, ifname = lan0 List = 0x66698
+SNMPA_CreateSocketEntry : type 1, addr = c0a86401, port = 162, ifname = lan0 List = 0x66698
+pcd: Rule DOCSIS_SNMPAGENT: Success (Process /usr/sbin/snmp_agent_cm (254)).
+pcd: Starting process /usr/sbin/eventmgr_cm (Rule DOCSIS_EVENTMNGR).
+[INFO] [COMMON_COMPONENTS.EVENT_MNGR(pid=285)]: Control socket created successfully
+[INIT] [COMMON_COMPONENTS.EVENT_MNGR(pid=285)]: Init successfully
+[INFO] [COMMON_COMPONENTS.EVENT_MNGR(pid=285)]: Opening SNMP service
+[INFO] [COMMON_COMPONENTS.EVENT_MNGR(pid=285)]: Starting main loop
+pcd: Rule DOCSIS_EVENTMNGR: Success (Process /usr/sbin/eventmgr_cm (285)).
+pcd: Starting process /usr/sbin/docsis_mac_manager (Rule DOCSIS_MACMANAGER).
+FcUtils_AddSysInterface: Failed to get net device struct for 
+pcd: Rule DOCSIS_MACMANAGER: Success (Process /usr/sbin/docsis_mac_manager (286)).
+pcd: Starting process /usr/sbin/ti_webserver (Rule MOTO_WEB).
+pcd: Starting process /usr/sbin/factd (Rule MOTO_FACTD).
+pcd: Rule MOTO_FACTD: Success (Process /usr/sbin/factd (289)).
+pcd: Rule MOTO_WEB: Success (Process /usr/sbin/ti_webserver (288)).
+pcd: Rule DOCSIS_LASTRULE: Success.
+[WARNING] [DOCSIS.ESAFE(pid=286)]: Cannot find device "" in file: /proc/net/dbrctl/esafe_config
+[INFO] [DOCSIS.CHM(pid=258)]: Init 4 DOCSIS DS channels
+[INFO] [DOCSIS.CHM(pid=258)]: Init 4 US channels
+[INFO] [DOCSIS.DS(pid=270)]: DSM [4] set to idle
+[INFO] [DOCSIS.DS(pid=271)]: DSM [3] set to idle
+[INFO] [DOCSIS.DS(pid=272)]: DSM [2] set to idle
+[INFO] [DOCSIS.DS(pid=274)]: DSM [1] set to idle
+[INFO] [DOCSIS.FREQ_SCAN(pid=258)]: 
+
+... 之后是 DOCSIS 下游扫描循环（没有接 CMTS，属正常），已省略 ...

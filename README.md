@@ -10,7 +10,7 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[analysis/SB6120-研究报告.md](analysis/SB6120-研究报告.md)** | 总报告：平台确认、flash 分区、UBFI 封装、内核、SquashFS 3.1 解包、`/nvram`、可行性与四条实操路线 |
 | **[docs/hardware.md](docs/hardware.md)** | **硬件资料汇编**：BOM、串口/SPI flash 引脚与测试点、JTAG、地址空间、**内存升级（→64/128 MB）**、**Flash 升级（→16/32 MB，含 U-Boot 支持的型号表）**、外设能力边界、官方/社区资料索引 |
 | **[docs/webui-port.md](docs/webui-port.md)** | 把 `uboot-qsdk12.5-build`（uBootKit）的 Web 救援界面搬到本机的可行性：U-Boot 内不可行、Linux 侧用 `ti_webserver` + CGI 完全可行，含接口对照表与工作量 |
-| **[docs/固件说明-编程器版.md](docs/固件说明-编程器版.md)** | **可烧录的 8 MB 编程器固件**：改了什么、怎么烧（flashrom/USBJTAG NT）、第一次上电预期、失败回滚、如何自己重建 |
+| **[docs/固件说明-编程器版.md](docs/固件说明-编程器版.md)** | **可烧录的 8 MB 编程器固件**（**已真机启动验证**：rootfs 挂载成功、`websrv` 起来）：改了什么、怎么烧（flashrom/USBJTAG NT）、`bootcmd` 里的 TFTP 恢复钩子、失败回滚、如何自己重建 |
 | **[docs/uboot-烧录步骤.md](docs/uboot-烧录步骤.md)** | **不用拆焊**：先查清本机 U-Boot **没有**中断点（反汇编证据）；镜像里的 `bootcmd` 装了 TFTP 恢复钩子（上电先试 `recovery.scr`，拿到完整命令权限），没钩子时用 SOIC-16 测试夹在线写；含校验/回滚/排错 |
 | **[device/README.md](device/README.md)** | **已实现**的 Linux 侧 Web 控制台 + `sbflash` 工具（校验/写入/备份/环境变量/网页 API） |
 | **[docs/使用指南.md](docs/使用指南.md)** | 端到端操作手册：备份 → 解包 → 改 rootfs → 重打包 → 刷入 → 回滚 → 装 Web 控制台 |
@@ -21,6 +21,7 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[tools/emu_sbflash.py](tools/emu_sbflash.py)** | 用 Unicorn 在 PC 上跑 ARM 大端二进制（无硬件也能测 `sbflash`） |
 | **[docs/kernel.md](docs/kernel.md)** | 内核能不能换：为什么"只能用原厂内核"是过强的说法、TG862 提供的 Puma5 BSP、换内核的收益与代价 |
 | [analysis/bootscript.txt](analysis/bootscript.txt) | UBFI 里那份 7208 字节 U-Boot 启动脚本原文 |
+| [analysis/真机启动日志-1.0.6.15.txt](analysis/真机启动日志-1.0.6.15.txt) | 烧写新镜像后第一次上电的完整串口日志（含 `Link TIMEOUT.` → 挂 rootfs → `websrv: started`） |
 | [analysis/rootfs-1.0.6.14-filelist.txt](analysis/rootfs-1.0.6.14-filelist.txt) | 根文件系统完整清单 |
 | [analysis/rootfs-diff-1.0.6.12-vs-1.0.6.14.txt](analysis/rootfs-diff-1.0.6.12-vs-1.0.6.14.txt) | 两份固件逐文件差异（25 个文件，全是 DOCSIS 栈/CLI/SNMP） |
 
