@@ -8,6 +8,8 @@
 #   /cgi-bin/sbdiag?mods   已加载模块
 #   /cgi-bin/sbdiag?web    web server 状态与日志
 #   /cgi-bin/sbdiag?telnet-on / ?telnet-off   远程终端开关
+#   /cgi-bin/sbdiag?recover  读 U-Boot 环境变量 FORCE_RECOVERY
+#   /cgi-bin/sbdiag?recover-on / ?recover-off 置 1 / 0（/usr/sbin/setenv 写环境区）
 #   /cgi-bin/sbdiag?all    以上全跑一遍
 #
 # 设备没有 sed/awk/head/tail/wc/printf，这里只用 cat/grep/cut/echo/ps 和 shell 内建。
@@ -103,6 +105,37 @@ t_off() {
     echo "telnetd 已停止"
 }
 
+d_recover() {
+    echo "===== U-Boot 环境变量 FORCE_RECOVERY ====="
+    if [ -x /usr/sbin/printenv ]; then
+        /usr/sbin/printenv FORCE_RECOVERY 2>&1
+        echo
+        /usr/sbin/printenv bootdelay 2>&1
+    else
+        echo "(镜像里没有 /usr/sbin/printenv)"
+    fi
+    echo
+    echo "1 = 下次上电先用 TFTP 找 recovery.scr；0 = 正常直接启动。"
+    echo "两个 UBFI 槽都坏时，U-Boot 会自动试 TFTP，跟这个开关无关。"
+    echo "链路不通时 U-Boot 会先等约 33 秒，开之前最好确认网线接在 192.168.100.2 那台机器上。"
+}
+
+r_set() {
+    echo "===== 写入 U-Boot 环境：FORCE_RECOVERY=$1 ====="
+    if [ ! -x /usr/sbin/setenv ]; then
+        echo "(镜像里没有 /usr/sbin/setenv，无法写入)"
+        return 1
+    fi
+    /usr/sbin/setenv FORCE_RECOVERY "$1" 2>&1
+    echo "===== 读回 ====="
+    /usr/sbin/printenv FORCE_RECOVERY 2>&1
+    if [ "$1" = "1" ]; then
+        echo
+        echo "已置 1：下电再上电，U-Boot 会先试 TFTP 取 recovery.scr。"
+        echo "recovery.scr 执行完会自动把这个变量清回 0。"
+    fi
+}
+
 case "$q" in
   mem) d_mem ;;
   cpu) d_cpu ;;
@@ -113,6 +146,9 @@ case "$q" in
   telnet) d_telnet ;;
   telnet-on) t_on ;;
   telnet-off) t_off ;;
+  recover) d_recover ;;
+  recover-on) r_set 1 ;;
+  recover-off) r_set 0 ;;
   all)
       d_mem; echo; d_net; echo; d_mods; echo; d_web; echo; d_ps
       ;;
@@ -120,6 +156,7 @@ case "$q" in
       echo "诊断项目（把 ?xxx 拼到地址后面）："
       echo "  mem  cpu  net  ps  mods  web  telnet  all"
       echo "  telnet-on / telnet-off  开启/关闭 2323 端口的 telnet"
+      echo "  recover / recover-on / recover-off  U-Boot TFTP 恢复开关"
       ;;
 esac
 exit 0
