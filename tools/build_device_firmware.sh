@@ -86,57 +86,15 @@ mark = b"# If startup is disabled, run the watchdog manually"
 # --- 真正的静音点：rcS 自己（它是所有 DSDK 守护进程的 stdout 祖先）-------------
 # --- r6: 进度标记。串口是“网页打不开”时唯一还能用的通道，rcS 每走几步就往
 # /dev/console 写一行 [rcS] N: xxx；真正的静音放在我们这一块的末尾。
-marks = [
-    (b'mount -n /proc\n',
-     b'mount -n /proc\necho "[rcS] 1: /proc mounted" > /dev/console\n'),
-    (b'(cd /; tar xf var.tar)\n',
-     b'(cd /; tar xf var.tar)\necho "[rcS] 2: /dev,/var mounted + var.tar unpacked" > /dev/console\n'),
-    (b'udevstart\n',
-     b'udevstart\necho "[rcS] 3: udevstart done" > /dev/console\n'),
-    (b"# Setup hostname\n",
-     b'echo "[rcS] 4: nvram + hostname done" > /dev/console\n# Setup hostname\n'),
-]
-if b"[rcS] 1:" not in s:
-    for _a, _b in marks:
-        if _a not in s:
-            raise SystemExit("rcS: marker anchor not found: %r" % _a)
-        s = s.replace(_a, _b, 1)
-    open(p, "wb").write(s)
-    print("   rcS: 进度标记 1..4 已插入")
-else:
-    print("   rcS: markers already present")
-
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
-         b"echo \"[rcS] 5: block start\" > /dev/console\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
-         b"echo \"[rcS] 6: dirs ok\" > /dev/console\n"
-         # websrv 放在最前面：只要 rcS 走到这里，网页就能起来
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
          b"fi\n"
-         b"echo \"[rcS] 7: websrv start returned\" > /dev/console\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
-         b"fi\n"
-         b"echo \"[rcS] 8: logcap bg\" > /dev/console\n"
-         # mtd 节点和 messages 文件都是"锦上添花"，一律放后台：
-         # 即使它们卡住/失败，也不能拖住 rcS（rcS 停 = 没人喂看门狗 = 42 秒复位）
-         b"( i=0; while [ $i -le 7 ]; do\n"
-         b"    [ -e /dev/mtd$i ] || mknod /dev/mtd$i c 90 $((i*2))\n"
-         b"    [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n"
-         b"    i=$((i+1))\n"
-         b"  done ) >/dev/console 2>&1 &\n"
-         b"( [ -f /var/log/messages ] || echo -n \"\" > /var/log/messages ) &\n"
-         b"echo \"[rcS] 9: mtd/messages forked\" > /dev/console\n"
-         b"if [ -x /usr/sbin/sbflash ]; then\n"
-         b"    timeout 3 /usr/sbin/sbflash tty set > /dev/console 2>&1\n"
-         b"fi\n"
-         b"echo \"[rcS] 10: tty setup done\" > /dev/console\n"
-         b"( sleep 45; echo 4 > /proc/sys/kernel/printk ) &\n"
-         # 最后才静音：此后 rcS -> runall -> pcd -> DSDK 守护进程全写 /dev/null
-         b"echo \"[rcS] 11: daemons silenced, console quiet from here\" > /dev/console\n"
-         b"if [ -c /dev/null ]; then exec >/dev/null 2>&1; fi\n\n")
+         b"fi\n\n")
 
 if b"SB6120 web console" not in s:
     i = s.find(mark)
@@ -167,11 +125,15 @@ if bad in s:
     # 无网页、42 秒后被看门狗复位。恢复原厂写法，改在 rcS 内部静音。
     s = s.replace(bad, a)
     print("   inittab: sysinit 行恢复 /dev/console（r4 的 /dev/null 导致 rcS 没启动）")
-if c in s:
-    s = s.replace(c, d)
-    print("   inittab: askfirst -> respawn:-/bin/sh")
-if d not in s:
-    raise SystemExit("inittab: respawn line not found")
+# r8: 暂时保持原厂的 askfirst（r3 只用原厂 inittab 就一切正常；respawn 会抢在 rcS
+# 前面把 tts/0 变成前台进程组，rcS 之后的写控制台有可能被 SIGTTOU 停住）。
+if d in s and c not in s:
+    s = s.replace(d, c)
+    print("   inittab: respawn -> 恢复 askfirst:-/bin/sh")
+elif c in s:
+    print("   inittab: askfirst 保持原样")
+else:
+    raise SystemExit("inittab: console shell line not found")
 open(p, "wb").write(s)
 
 # --- system.pcd: TI logger 默认把日志写到 /dev/console（串口刷屏源头）------

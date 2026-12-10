@@ -84,7 +84,7 @@ case "$1" in
             start_server
         fi
         # 串口控制台自愈：有的 DSDK 组件会把 ttyS0 留在 raw 模式（不回显、不按行交付）
-        [ -x /usr/sbin/sbflash ] && [ -c /dev/tts/0 ] && /usr/sbin/sbflash tty set >> "$LOG" 2>&1
+        [ -x /usr/sbin/sbflash ] && [ -c /dev/tts/0 ] && timeout 3 /usr/sbin/sbflash tty set >> "$LOG" 2>&1
     done
     ;;
   status)
