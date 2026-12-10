@@ -179,3 +179,13 @@ r3 还顺手治了两件事：**默认文档名是 `index.htm`**（原厂 `/mot/
 - `sbflash tty [set]`：读写 `/dev/tts/0` 的 termios。raw 模式下串口"能看不能输"（不回显、不成行），
   rcS 和 websrv 的 30 秒循环都会 `sbflash tty set` 把它修回来；`/cgi-bin/diag` 会打印当前
   `echo=/icanon=/icrnl=`，用来区分"终端模式问题"和"RX 线没接"。
+
+### 7.3 r7 追加（最重要的一条 shell 教训）
+
+- **`:` / `exec` 这类 special builtin 的重定向失败，会让非交互 shell 直接退出**，几乎没有输出。
+  `[ -f x ] || : > x` 看起来无害，失败时却是"静默自杀"。实测：`dash -c ': > /nonexistent/x; echo alive'`
+  连 `alive` 都不会打印。设备端脚本要么用 `echo … >`（普通内建，失败不致命），要么整条丢进 `( … ) &`。
+- **rcS 死在半路 = 看门狗 42 秒复位 + 网页打不开**。所以 rcS 关键路径上只能放已验证的东西，
+  其余（mknod、建日志文件、termios…）一律后台执行或加 `timeout`。
+- `/dev/console` 在 init 阶段可用（内核按 `console.dev` 建节点），`/dev/null` 只有等 rcS 里
+  `udevstart` 之后才有 —— 所以 `exec >/dev/null` 之前必须 `[ -c /dev/null ]`。

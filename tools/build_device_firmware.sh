@@ -107,37 +107,37 @@ else:
     print("   rcS: markers already present")
 
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
-         b"echo \"[rcS] 5: our block start\" > /dev/console\n"
+         b"echo \"[rcS] 5: block start\" > /dev/console\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
-         b"[ -f /var/log/messages ] || : > /var/log/messages\n"
-         # udev of this rootfs only renames ttys; the mtd char nodes never appear,
-         # so sbflash (env/backup/flash) had nothing to open.  MTD char = 90,2N;
-         # mtdblock = 31,N.
-         b"i=0; while [ $i -le 7 ]; do\n"
-         b"  [ -e /dev/mtd$i ] || mknod /dev/mtd$i c 90 $((i*2))\n"
-         b"  [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n"
-         b"  i=$((i+1))\n"
-         b"done\n"
-         b"echo \"[rcS] 6: mtd nodes ok\" > /dev/console\n"
+         b"echo \"[rcS] 6: dirs ok\" > /dev/console\n"
+         # websrv 放在最前面：只要 rcS 走到这里，网页就能起来
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
          b"fi\n"
-         b"echo \"[rcS] 7: websrv started\" > /dev/console\n"
+         b"echo \"[rcS] 7: websrv start returned\" > /dev/console\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
          b"fi\n"
-         # 串口终端模式（echo + canonical + ICRNL）。timeout 兜底：万一 open() 卡住等载波，
-         # 也不能把 rcS 拖死（rcS 死 = 没人喂看门狗 = 42 秒复位）。
+         b"echo \"[rcS] 8: logcap bg\" > /dev/console\n"
+         # mtd 节点和 messages 文件都是"锦上添花"，一律放后台：
+         # 即使它们卡住/失败，也不能拖住 rcS（rcS 停 = 没人喂看门狗 = 42 秒复位）
+         b"( i=0; while [ $i -le 7 ]; do\n"
+         b"    [ -e /dev/mtd$i ] || mknod /dev/mtd$i c 90 $((i*2))\n"
+         b"    [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n"
+         b"    i=$((i+1))\n"
+         b"  done ) >/dev/console 2>&1 &\n"
+         b"( [ -f /var/log/messages ] || echo -n \"\" > /var/log/messages ) &\n"
+         b"echo \"[rcS] 9: mtd/messages forked\" > /dev/console\n"
          b"if [ -x /usr/sbin/sbflash ]; then\n"
-         b"    echo \"[rcS] 8: tty setup ...\" > /dev/console\n"
          b"    timeout 3 /usr/sbin/sbflash tty set > /dev/console 2>&1\n"
-         b"    echo \"[rcS] 9: tty setup done\" > /dev/console\n"
          b"fi\n"
+         b"echo \"[rcS] 10: tty setup done\" > /dev/console\n"
          b"( sleep 45; echo 4 > /proc/sys/kernel/printk ) &\n"
          # 最后才静音：此后 rcS -> runall -> pcd -> DSDK 守护进程全写 /dev/null
-         b"echo \"[rcS] 10: daemons silenced, console quiet from here\" > /dev/console\n"
-         b"exec >/dev/null 2>&1\n\n")
+         b"echo \"[rcS] 11: daemons silenced, console quiet from here\" > /dev/console\n"
+         b"if [ -c /dev/null ]; then exec >/dev/null 2>&1; fi\n\n")
+
 if b"SB6120 web console" not in s:
     i = s.find(mark)
     if i < 0:
