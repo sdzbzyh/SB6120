@@ -1,26 +1,27 @@
 #!/bin/sh
 # SB6120 web console: serve /www on port 80 with the factory CGI container.
 #
-# Why the takeover is done this way (learned on hardware, 2026-12-10):
-#   the factory server is started by pcd from /etc/scripts/docsis.pcd
-#   (RULE = MOTO_WEB, `-d /mot/web`, DAEMON = YES) with
-#   START_COND = RULE_COMPLETED,DOCSIS_MACMANAGER -- i.e. *long after* rcS has
-#   already started us.  pcd respawns it, so "kill it and start ours" from rcS
-#   is a race we lose: the browser keeps getting the Motorola UI.
-#   The durable fix is in the image: that rule is set to ACTIVE = NO, and this
-#   script additionally kills any leftover instance and verifies its own child.
-#
-# Logs go to /var/tmp/websrv.log, which the web console shows on its Logs tab
-# and /cgi-bin/diag dumps.
-LOG=/var/tmp/websrv.log
+# Hardware lessons baked in (see device/README.md section 7):
+#  * the factory server is started by pcd (RULE = MOTO_WEB, -d /mot/web,
+#    DAEMON = YES) and gets respawned, so "kill it and start ours" is a race we
+#    lose -> that rule is ACTIVE = NO in the image.
+#  * /proc/<pid>/cmdline is NUL separated and a shell command substitution stops
+#    at the first NUL, so `$(tr '\0' ' ' < cmdline)` yields only argv[0] (and
+#    this busybox has no tr at all). Use grep -a, which is binary safe.
+#  * this rootfs has NO sed/awk/tail/head/wc/tr/mv/sort/killall: scripts here may
+#    only use cat chmod cp rm mkdir sleep ps grep cut kill date ls stat + shell
+#    builtins. That is why the old `tail -n 40 /var/tmp/websrv.log` printed
+#    "(no ...)" even though the file existed.
+#  * the console's default document is index.htm (that is what /mot/web ships),
+#    so /www carries both index.htm and index.html.
+LOG=/var/log/websrv.log
 PID=/var/run/webconsole.pid
 
-# every process whose cmdline mentions ti_webserver
+mkdir -p /var/log /var/run 2>/dev/null
+
 find_servers() {
     for d in /proc/[0-9]*; do
-        case "$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" in
-            *ti_webserver*) echo "${d#/proc/}" ;;
-        esac
+        grep -qa ti_webserver "$d/cmdline" 2>/dev/null && echo "${d#/proc/}"
     done
 }
 
@@ -32,19 +33,20 @@ kill_servers() {
 }
 
 alive() {
+    if [ -f "$PID" ]; then
+        kill -0 "$(cat "$PID" 2>/dev/null)" 2>/dev/null && return 0
+    fi
     for d in /proc/[0-9]*; do
-        case "$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" in
-            *ti_webserver*"-d /www"*) return 0 ;;
-        esac
+        grep -qa ti_webserver "$d/cmdline" 2>/dev/null && return 0
     done
     return 1
 }
 
 listening() {
-    # :0050 = port 80 in /proc/net/tcp (state 0A = LISTEN)
+    # :0050 = port 80 in /proc/net/tcp, state 0A = LISTEN
     while read -r line; do
         case "$line" in
-            *":0050 "*) case "$line" in *" 0A "*) return 0 ;; esac ;;
+            *":0050 "*" 0A "*) return 0 ;;
         esac
     done < /proc/net/tcp
     return 1
@@ -56,7 +58,7 @@ start_server() {
     echo $! > "$PID"
     sleep 2
     {
-        echo "---- $(date) start pid=$(cat $PID 2>/dev/null) ----"
+        echo "---- $(date) start pid=$(cat "$PID" 2>/dev/null) ----"
         if alive; then echo "websrv: alive"; else echo "websrv: DIED"; fi
         if listening; then echo "websrv: listening on :80"; else echo "websrv: NOT listening on :80"; fi
         ps
@@ -75,11 +77,10 @@ case "$1" in
     echo "websrv: started (log: $LOG)"
     ;;
   watch)
-    # supervisor loop: bring the console back if something kills it
     while :; do
         sleep 30
-        if ! alive; then
-            echo "---- $(date) watchdog: restarting ----" >> "$LOG"
+        if ! alive || ! listening; then
+            echo "---- $(date) watchdog: restart ----" >> "$LOG"
             start_server
         fi
     done
@@ -87,6 +88,7 @@ case "$1" in
   status)
     if alive; then echo "alive"; else echo "dead"; fi
     if listening; then echo "listening :80"; else echo "not listening :80"; fi
+    for p in $(find_servers); do echo "pid $p"; done
     ;;
   *)
     echo "usage: $0 start|stop|watch|status"

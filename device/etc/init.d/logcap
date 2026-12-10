@@ -1,0 +1,18 @@
+#!/bin/sh
+# Keep /var/log/messages (on the /var ramfs, i.e. 30 MB of RAM) bounded.
+# The TI logger holds the file open, so truncate in place -- replacing the file
+# would make the logger write into an unlinked inode. No wc/mv in this rootfs:
+# busybox stat gives the size.
+FILE=${1:-/var/log/messages}
+MAX=${2:-524288}
+mkdir -p /var/log 2>/dev/null
+while :; do
+    sleep 60
+    if [ -f "$FILE" ]; then
+        sz=$(stat -c %s "$FILE" 2>/dev/null || echo 0)
+        if [ "$sz" -gt "$MAX" ]; then
+            : > "$FILE"
+            echo "logcap: truncated $FILE ($sz bytes) $(date)" >> /var/log/logcap.log
+        fi
+    fi
+done

@@ -17,7 +17,20 @@ esac
 if [ "$REQUEST_METHOD" = "POST" ]; then
     cmd=$(cat)
 else
-    cmd=$(printf '%s' "$QUERY_STRING" | sed -e 's/^c=//' -e 's/+/ /g')
+    # No printf/sed in this rootfs: plain shell expansion.  ?c=ls+-l+/  ->  ls -l /
+    cmd=${QUERY_STRING#c=}
+    case "$cmd" in
+        *+*)
+            _out=""
+            while :; do
+                case "$cmd" in
+                    *+*) _out="$_out${cmd%%+*} "; cmd=${cmd#*+} ;;
+                    *)   _out="$_out$cmd"; break ;;
+                esac
+            done
+            cmd=$_out
+            ;;
+    esac
 fi
 
 if [ -z "$cmd" ]; then

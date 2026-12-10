@@ -186,7 +186,7 @@ python3 tools/patch_bootcmd_hook.py firmware/sb6120-web-1.0.6.15.bin --remove   
 
 ```bash
 ZINC=/usr/local/include/node ./tools/build-mksquashfs.sh      # 一次性，编参考 mksquashfs
-VER=1.0.6.15-r2 ./tools/build_device_firmware.sh /tmp/b --install
+VER=1.0.6.15-r3 ./tools/build_device_firmware.sh /tmp/b --install
 ```
 
 它做六件事：装 overlay（`sbflash`、`/www`、`/cgi-bin/{api,diag,sh}`、`/etc/init.d/websrv`）→

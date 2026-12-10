@@ -15,6 +15,8 @@
 #   /www/index.html, /www/cgi-bin/{api,diag,sh}    our web console + diagnostics
 #   /etc/init.d/websrv             start/stop/watch the console on port 80
 #   /etc/init.d/rcS                start it (and its watchdog) before the final exec
+#   /etc/scripts/system.pcd        TI logger --output=/var/log/messages
+#                                  (default is /dev/console = serial flood)
 #   /etc/scripts/docsis.pcd        RULE = MOTO_WEB -> ACTIVE = NO
 #                                  (pcd starts the Motorola UI on :80 *after* rcS
 #                                   and respawns it, so we must disable the rule
@@ -48,8 +50,11 @@ cp device/www/cgi-bin/diag      "$RFS/www/cgi-bin/diag"
 cp device/www/cgi-bin/sh        "$RFS/www/cgi-bin/sh"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
 cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
+cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" \
-          "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv"
+          "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap"
+# ti_webserver 的默认文档是 index.htm（原厂 /mot/web 里就是它），两个名字都给
+cp "$RFS/www/index.html" "$RFS/www/index.htm"
 
 echo "== 1.5/5 空目录骨架（git 不保存空目录，从原厂镜像里补回来）"
 # /nvram、/proc、/sys、/var、/usr/www* 这些目录在树里是空的，git 不会保存它们；
@@ -78,9 +83,13 @@ p = rfs + "/etc/init.d/rcS"
 s = open(p, "rb").read()
 mark = b"# If startup is disabled, run the watchdog manually"
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
+         b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
+         b"fi\n"
+         b"if [ -x /etc/init.d/logcap ]; then\n"
+         b"    /etc/init.d/logcap &\n"
          b"fi\n\n")
 if b"SB6120 web console" not in s:
     i = s.find(mark)
@@ -91,6 +100,20 @@ if b"SB6120 web console" not in s:
     print("   rcS: websrv start/watch inserted")
 else:
     print("   rcS: already patched")
+
+# --- system.pcd: TI logger 默认把日志写到 /dev/console（串口刷屏源头）------
+p = rfs + "/etc/scripts/system.pcd"
+s = open(p, "rb").read()
+old_cmd = b"COMMAND = /usr/sbin/logger --no-fork"
+new_cmd = b"COMMAND = /usr/sbin/logger --no-fork --output=/var/log/messages"
+if old_cmd in s:
+    s = s.replace(old_cmd, new_cmd, 1)
+    open(p, "wb").write(s)
+    print("   system.pcd: logger -> /var/log/messages")
+elif new_cmd in s:
+    print("   system.pcd: logger already redirected")
+else:
+    raise SystemExit("system.pcd: logger COMMAND line not found")
 
 # --- docsis.pcd: RULE = MOTO_WEB -> ACTIVE = NO ----------------------------
 p = rfs + "/etc/scripts/docsis.pcd"

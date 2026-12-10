@@ -12,7 +12,7 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 | **[docs/webui-port.md](docs/webui-port.md)** | 把 `uboot-qsdk12.5-build`（uBootKit）的 Web 救援界面搬到本机的可行性：U-Boot 内不可行、Linux 侧用 `ti_webserver` + CGI 完全可行，含接口对照表与工作量 |
 | **[docs/固件说明-编程器版.md](docs/固件说明-编程器版.md)** | **可烧录的 8 MB 编程器固件**（**已真机启动验证**：rootfs 挂载成功、`websrv` 起来）：改了什么、怎么烧（flashrom/USBJTAG NT）、`bootcmd` 里的 TFTP 恢复钩子、失败回滚、如何自己重建 |
 | **[docs/uboot-烧录步骤.md](docs/uboot-烧录步骤.md)** | **不用拆焊、不用串口输入**：U-Boot 没有中断点（反汇编证据），改用镜像里 `bootcmd` 的 TFTP 钩子（上电先试 `recovery.scr` → `run update1` 写槽 1，2.4 节是实战流程）；没钩子时用 SOIC-16 测试夹在线写 |
-| **[device/README.md](device/README.md)** | Linux 侧 Web 控制台 + `sbflash`（校验/写入/备份/环境变量/网页 API）；第六节记录 r2 修的"原厂 server 抢 80 端口"，以及 `/cgi-bin/diag`、`/cgi-bin/sh` 两个远程诊断入口 |
+| **[device/README.md](device/README.md)** | Linux 侧 Web 控制台 + `sbflash`（校验/写入/备份/环境变量/网页 API）；第六节 = r2 修的"原厂 server 抢 80 端口"，第七节 = r3 的三个真机教训（`index.htm`、TI logger 写 `/dev/console`、这个 rootfs 没有 `sed/awk/tail`）；另带 `/cgi-bin/diag`、`/cgi-bin/sh` 两个远程诊断入口 |
 | **[docs/使用指南.md](docs/使用指南.md)** | 端到端操作手册：备份 → 解包 → 改 rootfs → 重打包 → 刷入 → 回滚 → 装 Web 控制台 |
 | **[docs/tools.md](docs/tools.md)** | 工具用法、私有 squashfs 格式细节、往返验证结果 |
 | **[tools/build-mksquashfs.sh](tools/build-mksquashfs.sh)** | 编译内核同款 squashfs 3.3 + sqlzma LZMA 参考实现（出正式镜像用） |

@@ -125,3 +125,33 @@ DAEMON = YES                                      ← 被杀了 pcd 还会拉起
 `serial` 那节里 ttyS0 的 `rx:` 计数如果**不涨**，就是板子根本没收到（USB-TTL 的 TX→板子 RX
 那一路、共地、或 `docs/hardware.md` 2.1 里新批次板缺失的 **R271/R272** 0 Ω 电阻），与固件无关；
 如果 `rx:` 在涨但拿不到 shell，那才是 getty/输入缓冲的问题。
+
+---
+
+## 七、真机教训（r3）：这个 rootfs 里没有 `sed/awk/tail/wc/tr/mv`
+
+写设备端脚本时**只能用**：
+
+```
+sh(ash) 内建 + cat chmod cp rm mkdir sleep ps grep cut kill date ls stat mount free
+ifconfig route dd sync tar readlink hexdump timeout test echo usleep top uname
+mknod chroot vi reboot poweroff halt init login insmod rmmod lsmod wget
+```
+
+（`/bin/busybox` 编译进去的 applet 就这些，`/usr/bin` 里另有 `cut free wget`。）
+**没有** `sed awk tail head wc tr mv sort killall printf ip df du mdev expr find xargs`。
+两个典型的坑：
+
+1. `alive()` 原来写 `$(tr '\0' ' ' < /proc/$p/cmdline)` 再 `case ... *-d /www*`：
+   `tr` 不存在，而且 **shell 命令替换遇到 NUL 就截断**，拿到的只是 `argv[0]`，
+   于是"我们的 server 明明在跑"也被判成 `dead`，watchdog 每 30 秒白重启一次。
+   现在一律用 `grep -qa ti_webserver /proc/$p/cmdline`（二进制安全）。
+2. `diag` 里 `tail -n 40 /var/tmp/websrv.log || echo "(no ...)"`：
+   文件其实存在，是 `tail` 不存在（127）才走了 fallback。先用 `test -f`，再 `cat`。
+
+另外 `ps` 按 **79 列**截断命令行，所以 `-d /www -c cgi-bin` 在 `ps` 里只显示成 `-d /`——
+不要据此判断 docroot。
+
+r3 还顺手治了两件事：**默认文档名是 `index.htm`**（原厂 `/mot/web/index.htm`，我们以前只放了
+`index.html`，`/` 因此 404；现在两个名字都有），**TI logger 默认写 `/dev/console`**
+（`system.pcd` 里改成 `--output=/var/log/messages`，串口才安静下来，日志页也才有内容）。
