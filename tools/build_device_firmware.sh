@@ -54,6 +54,8 @@ cp device/www/cgi-bin/api       "$RFS/www/cgi-bin/api"
 cp device/www/cgi-bin/diag      "$RFS/www/cgi-bin/diag"
 cp device/www/cgi-bin/sh        "$RFS/www/cgi-bin/sh"
 cp device/www/cgi-bin/eth       "$RFS/www/cgi-bin/eth"
+cp device/www/cgi-bin/native    "$RFS/www/cgi-bin/native"
+cp device/www/natfeat.htm       "$RFS/www/natfeat.htm"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
 cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
 cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
@@ -61,7 +63,7 @@ cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
-chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" \
+chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap"
 # ti_webserver 的默认文档是 index.htm（原厂 /mot/web 里就是它），两个名字都给

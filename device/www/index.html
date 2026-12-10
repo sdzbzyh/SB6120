@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SB6120 控制台</title>
-<style>
-*{box-sizing:border-box}
+<style>*{box-sizing:border-box}
 body{margin:0;font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f5f7;color:#1d2129}
 header{background:#1f2937;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{font-size:16px;margin:0;font-weight:600}
@@ -45,8 +44,11 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 .clicmd .en{color:#9ca3af;font-size:11px}
 .clicmd button{background:#2563eb;color:#fff;border:0;border-radius:4px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer}
 .clicmd button:disabled{background:#9ca3af}
-.clicmd input{padding:2px 5px;border:1px solid #d1d5db;border-radius:4px;font:inherit;font-size:12px;width:170px}
-</style>
+.natg td{background:#eef2f7;font-weight:600}
+.nat-on,.nat-run{color:#0a7d32;font-weight:600}
+.nat-off{color:#9ca3af}
+.nat-idle{color:#b45309}
+.clicmd input{padding:2px 5px;border:1px solid #d1d5db;border-radius:4px;font:inherit;font-size:12px;width:170px}</style>
 </head>
 <body>
 <header>
@@ -62,6 +64,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   <button data-tab="log">日志</button>
   <button data-tab="cmd">命令</button>
   <button data-tab="cli">CLI 诊断</button>
+  <button data-tab="native">原生功能</button>
   <button data-tab="sys">系统</button>
 </nav>
 <main>
@@ -195,6 +198,18 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   <pre id="cli-out">…</pre>
 </section>
 
+<section id="tab-native">
+  <h2>设备原生功能（开 / 关）</h2>
+  <div class="hint">
+    原厂镜像里能开的功能全在这里。<b>原厂</b>一列来自 <code>docsis.pcd</code> / <code>system.pcd</code>
+    的 <code>ACTIVE</code> 标记（<code>YES</code>=开，<code>NO</code>=关）；
+    <b>此刻</b>一列是实时读 <code>ps</code> 与 <code>/sys/module</code> 得出的，所以能看出
+    "配置里开着、但这一刻没在跑"这种状态。
+  </div>
+  <div id="nat-sum" class="hint">读取中…</div>
+  <table id="t-nat"><tr><th>功能</th><th>原厂</th><th>此刻</th><th>说明</th></tr></table>
+</section>
+
 <section id="tab-sys">
   <h2>网口（LAN）自动配置</h2>
   <div class="hint" style="margin:0 0 8px">
@@ -219,12 +234,10 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 </section>
 
 </main>
-<script>
-/* CLI_TREE_START */
+<script>/* CLI_TREE_START */
 var CLI_CHUNKS=6;
 /* CLI_TREE_END */
 var state = {env:null, up:null};
-
 function $(id){return document.getElementById(id);}
 function msg(id, cls, text){var e=$(id); e.className='msg '+cls; e.textContent=text;}
 function api(q, opt){
@@ -245,7 +258,6 @@ function kv(text){
 }
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-
 // ---- tabs ----
 document.querySelectorAll('nav button').forEach(function(b){
   b.onclick=function(){
@@ -256,7 +268,6 @@ document.querySelectorAll('nav button').forEach(function(b){
     if(b.dataset.tab==='cmd') $('sh-cmd').focus();
   };
 });
-
 // ---- status ----
 function loadStatus(){
   api('cmd=status').then(function(t){
@@ -417,7 +428,6 @@ document.addEventListener('DOMContentLoaded',function(){
     if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); runSh(); }
   });
 });
-
 // ---- Motorola CLI ----
 function cliOut(t){
   var p=$('cli-out');
@@ -438,6 +448,51 @@ function cliRun(parts){
     document.querySelectorAll('#tab-cli button').forEach(function(b){ b.disabled=false; });
   });
 }
+// ---- 原生功能清单 ----
+var NAT_ROWS=null, NAT_LIVE='';
+function natLoad(){
+  xhrText('natfeat.htm', function(e,t){
+    if(e){ $('nat-sum').textContent='功能清单未加载（'+e.message+'）'; return; }
+    NAT_ROWS=[];
+    t.split('\n').forEach(function(l){
+      if(!l || l.charAt(0)==='#') return;
+      var f=l.split('|');
+      if(f.length<5) return;
+      NAT_ROWS.push({g:f[0], n:f[1], cfg:f[2]==='1', p:f[3], d:f[4]});
+    });
+    xhrText('cgi-bin/native', function(e2,t2){
+      NAT_LIVE = e2 ? '' : t2;
+      natRender();
+    });
+  });
+}
+function natRender(){
+  var tb=$('t-nat'); if(!tb || !NAT_ROWS) return;
+  while(tb.rows.length>1) tb.deleteRow(1);
+  var groups={}, order=[], on=0, run=0;
+  NAT_ROWS.forEach(function(r){
+    if(!groups[r.g]){ groups[r.g]=[]; order.push(r.g); }
+    groups[r.g].push(r);
+    if(r.cfg) on++;
+  });
+  order.forEach(function(g){
+    var h=tb.insertRow(-1); h.className='natg';
+    var c=h.insertCell(-1); c.colSpan=4; c.textContent=g;
+    groups[g].forEach(function(r){
+      var live = !!r.p && NAT_LIVE.indexOf(r.p)>=0;
+      if(live) run++;
+      var tr=tb.insertRow(-1);
+      tr.insertCell(-1).textContent=r.n;
+      var a=tr.insertCell(-1); a.textContent=r.cfg?'开':'关'; a.className=r.cfg?'nat-on':'nat-off';
+      var b=tr.insertCell(-1);
+      b.textContent = live ? '在跑' : (r.cfg ? '未在跑' : '未启用');
+      b.className = live ? 'nat-run' : (r.cfg ? 'nat-idle' : 'nat-off');
+      tr.insertCell(-1).textContent=r.d;
+    });
+  });
+  $('nat-sum').textContent='共 '+NAT_ROWS.length+' 项：原厂开启 '+on+' 项，关闭 '+
+    (NAT_ROWS.length-on)+' 项；此刻在运行 '+run+' 项。';
+}
 // ---- 网口自动模式 ----
 function ethShow(t){ var e=$('eth-state'); if(e) e.textContent=(t||'').replace(/\s+$/,'')||'未知'; }
 function ethRefresh(){
@@ -456,7 +511,6 @@ function ethDo(m){
     setTimeout(function(){ ethRefresh(); tick(); }, 3000);
   })();
 }
-
 // ---- CLI 菜单树（数据在 /climenu-*.htm，按块读取，避免页面过大）----
 var CLI_MENUS=[], CLI_CMDS={};
 function xhrText(url, cb){
@@ -543,7 +597,6 @@ function renderCliTree(){
   CLI_MENUS.forEach(function(m){ if(m.parent<0 && !root) root=m; });
   if(root) host.appendChild(node(root,0));
 }
-
 // ---- 全菜单采集 ----// ---- 全菜单采集 ----
 var cmapTimer=null, cmapText='';
 function cmapStatus(t){ $('cmap-status').textContent=t; }
@@ -589,11 +642,9 @@ function reboot(){
   api('cmd=reboot').then(function(){ msg('sys-msg','info','已发送重启命令'); })
     .catch(function(){ msg('sys-msg','info','已发送重启命令'); });
 }
-
 // 每个初始化各自独立，任何一个出错都不影响其它标签页
-[loadStatus, loadEnv, loadCliTree, ethRefresh].forEach(function(f){
+[loadStatus, loadEnv, loadCliTree, ethRefresh, natLoad].forEach(function(f){
   try { f(); } catch(e) { if(window.console) console.error(e); }
-});
-</script>
+});</script>
 </body>
 </html>

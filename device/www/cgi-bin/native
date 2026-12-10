@@ -1,0 +1,19 @@
+#!/bin/sh
+# /www/cgi-bin/native -- 给「原生功能」页喂实时状态（shell CGI，不需要交叉编译）
+#
+# 页面拿这份输出的文本做子串匹配：进程名出现 = 在跑，模块名出现 = 已加载。
+# 不做任何解析，设备上没有 sed/awk/head/tail，越简单的输出越可靠。
+echo "Content-Type: text/plain"
+echo
+
+echo "### ps"
+ps 2>/dev/null
+
+echo "### mod"
+ls /sys/module 2>/dev/null
+
+echo "### net"
+netstat -ln 2>/dev/null || netstat -l 2>/dev/null
+
+echo "### end"
+exit 0
