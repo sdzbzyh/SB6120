@@ -51,6 +51,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   <button data-tab="flash">刷写固件</button>
   <button data-tab="log">日志</button>
   <button data-tab="cmd">命令</button>
+  <button data-tab="cli">CLI 诊断</button>
   <button data-tab="sys">系统</button>
 </nav>
 <main>
@@ -142,6 +143,70 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <code>$(( ))</code>（编译时被关掉了，用了就是致命语法错误）。可用：<code>ls ps top cut grep cat dd hexdump tar ifconfig route netstat mount kill</code>
     （<b>没有</b> <code>tail</code>/<code>head</code>/<code>wc</code>/<code>sed</code>/<code>awk</code>/<code>sort</code>/<code>find</code>）。
   </div>
+</section>
+
+<section id="tab-cli">
+  <h2>CLI 诊断（Motorola Console CLI 1.0.0.5）</h2>
+  <div class="hint">
+    每一项都是把菜单路径通过管道喂给 <code>/usr/sbin/cli</code>（它不检查 isatty，所以不需要真终端），
+    原始回显贴在下面。这个方法在真机上验证过：<code>docsis</code> → <code>scan 0</code> 返回
+    <code>Halt scan &lt;---- True</code>。
+  </div>
+
+  <h3 style="font-size:14px;margin:16px 0 6px">DOCSIS</h3>
+  <div class="row" style="gap:6px">
+    <button class="ghost" onclick="cliRun(['docsis','scan 0'])">停止下行扫描</button>
+    <button class="ghost" onclick="cliRun(['docsis','scan 1'])">恢复下行扫描</button>
+    <button class="ghost" onclick="cliRun(['docsis','cmstatus'])">CM 状态</button>
+    <button class="ghost" onclick="cliRun(['docsis','phystatus 0 1 2 3'])">PHY 状态（4 信道）</button>
+    <button class="ghost" onclick="cliRun(['docsis','statustuner'])">调谐器状态</button>
+    <button class="ghost" onclick="cliRun(['docsis','listDocsisModules'])">模块列表</button>
+    <button class="ghost" onclick="cliRun(['docsis','version'])">DOCSIS 版本</button>
+  </div>
+
+  <h3 style="font-size:14px;margin:16px 0 6px">系统</h3>
+  <div class="row" style="gap:6px">
+    <button class="ghost" onclick="cliRun(['system','network'])">网络信息</button>
+    <button class="ghost" onclick="cliRun(['system','memory'])">内存信息</button>
+    <button class="ghost" onclick="cliRun(['system','timers'])">定时器</button>
+    <button class="ghost" onclick="cliRun(['system','gimdb'])">GIM 数据库</button>
+    <button class="ghost" onclick="cliRun(['system','ipPrint'])">IP 地址</button>
+    <button class="ghost" onclick="cliRun(['version'])">系统版本</button>
+  </div>
+
+  <h3 style="font-size:14px;margin:16px 0 6px">其它子菜单</h3>
+  <div class="hint" style="margin:0 0 6px">
+    这些菜单里的命令还没逐个确认，先选一个看它的 <code>help</code>，把有用的做成上面的按钮即可。
+  </div>
+  <div class="row">
+    <select id="cli-menu" style="padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;font:inherit">
+      <optgroup label="DOCSIS 下">
+        <option value="docsis|Show">Show — 显示类命令</option>
+        <option value="docsis|Motorola">Motorola — 厂商专有</option>
+        <option value="docsis|Production">Production — 产测</option>
+        <option value="docsis|Certification">Certification — 认证测试</option>
+        <option value="docsis|General">General — 通用</option>
+        <option value="docsis|Atp">Atp — 自动化测试</option>
+        <option value="docsis|Fw">Fw — 固件/升级</option>
+        <option value="docsis|Qos">Qos — 服务质量</option>
+        <option value="docsis|Debug">Debug — 调试</option>
+        <option value="docsis|Dsid">Dsid — 服务流 ID</option>
+        <option value="docsis|Pp">Pp — 包处理器</option>
+        <option value="docsis|Psm">Psm — 省电模式</option>
+      </optgroup>
+      <optgroup label="系统下">
+        <option value="system|startup">startup — 启动项</option>
+        <option value="system|nvram">nvram — 非易失存储</option>
+        <option value="system|environment">environment — 环境变量</option>
+        <option value="system|pp">pp — 包处理器</option>
+        <option value="system|sme">sme — 状态机引擎</option>
+      </optgroup>
+    </select>
+    <button class="act" onclick="cliHelp()">查看该菜单的 help</button>
+    <button class="ghost" onclick="$('cli-out').textContent='';">清空输出</button>
+  </div>
+
+  <pre id="cli-out">…</pre>
 </section>
 
 <section id="tab-sys">
@@ -350,6 +415,31 @@ document.addEventListener('DOMContentLoaded',function(){
     if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); runSh(); }
   });
 });
+
+// ---- Motorola CLI ----
+function cliOut(t){
+  var p=$('cli-out');
+  if(p.textContent==='…') p.textContent='';
+  p.textContent+=t;
+  p.scrollTop=p.scrollHeight;
+}
+function cliRun(parts){
+  var cmd='{ echo '+parts.join('; echo ')+'; echo exit; echo quit; } | /usr/sbin/cli';
+  cliOut('$ cli: '+parts.join(' > ')+'\n');
+  document.querySelectorAll('#tab-cli button').forEach(function(b){ b.disabled=true; });
+  shCall(cmd).then(function(t){
+    cliOut(t);
+    if(t&&t.charAt(t.length-1)!=='\n') cliOut('\n');
+  }).catch(function(e){
+    cliOut('!! '+e.message+'\n');
+  }).then(function(){
+    document.querySelectorAll('#tab-cli button').forEach(function(b){ b.disabled=false; });
+  });
+}
+function cliHelp(){
+  var v=$('cli-menu').value.split('|');
+  cliRun(v.concat(['help']));
+}
 
 // ---- log / sys ----
 function loadLog(){

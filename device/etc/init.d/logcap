@@ -1,22 +1,19 @@
 #!/bin/sh
 # Keep /var/log/messages (on the /var ramfs, i.e. 30 MB of RAM) bounded.
 # The TI logger holds the file open, so truncate in place -- replacing the file
-# would make the logger write into an unlinked inode. No wc/mv in this rootfs:
-# busybox stat gives the size.
+# would make the logger write into an unlinked inode.
 #
-# 上限 64 KB / 20 秒检查一次：真机上 TI logger 以约 2.3 KB/s 的速度写这个文件，
-# 而 /var 是 ramfs（30 MB 内存里只剩约 1 MB 空闲），512 KB 的上限会直接把可用内存吃掉。
-# 用 `> "$FILE"` 而不是 `: >`——`:` 是特殊内建，重定向失败会让非交互 ash 直接退出（r4 的教训）。
+# 不用 stat/wc/awk：这个 busybox 里这些 applet 一个都没有（真机上
+# `stat -c %s` 直接 command not found，导致旧版 logcap 从来没截断过，
+# /var/log/messages 一路涨到 3.7 MB，把 ramfs 内存吃光）。
+# 现在只做一件事：每 60 秒把文件清空（`[ -s ]` 是 shell 内建，不依赖任何 applet）。
+# 下行扫描已经被 scanstop 关掉，正常情况下这个文件几乎是空的；
+# 万一又有组件乱写，最多也就攒 60 秒的量。
 FILE=${1:-/var/log/messages}
-MAX=${2:-65536}
 mkdir -p /var/log 2>/dev/null
 while :; do
-    sleep 20
-    if [ -f "$FILE" ]; then
-        sz=$(stat -c %s "$FILE" 2>/dev/null || echo 0)
-        if [ "$sz" -gt "$MAX" ]; then
-            > "$FILE" 2>/dev/null
-            echo "logcap: truncated $FILE ($sz bytes) $(date)" >> /var/log/logcap.log
-        fi
+    sleep 60
+    if [ -s "$FILE" ]; then
+        > "$FILE" 2>/dev/null
     fi
 done
