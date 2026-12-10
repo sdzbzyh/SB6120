@@ -1,0 +1,1190 @@
+===== PATH: [mainMenu] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> help
+Console Commands for this level:
+ system               - Go to system Menu.
+ docsis               - Go to DOCSIS Menu.
+ logger               - Go to Logger Menu.
+ eventm               - Go to Event Manager Menu.
+ version              - prints system version.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+mainMenu> exit
+CLI Bye Bye
+
+===== PATH: [system] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> system
+system> help
+Console Commands for this level:
+ startup              - Go to Startup Sub-menu.
+ nvram                - Go to NVRAM Sub-menu.
+ environment          - Go to Environment variables Sub-menu.
+ pp                   - Go to Packet Processor Sub-menu.
+ sme                  - Go to State Machine Engine Sub-menu.
+ network              - Dump networking related information.
+ memory               - Dump memory related information.
+ timers               - List all GPTimer requests in the system.
+ gimdb                - dump the Gim Database on the screen.
+ netrxReduce          - Reduce net-rx task priority.
+ netrxRestore         - Restore net-rx task priority.
+ ipPrint              - Print IP addresses used in the system.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+system> exit
+mainMenu> quit
+CLI Bye Bye
+
+===== PATH: [system startup] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> system
+system> startup
+startup> help
+Console Commands for this level:
+ enable               - Enable auto start, execute the startup script.
+ disable              - Disable auto start, jump to command line.
+ filename             - Setup startup script filename <startup script>.
+ default              - Setup default startup script filename and enable auto start.
+ show                 - Show current settings.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+startup> exit
+system> quit
+CLI Bye Bye
+
+===== PATH: [system nvram] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> system
+system> nvram
+nvram> help
+Console Commands for this level:
+ show                 - List database of a module in a component [component module].
+ remove               - Remove a database of a module in a component [component module].
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+nvram> exit
+system> quit
+CLI Bye Bye
+
+===== PATH: [system environment] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> system
+system> environment
+environment> help
+Console Commands for this level:
+ printenv             - Print environment variables.
+ setenv               - Set an environment variable value [variable value].
+ hexgetenv            - Get an environment variable value in hex format [variable].
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+environment> exit
+system> quit
+CLI Bye Bye
+
+===== PATH: [system pp] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> system
+system> pp
+pp> help
+Console Commands for this level:
+ version              - Show Firmware version.
+ enable               - Enable  packet processor.
+ disable              - Disable packet processor.
+ deinit               - Deinitialize all the packet processor components.
+ setTimeout           - Set the session timeout to given value in seconds.
+ resetTimeout         - Reset the session timeout to default 30 seconds.
+ resetStats           - Reset the HIL Analysis stats.
+ dbg                  - Enable  debug.
+ nodbg                - Disable debug.
+ global               - Show global statistics.
+ stats                - Show HIL Analysis report.
+ pids                 - Show pids.
+ vpids                - Show counters by vpids.
+ session              - Show sessions.
+ devs                 - Show counters by network devices.
+ brief                - Show global, vpids and sessions summary.
+ psm                  - Put  C/Q/M-PDSPs into Power Save mode.
+ nopsm                - Take C/Q/M-PDSPs out of Power Save mode.
+ qos                  - Enable  QoS processing scheme (Debug purpoces only).
+ noqos                - Disable QoS processing scheme (Debug purpoces only).
+ setThreshold         - Set the RTT threshold for TDOX cacelation.
+ thresholdDisable     - Disable dynamic TDOX cacelation functionality.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+pp> exit
+system> quit
+CLI Bye Bye
+
+===== PATH: [system sme] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> system
+system> sme
+sme> help
+Console Commands for this level:
+ list                 - List all top-level state machines.
+ lshort               - List all state machines [filters].
+ llong                - List all state machines with state path [filters].
+ SetModule            - Set the LOG module (SM name (partial), Module index, [Component index]).
+ SetSeverity          - Set the LOG Severity (SM name (partial), Severity index).
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+sme> exit
+system> quit
+CLI Bye Bye
+
+===== PATH: [docsis] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+help
+Console Commands for this level:
+ version              - prints docsis version.
+ phystatus            - <0 1 2 3 >;Display status of PHY  given channels.
+ tuner                - <Master -1 / Slave - 0> <Freq>;Program the WB tuner to frequency (MHz).
+ statustuner          - Tuner configuration data. In WBT � regular status. In NBT � status for all tuner.
+ scan                 - stop/start scanning.
+ cerreset             - <Rx channel 0,1,2,3> Reset CER counter.
+ cmstatus             - Print CM status.
+ listDocsisModules    - Show moudles list and indicates set/unset for each.
+ configDocsisModule   - set/unset a module (module_id, 1/0).
+ testDsLoss           - Simulate Ds signal loss (usPort, sec, recovTech).
+ Show                 - go to Show Menu.
+ Motorola             - go to Motorola Menu.
+ Production           - go to Production Menu.
+ Certification        - go to Certification Menu.
+ General              - go to General Menu.
+ Atp                  - go to Atp Menu.
+ Fw                   - go to Fw Menu.
+ Qos                  - go to Qos Menu.
+ Debug                - go to Debug Menu.
+ Dsid                 - go to Dsid Menu.
+ Pp                   - go to Packet Processor Menu.
+ Psm                  - go to Power save mode Menu.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+docsis> exit
+mainMenu> quit
+CLI Bye Bye
+
+===== PATH: [docsis Show] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Show
+Show> help
+Console Commands for this level:
+ cpe                  - list of learned DOCSIS CPEs.
+ timeoverversion      - Show date & time of image creation.
+ cmstatusmasks        - Show CM-STATUS masks.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Show> exit
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Motorola] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Motorola
+Motorola> help
+Console Commands for this level:
+ mProduction          - go to Motorola Production Menu.
+ mGeneral             - go to Motorola General Menu.
+ mDebug               - go to Motorola Debug Menu.
+ mCmDsSpeed           - Show the Cm Downstream Speed:<UserName> <Password> <Port,ex:21> <ServerAddress> <FilenName>.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Motorola> exit
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Motorola mProduction] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Motorola
+Motorola> mProduction
+mProduction> help
+Console Commands for this level:
+ docsisPlatformFeature - show and set docsis platform feature support type.
+ basePlatformType     - show and set base platform type.
+ prodmibGet           - get production MIB value.
+ prodmibSet           - set production MIB value.
+ htmlReadOnly         - show and set HTML Read Only Enable.
+ extendedUpstreamHw   - show and set if Hw is extended upstream (85MHz) capable.
+ usbCapableHw         - show and set if Hw is USB capable.
+ disableSWUP          - show and set DisableSWUP.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+mProduction> exit
+Motorola> quit
+CLI Bye Bye
+
+===== PATH: [docsis Motorola mGeneral] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Motorola
+Motorola> mGeneral
+mGeneral> help
+Console Commands for this level:
+ dhcpServerEnable     - show and set dhcp server enable.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+mGeneral> exit
+Motorola> quit
+CLI Bye Bye
+
+===== PATH: [docsis Motorola mDebug] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Motorola
+Motorola> mDebug
+mDebug> help
+Console Commands for this level:
+ rEnetPhy             - read <reg> ethernet phy register.
+ wEnetPhy             - write <reg> <value> ethernet phy register.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+mDebug> exit
+Motorola> quit
+CLI Bye Bye
+
+===== PATH: [docsis Production] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Production
+
+
+
+############################################################
+############################################################
+############################################################
+                    --WARNING--                             
+               Application is running !!                    
+           CALIBRATION MUST NOT BE PERFORMED !!!            
+Please disable auto run before entering into production menu
+############################################################
+############################################################
+############################################################
+
+
+ProductionMenu Entry Function
+Production> help
+Console Commands for this level:
+ dir                  - List the available modem software versions.
+ dl                   - <sector number> <srvIPv4> <Interface Name> <name> <secured:0,1>;Download <name> form <srvIP> to <sec>.
+ erase                - <sector number>;Erase <sector number>.
+ prodset              - Set production params.
+ prodshow             - Show production parameters.
+ setdef               - <sector:1,2>;Set <sector> as default modem software.
+ rev1set              - <Is Default STDMA:0/1>; Set Rev1 default to STDMA(1) or ATDMA(0).
+ rev1get              - Shows Rev1 default: STDMA(1) or ATDMA(0).
+ boardConfigs         - Print avaliable board configurations.
+ currentBoardConfig   - Print current board configuration.
+ Calibration          - go to Calibration.
+ Test                 - go to Test Menu.
+ Prodcertification    - go to Certification.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Production> exit
+ProductionMenu Exit Function
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Production Test] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Production
+
+
+
+############################################################
+############################################################
+############################################################
+                    --WARNING--                             
+               Application is running !!                    
+           CALIBRATION MUST NOT BE PERFORMED !!!            
+Please disable auto run before entering into production menu
+############################################################
+############################################################
+############################################################
+
+
+ProductionMenu Entry Function
+Production> Test
+TestMenu Entry Function
+Test> help
+Console Commands for this level:
+ phytest              - <test case> run phy test.
+ txpower              - <tx power for US 1> <tx power for US 2> <tx power for US 3> <tx power for US 4> Set TX power..
+ adcdump              - <ADC num: 0-WBADC 1-3:NBADC 4:WBADC as NB> <NB Mode: 0-75MHz ,1-60MHz> <length (in pairs)> <Configure PHY and BOOTCFG registers? 0-No,1-Yes>;Print/Saves ADC dump.
+ dump                 - <Registers area:0= global 1= common downstream 2= common upstream 3 = rx/tx ; Dump PHY registers.
+ read                 - <reg>;Read from PHY register.
+ stattuner            - Tuner configuration data. In WBT � regular status. In NBT � status for all tuner.
+ usstatus             - Upstream configuration data.
+ write                - <data> <reg>;Write data to PHY register.
+ phystatus            - <0 1 2 3 >;Display status of PHY  given channels.
+ berstatus            - <0 1 2 3 > <time[sec]>;Display BER statistics of PHY given channels.
+ periodicCer          - <DS index> <sec>;Display every second for <sec> the CER counters.
+ allphystatus         - Display status of PHY  for all active channels (in case of D3.0).
+ testmode             - Activate test mode.
+ tuner                - <Master -1 / Slave - 0> <Freq>;Program the WB tuner to frequency (MHz).
+ wbtuner              - <Freq(recv1)> <Freq(recv2)> <Freq(recv3)> <Freq(recv4)>;Program the WB tuner on master puma to frequency (MHz)using rekevant receivers.
+ babywbtuner          - <Freq(recv1)> <Freq(recv2)> <Freq(recv3)> <Freq(recv4)>;Program the WB tuner on baby puma to frequency (MHz)using relevants receivers.
+ secondarywbtuner     - <Freq(recv1)> <Freq(recv2)> <Freq(recv3)> <Freq(recv4)>;Program the WB tuner on secondary puma to frequency (MHz)using relevants receivers.
+ nbtuner              - <DS index> <Freq>; Program the NB tuner to frequency (MHz).
+ clearfreq            - <DS index> ; Clears the Tuner RF frequency (only for MxL242 tuners) .
+ freq                 -  <US Index>  <freq- MHz> ;Sets freq to US channel 0,1,2,3.
+ sdattn               -  <US Index>  <val dB> ;Sets digital gain to US channel 0,1,2,3.
+ gdattn               -  <US Index>  ;gets digital gain dB for US channel 0,1,2,3.
+ gain                 -  <val> ;program pga gain CODE.
+ greppow              - Read Reported Power of current upstream channel <US Index> [0-3].
+ activecodes          - <US Index>  <64-128>;Active codes.
+ pgaon                -  0: normal mode 1:Amplifier always on ;Sets Amplifier mode.
+ bcounter             - Sets delay between bursts.
+ blength              - <US Index>  <val>;Sets burst length for US Index.
+ bmode                - <US Index>  <mode:0=ATDMA 1=SCDMA>;Selects US mode.
+ bPRBS                - <US Index> <1=PRBS or 0=funcional>;Sets data mode.
+ bseedprbsload        - Loads different seed to each prbs transmitter.
+ upstream             - <US Index> <1=PRBS or 0=off>;Sets data mode.
+ bprlen               - <US Index>  <len> <0=off, 2-1536>;Set PRBS preamble.
+ bprtype              - <US Index>  <va: 0=QPSK low power  1=QPSK high power 2=QAM16>;Sets preamble type.
+ bsinus               - <US Index>  <1=on or 0=off>;Sinus test.
+ codesperms           - <US Index>  <2-32>;activecodes % codesperms must be 0.
+ cont                 - <US Index>  <mode 0-normal 1-continuous>;Program US cont.
+ txtestsig            - <0=off or 1=on>.  QPSK=1280K,gain=25,freq=41.2MHz.
+ initphy              - Init PHY.
+ ledhelp              - Displays LED help.
+ ledset               - <LED_ID> <start> <1=on, 0=off>;.
+ modulation           - <US Index>  <mod=QPSK-1 QAM8-2 QAM16-3 QAM32-4 QAM64-5 QAM128-6 QAM256-7>;Set US modulation.
+ sethightr            - Set high power thresholds.
+ setthrenable         - <1,0>;Select PGA special or normal mode.
+ spreader             - <US Index>  <1=on or 0=off>;Spreader mode.
+ symb                 - <US Index>  <1,2,4,8,16,32>;Set US symbolRate*160Ksymb.
+ tcm                  - <US Index>  <1=on or 0=off>;TCM mode.
+ ucd                  - <number>;Display UCD number information .
+ mml                  - <data> <address>  write data to physical Soc address .
+ dml                  - <address> <length> dump data from physical Soc address.
+ cerreset             - <Rx channel 0,1,2,3> Reset CER counter.
+ macread              - <offset address from 0x90000000> Read from MAC register.
+ macwrite             - <val> <offset address from 0x90000000> Write to MAC register.
+ temptuner            - <tuner type:0- WB , 1 - NB > <tuner index> Read the tuner temperature (in MT tuners only).
+ oobtxon              - <Symbol Rate 0-128-03 1-128-05 2-772 3-1024 4-1544> <Freq> <Tx-Power> Set US OOB channel (port 4).
+ oobrxon              - <Symbol Rate 0-772 1-1024 2-1544> <Freq> <SpectralInvr 1-inverted 0-non-inverted> Set DS OOB channel (port 4).
+ dsstatus             - DS channel status.
+ calibtuner           - <0-Not need 1-need>; Set Tuner Calibration needed indication.
+ phylock              - <1 2 3 4> <Freq>; Program the phy-port to frequency (MHz), without moving the tuner
+			 DO NOT USE 'phylock' WITH NB-TUNER!!.
+ Tuner                - go to Tuner Menu.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Test> exit
+TestMenu Exit Function
+Production> quit
+ProductionMenu Exit Function
+CLI Bye Bye
+
+===== PATH: [docsis Production Test Tuner] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Production
+
+
+
+############################################################
+############################################################
+############################################################
+                    --WARNING--                             
+               Application is running !!                    
+           CALIBRATION MUST NOT BE PERFORMED !!!            
+Please disable auto run before entering into production menu
+############################################################
+############################################################
+############################################################
+
+
+ProductionMenu Entry Function
+Production> Test
+TestMenu Entry Function
+Test> Tuner
+TunerMenu Entry Function
+Tuner> help
+Console Commands for this level:
+ phystatus            - <DS index 0-7>;Display status of PHY channels.
+ read                 - <reg>;Read from PHY register.
+ write                - <data> <reg>;Write data to PHY register.
+ berstatus            - <DS index 0-7> <time[sec]>;Display BER statistics of PHY channels.
+ periodicCer          - <DS index 0-7> <sec>;Display every second for <sec> the CER counters.
+ cerreset             - <DS index 0-7> Reset CER counter.
+ trr                  - <Tuner index> <reg address>;Reads tuner register.
+ trw                  - <Tuner index> <reg address> <Value>;Write tuner register.
+ iictrr               - <Tuner iic addr> <reg address>;Reads tuner register.
+ iictrw               - <Tuner iic addr> <reg address> <Value>;Write tuner register.
+ dsstatus             - Output all DS channel status.
+ gettunerparam        - <Tuner index> <param id>; Get tuner's parameters.
+ settunerparam        - <Tuner index> <param id>; Get tuner's parameters.
+ phylock              - <DS index 0-3> <IF-Freq>; Program the phy-port to IF-Frequency (MHz).
+ setprimary           - <DS index 0-7> ;Set DS primary.
+ TunerSet             - <Tuner index>  <Rf Freq MHz> <BW - MHz>; Program the tuner to frequency (MHz) with BW (MHz).
+ ChannelSet           - <DS index 1-8> <Rf Freq MHz> <Tuner index>; Program the PHY or MPEG tuner to frequency (MHz).
+ reInitTuner          - Reset tuner, FW DL and Init of Tuner.
+ resetTuner           - Reset and FW DL for Tuner.
+ HandOver261          - PSM mode .
+ RecoverHandOver261   - Disable PSM mode .
+ Debug261DemodLock    - <DS index 5-8> <Rf Freq MHz> <Tuner Inx 1-2>; Program the MPEG tuner to frequency (MHz).
+ mptSetQam            - <DS index 5-8> <QAM-type   0-256  ; 1-64>; Program QAM type of MPEG tuner's Demod.
+ mptSetAnnex          - <DS index 5-8> <Annex-type 0-AnxB ; 1-AnxA>; Program Annex type of MPEG tuner's Demod.
+ mptSetSpectInv       - <DS index 5-8> <0-Normal ; 1-Invert>; Program SpectInv of MPEG tuner's Demod.
+ mptOverwriteDef      - <Tuner index> <DS index 1-8>; Overwrite Def to MPEG tuner.
+ mptSetNbChan         - <DS index 5-8> <Rf Freq MHz> <CBW 8-6 MHz> <Connected to Tuner index 1-2>; Program MPEG (Demod) NB channel.
+ mptSetIFNbChan       - <DS index 1-4> <Rf Freq MHz> <CBW 8-6 MHz> <Connected to Tuner index 1-2>; Program MPEG (IF) NB channel.
+ disableTuner         - <Tuner index> ; disbale tuner and relevant NB channels mapped to this tuner.
+ setIfLevel           - <DS index 1-4> <Power Level dBmV>; IF out power level in dBmV unit.
+ printDsCalInfo       - Print Tuner DS Calibration info.
+ printTunerStatus     - Print Tuner Status.
+ lock8ds              - <Freq-1> <Freq-2> <Freq-3> <Freq-4> <Freq-5> <Freq-6> <Freq-7> <Freq-8>in MHz.
+ disableNbChannel     - <DS index 1-8>; Disables NB channel.
+ printTunerPSMInfo    - Print Tuner PSM Info (including Demods).
+ setDemodPSM          - Set the Demod PSM mode <DS index 5-8> <0/1>.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Tuner> exit
+TunerMenu Exit Function
+Test> quit
+TestMenu Exit Function
+ProductionMenu Exit Function
+CLI Bye Bye
+
+===== PATH: [docsis Certification] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Certification
+CertificationMenu Entry Function
+Certification> help
+Console Commands for this level:
+ status               - Display certification status (BPI on/off).
+ accesstime           - Display Access start time.
+ resetaccesstime      - Reset Access start time.
+ cmcert               - Display CM's certificate fields...
+ mfgcert              - Display Manufacturer's certificate fields.
+ rootpublickey        - Display Root PublicKey.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Certification> exit
+CertificationMenu Exit Function
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis General] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+General
+GeneralMenu Entry Function
+General> help
+Console Commands for this level:
+ ucd                  - <number (1..4)>;Display UCD number information .
+ ipcable              - Print the cable modem IP address.
+ goto                 - Program the tuner to <Freq>  & US channel <ID>.
+ tune                 - Program the tuner to <Freq>.
+ next                 - ReinitMAC with nextFreq.
+ rem                  - <holdoff mSec>, ReinitMAC with curr DS/US .
+ macaddr              - Display cable MAC address .
+ hwcounters           - Prints HW counters .
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+General> exit
+GeneralMenu Exit Function
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Atp] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Atp
+Atp> help
+Console Commands for this level:
+ addcpe               - <MAC>;Adds the CPE MAC address to the CM.
+ snmp                 - creates thee internal SNMPv3 users.
+ triggercmstatus      - CM-status report <eventType 1-10> <OnOff 1-On 0-Off> <chId>.
+ suspendcmstatus      - CM-status Suspend <1-Suspend 0-Resume>.
+ printcmstatusevents  - Print CM-status events.
+ overdsidholdoffovr   - Override CM-status DSID.
+ deldsidholdoff       - Delete CM-status DSID.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Atp> exit
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Fw] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Fw
+Fw> help
+Console Commands for this level:
+ version               - Prints FW version.
+ mapperStats           - Prints Mapper statistics.
+ isrStats              - Prints ISR statistics.
+ mbxStats              - Prints Mailbox statistics.
+ errStats              - Prints Error statistics.
+ sfStats               - (sfId 0-31) Prints Service Flow statistics.
+ guardTimeStats        - Prints gurad time statistics.
+ rtosStats             - Prints RTOS statistics.
+ clusterSidTable       - Prints Mapper statistics.
+ iucEnList             - Prints Enabled IUC's per channel.
+ backoffCounters       - Prints Backoff Counters.
+ cppiStats             - Prints CPPI Statistics.
+ printAll              - Prints All Statistics.
+ gQosDbFwPrivateArray  - (sfId 0-31) Prints gQosDbFwPrivateArray.
+ gQosDbHostConfigArray - (sfId 0-31) Prints gQosDbHostConfigArray.
+ gQosDbClusterArray    - (clusterId 0-38) Prints gQosDbClusterArray.
+ gQosDbPhsInfo         - Prints gQosDbPhsInfo.
+ gUsChannelPrivateInfo - (channel 0-3) Prints gUsChannelPrivateInfo.
+ gUsChannelConfigInfo  - (channel 0-3) Prints gUsChannelConfigInfo.
+ gUpstreamBpiInfo      - Prints gUpstreamBpiInfo.
+ gUgsMaxQueueDepth     - (2-255) Set gUgsMaxQueueDepth.
+ dsCounters            - Prints DS MIB counters.
+ dsPdsp1Configuration - Prints DS PSDP1 configuration.
+ dsPdsp2Configuration - Prints DS PSDP2 configuration.
+ dsBpi                - Prints DS BPI configuration.
+ dsPhs                - Prints DS PHS configuration.
+ dsUnicast            - Prints DS Unicast CAM.
+ tdoxStats             - Prints TDOX counters.
+ setOOROverrideEnable - enable (1) or disable (0) the OOR override feature.
+ setOOROverridePackets - Set OOR Override Packets Threshold.
+ setOOROverrideTimeout - Set OOR Override Guard Time Threshold (in seconds).
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Fw> exit
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Qos] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Qos
+Qos> help
+Console Commands for this level:
+ database             - go to QOS database menu.
+ debug                - go to QOS debug menu.
+ dsxtest              - go to QOS dsx test menu.
+ atp                  - go to QOS atp menu.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Qos> exit
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Qos database] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Qos
+Qos> database
+database> help
+Console Commands for this level:
+ sid_cluster          - Print all of the CM's assigned SID clusters.
+ sf                   - Print parameters of all Service Flow's in CM.
+ classifiers          - Print parameters of all CM's DS and US Classifiers.
+ phs                  - Print parameters of all CM's PHS.
+ dsxstatistics        - Print statistics of dynamic services transactions.
+ servstatistics       - Prints statistics of specified Service Flow <SFID> .
+ cos                  - Prints parameters of DOCSIS1.0 CoS.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+database> exit
+Qos> quit
+CLI Bye Bye
+
+===== PATH: [docsis Qos debug] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Qos
+Qos> debug
+debug> help
+Console Commands for this level:
+ printsf              - Print short SF internal DB info <SF DB index>.
+ printcl              - Print Classifier internal DB info <Clsf DB index>.
+ printfullsf          - Print full SF internal DB info <SF DB index> .
+ printactsf           - Print full active US SF internal DB info.
+ printactphs          - Print full active PHS internal DB info.
+ printta              - Print DSX transaction DB info.
+ printmsg             - Print DSX TA req/rsp/ack msg buffers <TA index>.
+ printusprimarysf     - Print US Primary SF.
+ senddsxevent         - Send DSX TA event <TA index> <Event ID>.
+ sendeventlog         - Send event log <type: 0-DSA, 1-DSC, 2-DSD> <state: REQ-1, RSP-2> <Conf Code>.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+debug> exit
+Qos> quit
+CLI Bye Bye
+
+===== PATH: [docsis Qos dsxtest] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Qos
+Qos> dsxtest
+dsxtest> help
+Console Commands for this level:
+ test1                - Generate DSA request via DSX API.
+ test2                - Generate DSC request via DSX API.
+ test3                - Generate DSD request via DSX API.
+ test4                - Generate DSA request via DQOS API.
+ test5                - Generate DSC request via DQOS API.
+ test6                - Generate DSA request via DQOS API (with 4 SF structures).
+ testdsd              - Generate DSD req for specified SF <SF handle>.
+ testsfping           - Create SF of the specified sched type with ICMP classifier <Sched-type(6 - UGS, 2 - BE)>.
+ substsfid            - Substitute old SFID by new one <old-SFID><new-SFID>.
+ getsfinfo            - Get Service Flow info <SF handle> via DSX API.
+ getclassinfo         - Get classifier info <Clsf handle> via DSX API.
+ getphsinfo           - Get PHS info <Clsf handle> <PHS handle> via DSX API.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+dsxtest> exit
+Qos> quit
+CLI Bye Bye
+
+===== PATH: [docsis Qos atp] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Qos
+Qos> atp
+atp> help
+Console Commands for this level:
+ dsa100a              - Initiate DSA with 1 or 2 SFs <GrantSize (100 or 200)> <US UDP-TCP port> <DS UDP-TCP port>.
+ dsc200a              - Initiate DSC with 1 or 2 SFs <US SFID>,<GrantSize (100 or 200)> <DS SFID> <DS ClsfID> <DS UDP-TCP port>.
+ dsa100_abc           - Initiate DSA with 1 US SF <GrantSize (100 or 200)> <UDP-TCP port-A> <UDP-TCP port-B> <UDP-TCP port-C>.
+ dsa300a              - Initiate DSA with 1 UGS SF, 2 Clsf and 1 PHS <US IP dest addr> <US UDP-TCP port>.
+ dsc300a              - Initiate DSC to activate PHS of usf-300a SF <SFID> <CLSFID> <PHSID>.
+ dsa300b              - Initiate DSA with 1 BE SF with 1 Clsf <IP dest addr> <US UDP-TCP port>.
+ dsa_scn_4            - Run DSA with US and DS SFs with SCN (test 4) <US portA> <US portB> <US portC> <DS portD>.
+ dsc_scn_4            - Run DSC for US and DS SFs (test 4) <US SFID> <US port B> <US port C> <DS SFID> <DS ClsfID> <DS port D>.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+atp> exit
+Qos> quit
+CLI Bye Bye
+
+===== PATH: [docsis Debug] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Debug
+Debug> help
+Console Commands for this level:
+ cerreset             - <Rx channel 0,1,2,3> Reset CER counter.
+ equadump             - Dump equalization coeff, RUNNING THIS COMMAND IN APPLICATION MODE CAN CAUSE UNEXPECTED RESULTS.
+ equthresh            - Read the equalizer threshold.
+ macread              - <offset address from 0x90000000> Read from MAC register.
+ macwrite             - <val> <offset address from 0x90000000> Write to MAC register.
+ setequthresh         - <value>; Set the equlaizer threshold.
+ temptuner            - <tuner type:0- WB , 1 - NB > <tuner index> Read the tuner temperature (in MT tuners only).
+ adcdump              - <mode: 0-screen 1-file> <ADC num: 0-WBADC 1-3:NBADC 4:WBADC as NB> <length (in pairs)>;Print/Saves ADC dump.
+ dump                 - Dump PHY registers.
+ read                 - <reg>;Read from PHY register.
+ tunerstatus          - Tuner configuration data. In WBT � regular status. In NBT � status for all tuner.
+ usstatus             - Upstream configuration data.
+ dsstatus             - DS channel status.
+ write                - <data> <reg>;Write data to PHY register.
+ mml                  - <data> <address> write data to physical Soc address .
+ dml                  - <address> <length> dump data from physical Soc address.
+ phystatus            - <0 1 2 3 >;Display status of PHY  given channels.
+ berstatus            - <0 1 2 3 > <time[sec]>;Display BER statistics of PHY  given channels.
+ isrmask              - <bitmask> <intGroup MAC_ERR1_INT_GROUP(0)-REMOTE_PHY_INT_GROUP(9)> <mask(=1)/unmask(0)> ;Mask/Unmask interrupts.
+ clearNvramDsUsFreqDb - Clear DS and US frequency database in NVRAM.
+ clearNvramUsFreqDb   - Clear US frequency database in NVRAM.
+ printNvramDsUsFreqDb - Print US frequency database in NVRAM.
+ initDsUsFreqDb       - init DS and US Freq-Db.
+ allphystatus         - Display status of PHY  for all active channels (in case of D3.0).
+ ucdCollectStatus     - Display UCD collect status.
+ SetDebugOption       - <option> <1/0> Set/Clear debug option.
+ SetAllDebugOptions   - <value> Set value of all debug options.
+ showDebugOptions     - Show debug options.
+ ForceT4Multiplier    - Set T4 Multiplier <UCID> <Mult = 1..10> (UCID 0 --> All ports, Mult 0 --> OFF, Mult -1 --> Print).
+ ForceRngRspAbort     - Abort all RNG-RSP <UCID> <Set = 1/0> (UCID 0 --> All ports, Set -1 --> Print).
+ ForceRngRspFreq      - Ignore RNG-RSP that appear within the timeout <UCID> <Timeout> (UCID 0 --> All ports, Timeout 0 --> OFF, Timeout -1 --> Print).
+ ForceRngRspDRW       - Ignore/Override(once)/Use DRW (Pload Min Set) TLV in RNG-RSP <Ignore/Override/Off/Print> <Val (for Override)>).
+ ForceRngRspPowerOffset - Use specified PowerOffset (TLV2) in next RNG-RSP <UCID> <Val> {if ucid==0, 4 vals, 1 for each port}.
+ RebootSimulate       - simulate an internal reset request [approve: <bool> [holdoff: <number>]].
+ SetMimo              - <-1:inactive, 0:MDD, 1:v4, 2:v6, 3:apm, 4:dpm, NULL:show> MIMO settings.
+ SetMdCfgIpProvMode   - [IpMode: <4:MDD, 0:IPv4, 1:IPv6, NULL:show> [Volatile: <bool>]].
+ DCC                  - Send DCC from file /share/DCC.
+ DBC                  - Send DBC from file /share/DBC.
+ ForceUsPSM           - Force US [1..4] PSM [on | off].
+ ForceDsPSM           - Force DS [1..8] PSM [on | off].
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Debug> exit
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Dsid] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Dsid
+Enter to Dsid Menu
+Dsid> help
+Console Commands for this level:
+ mdfMode              - Print MDF mode.
+ dsidCounters         - Print DSID counters.
+ confCode             - Print DSID confirmation code.
+ reseqDsids           - Print Resequencing DSIDs.
+ mcastDsids           - Print Multicast DSIDs.
+ allDsids             - Print All DSIDs.
+ printDsidDb          - Print DSID DB info.
+ dbridgeMdfDb         - Print DOCSIS Bridge MDF DB info.
+ dbridgeAlt           - Print DOCSIS Bridge address lookup table.
+ dbridgeListCpe       - Print DOCSIS Bridge CPEs MAC adress list.
+ dbridgeCounters      - Print DOCSIS Bridge counters.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Dsid> exit
+Exit from Dsid Menu
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Pp] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Pp
+Enter to Docsis Pp Menu
+Pp> help
+Console Commands for this level:
+ enableTdox           - Enable TDOX.
+ disableTdox          - Disable TDOX.
+ tdox                 - Show TDOX driver internal database.
+ stats                - Show HIL Analysis report.
+ if                   - Show interface counters by network devices.
+ tpPorts              - Show transparent ports frames counters.
+ filters              - Show Filter match counters by filter id.
+ classifiers          - Show Qos-Classifier match packets counters by SF id and classifier id.
+ all                  - Show all Docsis packet processor counters.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Pp> exit
+Exit from Docsis Pp Menu
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [docsis Psm] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> docsis
+docsis> <6>socDriverOpen: ref 21
+Psm
+Enter to Docsis Psm Menu
+Psm> help
+Console Commands for this level:
+ downstream           - Enable/Disable <1,0> downstream <2-8> PSM.
+ upstream             - Enable/Disable <1,0> upstream <2-4> PSM.
+ phy-mac              - Enable/Disable <1,0> 3 upstreams and up to 7 downstreams MACs & PHYs PSM.
+ wb-adc               - Enable/Disable <1,0> WB-ADC.
+ pompt                - Enable/Disable <1,0> PoMPT - DS Primary over MPEG-Tuner.
+ get-pompt            - Get PoMPT mode (ON/OFF) from NVRAM..
+ pp                   - Enable/Disable <1,0> Packet processor PSM.
+ psm                  - Enable/Disable <1,0> PSM.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+Psm> exit
+Exit from Docsis Psm Menu
+docsis> quit
+CLI Bye Bye
+
+===== PATH: [logger] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> logger
+logger> help
+Console Commands for this level:
+ ComponentConfig      - set/unset a component (component_id, 1/0).
+ AllComponentsConfig  - set/unset all components (1/0).
+ ModuleConfig         - set/unset a module (component_id, module_id, 1/0).
+ AllModulesConfig     - set/unset all modules (component_id, 1/0).
+ SeverityConfig       - set/unset a severity level (severity_level, 1/0).
+ AllSeveritiesConfig  - set/unset all severity levels (1/0).
+ SocketConfig         - Set the socket of the Logger UDP target (ip_address, port).
+ FilenameConfig       - Set the filename for the file target (/dev/pts/0 for telnet).
+ QueueLimitConfig     - Set the message queue limits (Message limit, Bytes limit) (0=Unlimited but reset to default on reboot, -1=Default).
+ DebugModulesConfig   - Enable/disable debug output of a module (component_id, module_id, 1/0).
+ AllDebugModulesConfig - Enable/disable debug output of all modules (component_id, 1/0).
+ TimeDisplay          - Set/unset time display	(1/0).
+ ComponentDisplay     - Set/unset component display (1/0).
+ ModuleDisplay        - Set/unset module display (1/0).
+ FullDisplay          - Set full display.
+ DefaultDisplay       - Set default display.
+ ShortDisplay         - Set short display.
+ UserDisplay          - Save/Restore user defined display (1/0).
+ TargetConfig         - Set/unset output target (target_id, 1/0).
+ componentsList       - Show components list and indicates set/unset for each.
+ modulesList          - Show moudles list for a given component (component_id), and indicates set/unset for each.
+ severitiesList       - Show severities list and indicates set/unset for each.
+ displayConfigList    - Show display config list and indicates set/unset for each.
+ targetsList          - Show targets list and indicates set/unset for each.
+ socketShow           - Show the socket of the Logger udp target.
+ filenameShow         - Show the filaname for file target.
+ queueLimitShow       - Show the Logger queue limit.
+ setDefaults          - Set Logger's Configuration default valus.
+ list                 - Show all components and their modules.
+ info                 - Show all logger information (severities, targets, queue...).
+ enable               - Enable logger output.
+ disable              - Disable logger output.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+logger> exit
+mainMenu> quit
+CLI Bye Bye
+
+===== PATH: [eventm] =====
+
+
+>>>
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+mainMenu> eventm
+eventm> help
+Console Commands for this level:
+ SendEvent            - Send an event through the system (cm/mta, event_number, vendor, must_text, vendor_text).
+ SendStdTrap          - Send a standard trap through the system (cm/mta, sub_type, if_id, admin_status, oper_status).
+ ResetLog             - Reset the Event Manager's Log (cm/mta).
+ DefaultEventTables   - Set the Event Manager tables to default (cm/mta).
+ SetEventLevel        - Set new level for an event	(cm/mta, event_id, new_evel).
+ SetEventMask         - Set new mask for an event	(cm/mta, event_id, new_mask).
+ SetEventText         - Set new text for an event  (cm/mta, event_id, new_text).
+ SetPriorityMask      - Set new mask for a priority  (cm/mta, priority, new_mask).
+ GetEventsList        - Gets and prints the events list (cm/mta, vendor_events(1/0)).
+ SetThrotAdmin        - Set the throttling admin status  (cm/mta, 1-Unconstrained/2-Throt below threshold/3-Throt stop at threshold/4-Inhibited).
+ SetThrotThresh       - Set the throttling threshold  (cm/mta, threshold).
+ SetThrotInterval     - Set the throttling interval  (cm/mta, interval).
+ GetThrotParams       - Get the throttling parameters  (cm/mta).
+ StartSyslog          - Start the Syslog service (cm/mta, ipVer: 0-V4/1-V6, IP address).
+ StopSyslog           - Stop the Syslog service (cm/mta).
+ GetSyslogServer      - Get the Syslog server (cm/mta).
+ StartSNMP            - Start the SNMP service (cm/mta).
+ StopSNMP             - Stop the SNMP service (cm/mta).
+ ExitManager          - Stop and exit from the event manager  (cm/mta).
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+ top                  - Go to mainMenu.
+ shell                - Open shell command line, CLI in background.
+ quit                 - Quit and terminate CLI.
+ reboot               - Reboot the system.
+eventm> exit
+mainMenu> quit
+CLI Bye Bye
+
+===== END =====
