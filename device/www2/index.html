@@ -63,11 +63,40 @@ code{background:#0c1218;padding:1px 5px;border-radius:4px;color:#9fe8d8}
 </div>
 
 <div class="card">
+  <h2>2b · 流式直接写入（省内存，推荐）</h2>
+  <p class="mut">请求体一路写进 flash，不在 <code>/var/tmp</code> 落盘 —— 整机只剩 ~7 MB
+  内存时这是唯一稳妥的路子（普通上传要把 3.3 MB 整个放进 ramfs）。校验在做完后进行：
+  整体 CRC 回读比对 + multi image 载荷 CRC + uImage 头 CRC + squashfs 魔数；
+  <b>只有全部通过才会改 <code>ACTIMAGE</code></b>，中途失败槽位不会被选中。</p>
+  <div class="row">
+    <input type="file" id="f2">
+    <button class="dan" id="r1" disabled>流式写 UBFI1 并切到 1</button>
+    <button class="dan" id="r2" disabled>流式写 UBFI2 并切到 2</button>
+  </div>
+  <div class="bar"><i id="pb2"></i></div>
+  <pre id="log3">等待文件…</pre>
+</div>
+
+<div class="card">
+  <h2>时钟</h2>
+  <p class="mut">这台机器没有 RTC、也不跑 NTP，开机就是 1970 —— <code>wget https://</code>
+  的证书校验会因此失败。浏览器知道正确时间，所以打开页面时会自动把时间写给设备。</p>
+  <div class="row">
+    <button id="tsync">用本机时间校对</button>
+    <span class="mut" id="tstate">—</span>
+  </div>
+</div>
+
+<div class="card">
   <h2>备用：不用网页也能刷</h2>
   <pre>wget -O /var/tmp/u.bin http://你的电脑:8000/puma5_ubfi-xxx.bin
 sbflash verify /var/tmp/u.bin
 sbflash write 4 /var/tmp/u.bin      # 4 = UBFI2（先确认 sbflash info 的实际编号）
-sbflash envset ACTIMAGE 2</pre>
+sbflash envset ACTIMAGE 2
+
+# 更省内存（不落盘，直接从管道写 flash）：
+wget -O - http://你的电脑:8000/puma5_ubfi-xxx.bin | sbflash recv 4
+sbflash check 3        # 只读校验某个分区里的镜像是否完好</pre>
 </div>
 
 </main>
@@ -113,6 +142,53 @@ function flash(slot) {
 }
 $('s1').onclick = () => flash(1);
 $('s2').onclick = () => flash(2);
+
+/* ---- 流式写入 ---- */
+$('f2').onchange = () => {
+  const ok = !!$('f2').files.length;
+  $('r1').disabled = !ok; $('r2').disabled = !ok;
+};
+
+function stream_to(slot) {
+  const f = $('f2').files[0];
+  if (!f) return;
+  if (!confirm('流式写入槽位 ' + slot + '（会先擦除整个分区）？')) return;
+  $('r1').disabled = $('r2').disabled = true;
+  $('log3').textContent = '写入 ' + f.name + '（' + f.size + ' 字节）到槽位 ' + slot + '……';
+  const x = new XMLHttpRequest();
+  x.open('POST', api('cmd=recv&slot=' + slot));
+  x.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const p = Math.round(e.loaded * 100 / e.total);
+      $('pb2').style.width = p + '%';
+      $('log3').textContent = '传输 ' + p + '%  (' + e.loaded + ' / ' + e.total + ')\n' +
+        '（设备端在收完后才做擦除后的读回校验，稍等）';
+    }
+  };
+  x.onload = () => {
+    $('log3').textContent = x.responseText;
+    $('r1').disabled = $('r2').disabled = false;
+    status();
+  };
+  x.onerror = () => {
+    $('log3').textContent = '失败：连接中断（可能内存不足或断电）';
+    $('r1').disabled = $('r2').disabled = false;
+  };
+  x.send(f);
+}
+$('r1').onclick = () => stream_to(1);
+$('r2').onclick = () => stream_to(2);
+
+/* ---- 时钟 ---- */
+function sync_time(quiet) {
+  const t = Math.floor(Date.now() / 1000);
+  fetch(api('cmd=settime&t=' + t)).then(r => r.text()).then(txt => {
+    $('tstate').textContent = quiet ? ('已校对 (epoch ' + t + ')') : txt.trim();
+    status();
+  }).catch(() => { if (!quiet) $('tstate').textContent = '校对失败'; });
+}
+$('tsync').onclick = () => sync_time(false);
+setTimeout(() => sync_time(true), 400);
 $('rb').onclick = () => { if (confirm('现在重启？')) fetch(api('cmd=reboot')); };
 
 status();

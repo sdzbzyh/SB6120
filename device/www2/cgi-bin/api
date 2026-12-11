@@ -9,6 +9,9 @@
 #   GET  /cgi-bin/api?cmd=reboot
 #   GET  /cgi-bin/api?cmd=flash&slot=1|2      写「另一个」槽位并改 ACTIMAGE
 #   POST /cgi-bin/api?cmd=upload              请求体 = puma5_ubfi 镜像，落 /var/tmp/upload.bin
+#   POST /cgi-bin/api?cmd=recv&slot=1|2       请求体直接流式写进槽位（不落盘，省内存）
+#   GET  /cgi-bin/api?cmd=check&slot=1|2      只读校验；也可 cmd=check&part=N
+#   GET  /cgi-bin/api?cmd=settime&t=<epoch>   设系统时间（没有 RTC）
 #
 # sbflash 自己会输出 Content-Type / Cache-Control 头，所以这里不要再 echo 任何东西。
 exec /usr/sbin/sbflash www "$QUERY_STRING" "${REQUEST_METHOD:-GET}" "${CONTENT_LENGTH:-0}"

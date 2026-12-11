@@ -279,6 +279,53 @@ sbflash info                     # 打印 /proc/mtd
 sbflash dump   <mtdnum> <out>    # 备份分区
 sbflash verify <ubfi-file>       # uImage 头/数据 CRC + UBFI 长度表 + kernel/rootfs 格式
 sbflash write  <mtdnum> <file>   # 擦除 → 写入 → 读回比对
+sbflash recv   <mtdnum> < img    # 流式写入：stdin 边收边写 flash，只用 96 KB 内存（r31）
+sbflash check  <mtdnum>          # 只读校验分区里已有的镜像（r31，和 recv 同一套校验）
+sbflash settime <epoch>          # 设系统时间（r31；没有 RTC，HTTPS 需要）
+sbflash tty [set]                # 读/修串口 termios
+sbflash envget | envset k v | envunset k
+sbflash www "<query string>" <method> <content-length>
+```
+
+**`recv` 的校验顺序**（全部流式，内存与镜像大小无关）：整段 CRC 的「收到 vs 读回」比对 →
+multi image 载荷 CRC 对 uImage 头里的 `dcrc` → 两个 uImage 头 CRC → UBFI 长度表 →
+squashfs 魔数。**任何一步失败都不会改 `ACTIMAGE`**，所以写坏的是「另一个槽」，开机
+仍然落在原来那份上。
+
+`recv`/`check` 的逻辑可以在 PC 上先验一遍（不需要真机、不碰 flash）：
+
+```sh
+./tools/test_sbflash_host.sh firmware/puma5_ubfi-1.0.6.15-r30.bin
+#  1) check 正例   2) recv 往返逐字节一致
+#  3) 载荷翻一个字节 -> 拒绝   4) 少传 100 字节 -> 拒绝
+```
+
+它把 `sbflash-fw.c` 里的 `sc4()`/`_start()` 剥掉、换成「`/dev/mtd3` = 普通文件」的宿主
+实现，然后直接调 `do_check()`/`do_recv()`。
+
+更进一步：`tools/emu_sbflash.py` 用 Unicorn 跑**真正的 ARM 大端二进制**（擦除=写 `0xFF`，
+8 MB 假 flash），所以连 erase/write 的 ioctl 用法、raw syscall 都覆盖到了：
+
+```sh
+# 造一个 8 MB 假 flash，把镜像放到槽 1（0x40000）
+python3 -c "d=open('firmware/puma5_ubfi-1.0.6.15-r31.bin','rb').read(); b=bytearray(b'\xff'*0x800000); b[0x40000:0x40000+len(d)]=d; open('/tmp/flash8.bin','wb').write(b)"
+
+python3 tools/emu_sbflash.py device/bin/sbflash check 3 --dump /tmp/flash8.bin
+#   -> status=valid（crc_payload == uImage 里的 dcrc）
+
+python3 tools/emu_sbflash.py device/bin/sbflash recv 3 firmware/puma5_ubfi-1.0.6.15-r31.bin
+#   -> flash slice == image: True ; tail erased: True
+#      crc_stream=<X> crc_flash=<X> ... status=valid
+#   （<X> 应当等于构建时打印的槽 1 slice crc32，两条独立路径互相印证）
+
+python3 tools/emu_sbflash.py device/bin/sbflash recv 3 <改了一个字节的镜像>
+#   -> status=invalid  [exit=1]
+```
+
+`sbflash` 自己用 zig 编（freestanding，无 libc）：
+
+```sh
+./device/src/build-fw.sh                 # -> device/bin/sbflash（自检 BE32）
 ```
 
 `verify` 输出示例（在 PC 上用 x86 gcc 编译后对真镜像跑）：

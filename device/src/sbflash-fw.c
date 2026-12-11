@@ -23,6 +23,8 @@ typedef unsigned long  ulong;
 #define SYS_lseek  19
 #define SYS_ioctl  54
 #define SYS_reboot 88
+#define SYS_gettimeofday 78
+#define SYS_settimeofday 79
 
 static long sc4(long n, long a, long b, long c, long d)
 {
@@ -717,6 +719,281 @@ static int do_write(int n, const char *path)
     return 0;
 }
 
+/* ---- streaming write (r31) ----------------------------------------------
+ * `sbflash recv <mtdnum>`: 从 stdin 读镜像，边读边直接写进 flash，只用 96 KB
+ * 缓冲 + 8 KB 头部窗口，内存占用与镜像大小无关。
+ *
+ * 为什么需要：/var 是 ramfs，原来的上传路径要把整个 3.3 MB 镜像先落盘再写
+ * flash，而整机只剩 ~7 MB 空闲 —— 太贴近悬崖。这条路不占内存。
+ *
+ * 校验（全部流式，零额外内存）：
+ *   1. 收到内容的 crc32  ==  从 flash 读回内容的 crc32
+ *   2. multi image 载荷的 crc32  ==  它 uImage 头里记的 dcrc
+ *   3. 两个 uImage 的头 CRC、UBFI 长度表、squashfs 魔数
+ * 三条全过，调用者才允许动 ACTIMAGE。
+ */
+#define HEADWIN 8192
+
+static void memcopy(u8 *d, const u8 *s, long n)
+{
+    long i;
+    for (i = 0; i < n; i++) d[i] = s[i];
+}
+
+/* 检查 off 处的 uImage 头，成功返回 64+payload 并写出 payload 大小 */
+static long hdr_at(const u8 *win, long off, u32 *pay, u32 *dcrc, u32 *hcrc)
+{
+    u8 h[64];
+    u32 hc;
+    memcopy(h, win + off, 64);
+    if (be32(h) != 0x27051956u) return -1;
+    hc = be32(h + 4);
+    h[4] = h[5] = h[6] = h[7] = 0;
+    if (crc32_of(h, 64) != hc) return -1;
+    *pay = be32(win + off + 12);
+    *dcrc = be32(win + off + 24);
+    *hcrc = hc;
+    return 64 + (long)*pay;
+}
+
+static int do_recv(int n, long clen, int quiet)
+{
+    static u8 head[HEADWIN];
+    int fd;
+    struct mtd_info_user info;
+    struct erase_info_user ei;
+    long total = 0, done, off;
+    long total1, mstart, mend;
+    u32 cstream = 0xFFFFFFFFu, cflash = 0xFFFFFFFFu, cpay = 0xFFFFFFFFu;
+    u32 pay1, pay2, dcrc1, dcrc2, hcrc1, hcrc2, kern, fslen;
+    u8 m[4];
+    int bad = 0;
+
+    if (n < 0) { errputs("bad partition number"); return 1; }
+
+    fd = mtd_open(n, O_RDWR);
+    if (fd < 0) { errputs("cannot open mtd (rw)"); return 1; }
+    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
+
+    if (!quiet) {
+        oputs("partition="); oputs(pathbuf);
+        oputs(" size="); oputdec(info.size);
+        oputs(" erasesize="); oputdec(info.erasesize);
+        if (clen > 0) { oputs(" clen="); oputdec((u32)clen); }
+        oputs("\n"); oflush();
+    }
+    if (clen > 0 && (u32)clen > info.size) {
+        errputs("image larger than partition"); sys_close(fd); return 1;
+    }
+
+    /* 整段擦除：流式写入事先不知道镜像多大 */
+    for (done = 0; done < (long)info.size; done += (long)info.erasesize) {
+        ei.start = (u32)done;
+        ei.length = info.erasesize;
+        if (sys_ioctl(fd, MEMERASE, &ei) < 0) {
+            oputs("MEMERASE failed at "); oputdec((u32)done); oputs("\n"); oflush();
+            sys_close(fd); return 1;
+        }
+    }
+    if (!quiet) { oputs("erased "); oputdec(info.size); oputs("\n"); oflush(); }
+
+    if (sys_lseek(fd, 0, SEEK_SET) < 0) { errputs("lseek failed"); sys_close(fd); return 1; }
+
+    while (clen == 0 || total < clen) {
+        long want = (long)sizeof(buf), r;
+        if (clen > 0) { long left = clen - total; if (left < want) want = left; }
+        r = sys_read(0, buf, want);
+        if (r < 0) { errputs("read failed (stdin)"); sys_close(fd); return 1; }
+        if (r == 0) break;
+        if (total + r > (long)info.size) { errputs("image larger than partition"); sys_close(fd); return 1; }
+        if (total < (long)HEADWIN) {
+            long keep = (total + r > (long)HEADWIN) ? (long)HEADWIN - total : r;
+            long i;
+            for (i = 0; i < keep; i++) head[total + i] = buf[i];
+        }
+        cstream = crc32_upd(cstream, buf, (int)r);
+        off = 0;
+        while (off < r) {
+            long w = sys_write(fd, buf + off, r - off);
+            if (w <= 0) { errputs("write failed"); sys_close(fd); return 1; }
+            off += w;
+        }
+        total += r;
+    }
+    cstream ^= 0xFFFFFFFFu;
+    if (!quiet) { oputs("streamed "); oputdec((u32)total); oputs("\n"); oflush(); }
+
+    if (total < 4096) { errputs("image too short"); sys_close(fd); return 1; }
+    if (clen > 0 && total != clen) { errputs("short upload (少于 CONTENT_LENGTH)"); sys_close(fd); return 1; }
+
+    /* ---- 结构检查（只解析那 8 KB 头窗口）---- */
+    total1 = mstart = mend = -1;
+    pay1 = pay2 = dcrc1 = dcrc2 = hcrc1 = hcrc2 = kern = fslen = 0;
+    if (total1 < 0) {
+        total1 = hdr_at(head, 0, &pay1, &dcrc1, &hcrc1);
+        if (total1 < 0) { errputs("本槽 0 处没有合法 uImage（脚本头坏）"); bad = 1; }
+    }
+    if (!bad) {
+        if (total1 + 64 > (long)HEADWIN) { errputs("头部窗口不足（脚本太长）"); bad = 1; }
+        else {
+            long t2 = hdr_at(head, total1, &pay2, &dcrc2, &hcrc2);
+            if (t2 < 0) { errputs("multi image 头坏"); bad = 1; }
+            else {
+                mstart = total1 + 64;
+                mend = mstart + pay2;
+                kern = be32(head + mstart);
+                fslen = be32(head + mstart + 4);
+                if (!quiet) {
+                    oputs("script_bytes="); oputdec(pay1); oputs("\n");
+                    oputs("multi_bytes="); oputdec(pay2); oputs("\n");
+                    oputs("kernel="); oputdec(kern);
+                    oputs("\nrootfs="); oputdec(fslen); oputs("\n");
+                }
+                if (!kern || !fslen) { errputs("UBFI 长度表为空"); bad = 1; }
+                else if (12 + kern + fslen > pay2) { errputs("长度表越界"); bad = 1; }
+            }
+        }
+    }
+
+    /* ---- 读回：整段 CRC + 载荷 CRC ---- */
+    if (!bad) {
+        if (sys_lseek(fd, 0, SEEK_SET) < 0) { errputs("lseek failed"); sys_close(fd); return 1; }
+        done = 0;
+        while (done < total) {
+            long want = total - done, r, a, b;
+            if (want > (long)sizeof(vbuf)) want = (long)sizeof(vbuf);
+            r = sys_read(fd, vbuf, want);
+            if (r <= 0) { errputs("readback failed"); sys_close(fd); return 1; }
+            cflash = crc32_upd(cflash, vbuf, (int)r);
+            a = done > mstart ? done : mstart;
+            b = done + r < mend ? done + r : mend;
+            if (b > a) cpay = crc32_upd(cpay, vbuf + (a - done), (int)(b - a));
+            done += r;
+        }
+        cflash ^= 0xFFFFFFFFu;
+        cpay ^= 0xFFFFFFFFu;
+
+        if (total < mend) { errputs("镜像被截断（没收到完整载荷）"); bad = 1; }
+        if (cstream != cflash) { errputs("crc: flash 内容与收到的字节不一致"); bad = 1; }
+        if (cpay != dcrc2) { errputs("crc: multi image 载荷与 uImage 里的 dcrc 不一致"); bad = 1; }
+        if (!bad) {
+            if (pread_all(fd, m, 4, mstart + 12 + kern) != 4 || m[0] != 'q' || m[1] != 's'
+                || m[2] != 'h' || m[3] != 's') {
+                errputs("rootfs 不是 squashfs"); bad = 1;
+            }
+        }
+        if (quiet) {
+            oputs("size="); oputdec((u32)total);
+            oputs("\nscript_bytes="); oputdec(pay1);
+            oputs("\nmulti_bytes="); oputdec(pay2);
+            oputs("\nkernel="); oputdec(kern);
+            oputs("\nrootfs="); oputdec(fslen); oputs("\n");
+        }
+        oputs("crc_stream="); oputhex(cstream, 8);
+        oputs(" crc_flash="); oputhex(cflash, 8);
+        oputs("\ncrc_payload="); oputhex(cpay, 8);
+        oputs(" dcrc="); oputhex(dcrc2, 8); oputs("\n");
+    }
+
+    if (bad) { oputs("status=invalid\n"); oflush(); sys_close(fd); return 1; }
+    oputs("status=valid\n"); oflush();
+    sys_close(fd);
+    return 0;
+}
+
+/* ---- read-only check (r31) ----------------------------------------------
+ * `sbflash check <mtdnum>`: 把 do_recv 里那套校验原样跑在**已经在 flash 里的**
+ * 数据上，只读不写。这样新代码可以在真机上先验证一半：解析、CRC、魔数都对得
+ * 上，才敢去动 erase/write。也顺便能拿它确认某个槽位里的镜像是不是完好的。
+ */
+static int do_check(int n)
+{
+    static u8 head[HEADWIN];
+    int fd;
+    struct mtd_info_user info;
+    long total1, mstart, mend, done;
+    u32 pay1, pay2, dcrc1, dcrc2, hcrc1, hcrc2, kern, fslen;
+    u32 cflash = 0xFFFFFFFFu, cpay = 0xFFFFFFFFu;
+    u8 m[4];
+
+    if (n < 0) { errputs("bad partition number"); return 1; }
+    fd = mtd_open(n, O_RDONLY);
+    if (fd < 0) { errputs("cannot open mtd"); return 1; }
+    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
+    oputs("partition="); oputs(pathbuf); oputs(" size="); oputdec(info.size); oputs("\n");
+
+    if (pread_all(fd, head, HEADWIN, 0) != (long)HEADWIN) {
+        errputs("short read (head window)"); sys_close(fd); return 1;
+    }
+    total1 = hdr_at(head, 0, &pay1, &dcrc1, &hcrc1);
+    if (total1 < 0) { errputs("0 处不是合法 uImage（脚本头坏）"); sys_close(fd); return 1; }
+    if (total1 + 64 > (long)HEADWIN) { errputs("头部窗口不足"); sys_close(fd); return 1; }
+    {
+        long t2 = hdr_at(head, total1, &pay2, &dcrc2, &hcrc2);
+        if (t2 < 0) { errputs("multi image 头坏"); sys_close(fd); return 1; }
+        mstart = total1 + 64;
+        mend = mstart + pay2;
+        kern = be32(head + mstart);
+        fslen = be32(head + mstart + 4);
+    }
+    oputs("script_bytes="); oputdec(pay1); oputs("\n");
+    oputs("multi_bytes="); oputdec(pay2); oputs("\n");
+    oputs("kernel="); oputdec(kern); oputs("\nrootfs="); oputdec(fslen); oputs("\n");
+    if (!kern || !fslen || 12 + kern + fslen > pay2) { errputs("UBFI 长度表异常"); sys_close(fd); return 1; }
+
+    if (sys_lseek(fd, 0, SEEK_SET) < 0) { errputs("lseek failed"); sys_close(fd); return 1; }
+    done = 0;
+    while (done < mend) {
+        long want = mend - done, r, a, b;
+        if (want > (long)sizeof(vbuf)) want = (long)sizeof(vbuf);
+        r = sys_read(fd, vbuf, want);
+        if (r <= 0) { errputs("short read (payload)"); sys_close(fd); return 1; }
+        cflash = crc32_upd(cflash, vbuf, (int)r);
+        a = done > mstart ? done : mstart;
+        b = done + r < mend ? done + r : mend;
+        if (b > a) cpay = crc32_upd(cpay, vbuf + (a - done), (int)(b - a));
+        done += r;
+    }
+    cflash ^= 0xFFFFFFFFu;
+    cpay ^= 0xFFFFFFFFu;
+    oputs("crc_payload="); oputhex(cpay, 8);
+    oputs(" dcrc="); oputhex(dcrc2, 8); oputs("\n");
+    if (cpay != dcrc2) { errputs("多镜像载荷 CRC 不匹配"); sys_close(fd); return 1; }
+    if (pread_all(fd, m, 4, mstart + 12 + kern) != 4
+        || m[0] != 'q' || m[1] != 's' || m[2] != 'h' || m[3] != 's') {
+        errputs("rootfs 不是 squashfs"); sys_close(fd); return 1;
+    }
+    oputs("rootfs_format=squashfs3-be-lzma\nstatus=valid\n"); oflush();
+    sys_close(fd);
+    return 0;
+}
+
+/* ---- clock (r31) --------------------------------------------------------
+ * 这台机器没有 RTC、也没跑 NTP，开机就是 1970 —— 于是 wget 的 HTTPS 证书
+ * 校验必然失败。浏览器知道正确时间，所以由网页把 Date.now() 送过来。
+ * 注意 ARM OABI/EABI 的 2.6.18 里 time_t 是 32 位。
+ */
+static int do_settime(long t)
+{
+    u32 tv[2];
+    long r;
+    if (t <= 0) { errputs("bad epoch"); return 1; }
+    tv[0] = (u32)t;
+    tv[1] = 0;
+    r = sc4(SYS_settimeofday, (long)tv, 0, 0, 0);
+    if (r < 0) { errputs("settimeofday failed"); return 1; }
+    oputs("epoch="); oputdec((u32)t); oputs("\nok=1\n"); oflush();
+    return 0;
+}
+
+static long now_epoch(void)
+{
+    u32 tv[2];
+    tv[0] = tv[1] = 0;
+    if (sc4(SYS_gettimeofday, (long)tv, 0, 0, 0) < 0) return 0;
+    return (long)tv[0];
+}
+
 /* ---- tiny HTTP/CGI frontend ---------------------------------------------
  * Serves the same API the browser UI talks to.  Everything is done here (no
  * shell applets, no CGI shell quirks): the CGI on the web server is a 2-line
@@ -809,6 +1086,7 @@ static void cmd_status(void)
     } else {
         oputs("version=1.0.6.15\n");
     }
+    oputs("epoch="); oputdec((u32)now_epoch()); oputs("\n");
     n = file_read_all("/proc/version", (u8 *)tmp, sizeof(tmp));
     if (n > 0) {
         int i;
@@ -1031,6 +1309,61 @@ static int do_www(const char *qs, const char *method, const char *clen)
         return 0;
     }
 
+    if (streq(cmd, "recv")) {
+        /* 流式写：请求体就是镜像，直接进 flash（不落 /var，不占内存） */
+        int num, act_part = find_mtd("env1"), act = -1, i;
+        char nm[16];
+        if (!slot[0]) { hdr("text/plain", 0); oputs("ok=0\nerror=missing slot\n"); oflush(); return 0; }
+        if (!streq(slot, "1") && !streq(slot, "2")) {
+            hdr("text/plain", 0); oputs("ok=0\nerror=bad slot\n"); oflush(); return 0;
+        }
+        if (act_part < 0) act_part = 1;
+        {
+            long size = env_read(act_part, envbuf);
+            if (size > 0) {
+                for (i = ENV_HDR; i < size && envbuf[i]; i += slen((const char *)envbuf + i) + 1) {
+                    const char *e = (const char *)envbuf + i;
+                    if (e[0] == 'A' && e[1] == 'C' && e[2] == 'T' && e[3] == 'I' && e[8] == '=')
+                        act = e[9] - '0';
+                }
+            }
+        }
+        if (act == slot[0] - '0') {
+            hdr("text/plain", 0); oputs("ok=0\nerror=该镜像正在运行，请选另一份\n"); oflush(); return 0;
+        }
+        nm[0] = 'U'; nm[1] = 'B'; nm[2] = 'F'; nm[3] = 'I'; nm[4] = slot[0]; nm[5] = 0;
+        num = find_mtd(nm);
+        if (num < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=no such partition\n"); oflush(); return 0; }
+        hdr("text/plain", 0);
+        if (do_recv(num, atoi_(clen), 1) != 0) { oputs("ok=0\nerror=recv failed\n"); oflush(); return 0; }
+        if (do_envmod("ACTIMAGE", slot, 0) != 0) { oputs("ok=0\nerror=env failed\n"); oflush(); return 0; }
+        oputs("ok=1\n");
+        oflush();
+        return 0;
+    }
+
+    if (streq(cmd, "check")) {
+        int num;
+        char nm[16];
+        qs_value(qs, "slot", slot, sizeof(slot));
+        if (streq(slot, "1") || streq(slot, "2")) {
+            nm[0] = 'U'; nm[1] = 'B'; nm[2] = 'F'; nm[3] = 'I'; nm[4] = slot[0]; nm[5] = 0;
+        } else {
+            qs_value(qs, "part", part, sizeof(part));
+            nm[0] = 0;
+        }
+        if (nm[0]) num = find_mtd(nm); else num = atoi_(part);
+        hdr("text/plain", 0);
+        return do_check(num) == 0 ? 0 : 1;
+    }
+
+    if (streq(cmd, "settime")) {
+        char t[24];
+        qs_value(qs, "t", t, sizeof(t));
+        hdr("text/plain", 0);
+        return do_settime((long)atoi_(t)) == 0 ? 0 : 1;
+    }
+
     if (streq(cmd, "log")) {
         char tmp[2048];
         int n = file_read_all("/var/log/messages", (u8 *)tmp, sizeof(tmp));
@@ -1082,7 +1415,8 @@ int sbflash_main(int argc, char **argv)
     crc_init();
     if (argc < 2) {
         errputs("usage: sbflash info | dump <n> <out> | verify <file> | "
-                "write <n> <file> | envget | envset <k> <v> | envunset <k> | "
+                "write <n> <file> | recv <n> < image | check <n> | settime <epoch> | "
+                "envget | envset <k> <v> | envunset <k> | "
                 "www <query> <method> <length> | tty [set]");
         return 2;
     }
@@ -1094,6 +1428,9 @@ int sbflash_main(int argc, char **argv)
         return do_www(argc > 2 ? argv[2] : "", argc > 3 ? argv[3] : "",
                       argc > 4 ? argv[4] : "0");
     if (streq(argv[1], "tty")) return do_tty(argc > 2 && streq(argv[2], "set"));
+    if (streq(argv[1], "recv") && argc == 3) return do_recv(atoi_(argv[2]), 0, 0);
+    if (streq(argv[1], "check") && argc == 3) return do_check(atoi_(argv[2]));
+    if (streq(argv[1], "settime") && argc == 3) return do_settime((long)atoi_(argv[2]));
     if (streq(argv[1], "dump") && argc == 4) return do_dump(atoi_(argv[2]), argv[3]);
     if (streq(argv[1], "verify") && argc == 3) return do_verify(argv[2]);
     if (streq(argv[1], "write") && argc == 4) return do_write(atoi_(argv[2]), argv[3]);

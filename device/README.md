@@ -6,7 +6,7 @@ Linux 用户态的一套"网页刷机 / 备份 / 环境变量"控制台，跑在
 
 ```
 device/
-├── bin/sbflash               ★ 设备上真正跑的：ARM 大端、静态、无 libc、36 KB
+├── bin/sbflash               ★ 设备上真正跑的：ARM 大端、静态、无 libc、24 KB
 ├── src/sbflash-fw.c            上面那个二进制的源码（freestanding，raw syscalls）
 ├── src/sbflash.c               同样的功能但用 libc 写，方便在 PC 上编译调试
 ├── src/build.sh                交叉编译脚本（zig 或 TI/armeb 工具链均可）
@@ -35,6 +35,9 @@ sbflash info                          # /proc/mtd 分区表
 sbflash dump   <mtdnum> <outfile>     # 备份一个分区
 sbflash verify <ubfi-file>            # uImage 头/数据 CRC + UBFI 长度表 + kernel/rootfs 格式
 sbflash write  <mtdnum> <file>        # 擦除 → 写 → 读回比对（不自己改 ACTIMAGE）
+sbflash recv   <mtdnum> < image       # 流式写：stdin 边收边写，内存只占 96 KB
+sbflash check  <mtdnum>               # 只读校验已有镜像（和 recv 同一套校验）
+sbflash settime <epoch>               # 设时间（没有 RTC；网页会自动设）
 sbflash envget                        # 打印 U-Boot 环境变量
 sbflash envset <key> <value>          # 改一个变量，env1/env2 两份都写，CRC 重算
 sbflash envunset <key>
@@ -59,6 +62,9 @@ sbflash write 3 /var/tmp/puma5_ubfi && sbflash envset ACTIMAGE 1 && reboot
 | `GET cmd=backup&part=3` | 二进制流（分区原始内容） |
 | `POST cmd=upload` | 请求体 = 固件；返回 `ok=1 size=N status=valid` |
 | `GET cmd=flash&slot=1` | 校验 + 写入非运行槽 + 改 `ACTIMAGE`；返回 `ok=1` |
+| `POST cmd=recv&slot=1` | 请求体直接流式写进槽（不落 /var），完成后校验再改 `ACTIMAGE` |
+| `GET cmd=check&slot=1\|part=N` | 只读校验 |
+| `GET cmd=settime&t=<epoch>` | 设系统时间 |
 | `GET cmd=log` | `/var/log/messages` |
 | `GET cmd=reboot` | `ok=1` 后重启 |
 
@@ -69,10 +75,7 @@ sbflash write 3 /var/tmp/puma5_ubfi && sbflash envset ACTIMAGE 1 && reboot
 
 ```bash
 # 方式 A：zig（任何平台，无需 TI 工具链）
-pip install ziglang
-python3 -m ziglang cc -target armeb-freestanding-eabi -mcpu=arm1176jzf_s \
-    -O2 -ffreestanding -fno-builtin -fno-sanitize=all -c -o fw.o src/sbflash-fw.c
-python3 -m ziglang ld.lld -m armelfb -static -S -e _start --build-id=none -o bin/sbflash fw.o
+./src/build-fw.sh                       # -> bin/sbflash，末尾自检 BE32 / e_flags
 # ★ 必须用 ld.lld 直接链接：zig 的 cc 默认产出 BE8（指令小端），而本机内核跑 BE32
 #   （原厂 busybox 的 e_flags=0x4000002，没有 EF_ARM_BE8）。链接后检查：
 #   e_flags 不能有 0x800000，代码里 'svc #0' 的字节应是 ef 00 00 00
@@ -92,6 +95,8 @@ python3 tools/emu_sbflash.py device/bin/sbflash info
 python3 tools/emu_sbflash.py device/bin/sbflash envget --dump SB6120.bin
 python3 tools/emu_sbflash.py device/bin/sbflash envset ACTIMAGE 1 --dump SB6120.bin
 python3 tools/emu_sbflash.py device/bin/sbflash www "cmd=status" --dump SB6120.bin
+python3 tools/emu_sbflash.py device/bin/sbflash check 3 --dump SB6120.bin
+python3 tools/emu_sbflash.py device/bin/sbflash recv 3 /tmp/puma5_ubfi
 python3 tools/emu_sbflash.py device/bin/sbflash www "cmd=upload" --method POST \
         --stdin-file /tmp/puma5_ubfi --dump SB6120.bin
 ```

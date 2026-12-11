@@ -9,6 +9,8 @@ syscalls it uses are implemented against Python objects.
     python3 tools/emu_sbflash.py <elf> info
     python3 tools/emu_sbflash.py <elf> verify <image>
     python3 tools/emu_sbflash.py <elf> write <mtdnum> <image>
+    python3 tools/emu_sbflash.py <elf> recv  <mtdnum> <image>   # 模拟 stdin 流式写入
+    python3 tools/emu_sbflash.py <elf> check <mtdnum> [--dump flash.bin]
     python3 tools/emu_sbflash.py <elf> envget [--dump <flash.bin>]
     python3 tools/emu_sbflash.py <elf> envset <k> <v> [--dump <flash.bin>]
 
@@ -319,6 +321,24 @@ def main():
             stdin = open(sys.argv[sys.argv.index("--stdin-file") + 1], "rb").read()
         e = Emu(elf, verbose=verbose, flash=flash)
         rc, out = e.run(["sbflash", "www", q, method, str(len(stdin))], stdin=stdin)
+    elif cmd == "check":
+        num = a[2]
+        e = Emu(elf, verbose=verbose, flash=flash)
+        rc, out = e.run(["sbflash", "check", num])
+    elif cmd == "recv":
+        num = a[2]
+        src = a[3] if len(a) > 3 else None
+        stdin = open(src, "rb").read() if src else sys.stdin.buffer.read()
+        e = Emu(elf, verbose=verbose, flash=flash)
+        rc, out = e.run(["sbflash", "recv", num], stdin=stdin)
+        off, size, _ = PARTS[int(num)]
+        got = bytes(e.flash[off:off + len(stdin)])
+        tail = bytes(e.flash[off + len(stdin):off + size])
+        print("flash slice == image: %s ; tail erased: %s"
+              % (got == stdin, set(tail) <= {0xFF}))
+    elif cmd == "settime":
+        e = Emu(elf, verbose=verbose, flash=flash)
+        rc, out = e.run(["sbflash", "settime", a[2]])
     elif cmd == "envget":
         e = Emu(elf, verbose=verbose, flash=flash)
         rc, out = e.run(["sbflash", "envget"])
