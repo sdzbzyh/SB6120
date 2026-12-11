@@ -1,0 +1,284 @@
+#!/bin/sh
+# bbcheck -- 在真机上逐项验证「自编 busybox 能不能顶掉原厂那份」。
+#
+# 背景：/bin/busybox 是原厂 1.15.2，/bin/busybox-musl 是我们编的 1.37（131 applet）。
+# 从 r35 起两者在能力上是「超集」关系（唯一缺 ping6），但镜像里**没有把任何名字改指向
+# 我们** —— /bin/sh、/bin/ash、/sbin/init 仍是原厂那份。这份脚本就是「下一步改指向」
+# 之前唯一该信的判据：全 PASS 才动，任何一项 FAIL 就先别动。
+#
+# 脚本自己只用原厂 1.15.2 就有的命令（cat chmod cp rm mkdir sleep ps grep cut kill date
+# ls + shell 内建）—— 原厂 busybox 没有 sed/awk/head/tail/wc/tr/sort/mv/stat，其中几个
+# 是我们的 applet 提供的，但脚本不依赖它们（要用的地方一律写全路径 $BB xxx）。
+#
+# 安全边界（故意不做的）：
+#   * 不碰 flash、不碰 ACTIMAGE、不写 /dev/mtd*；
+#   * 不改网络配置（ifconfig/route 只读）；
+#   * 不改时钟（date 只读，绝不 date -s）；
+#   * **不 open /dev/watchdog**（内核 CONFIG_WATCHDOG_NOWAYOUT=y，一开就关不掉，
+#     脚本退出时 close 会直接复位整机）；
+#   * 不执行 init / reboot / poweroff / halt / chroot；
+#   * insmod/rmmod 只做「必然失败」的负例：证明它真的进了内核，而不是空转返回。
+# 会动一下内核的：挂一个 tmpfs 并立刻卸载；mknod 一个 c 1 3（/dev/null 的副本）。
+# 所有写操作都在 /var/tmp/bbcheck.$$ 里，退出时删掉。
+#
+# 用法：  bbcheck              # 全跑，结果另存 /var/log/bbcheck.log
+#         bbcheck --quick      # 只跑 applet 清单 + shell 等价性
+#         bbcheck --list        # 只做「谁指向谁」的审计（改指向之后用这个）
+# 退出码：0 = 没有 FAIL；1 = 有 FAIL。
+
+# 三个路径可以用环境变量覆盖 —— 只为在 PC 上拿假二进制跑通流程（真机上不用管）
+BB=${BB:-/bin/busybox-musl}
+STOCK=${STOCK:-/bin/busybox}
+W=${BB_W:-/var/tmp/bbcheck.$$}
+LOG=${BB_LOG:-/var/log/bbcheck.log}
+MODE=${1:-full}
+
+PASS=0
+FAIL=0
+SKIP=0
+
+mkdir -p /var/log /var/tmp 2>/dev/null
+echo "=== bbcheck $(date) mode=$MODE" >> "$LOG"
+
+ok()   { echo "PASS  $1"; PASS=$((PASS+1)); }
+bad()  { echo "FAIL  $1   [$2]"; FAIL=$((FAIL+1)); echo "FAIL $1 [$2]" >> "$LOG"; }
+skip() { echo "SKIP  $1   ($2)"; SKIP=$((SKIP+1)); }
+
+cleanup() {
+    if [ -d "$W/mnt" ] && grep -q " $W/mnt " /proc/mounts 2>/dev/null; then
+        umount "$W/mnt" 2>/dev/null
+    fi
+    cd / 2>/dev/null
+    rm -rf "$W" 2>/dev/null
+}
+trap cleanup 0 1 2 3 15
+
+# ---------------------------------------------------------------- 0. 审计
+audit() {
+    echo "---- 谁指向谁 ----"
+    n=0
+    for f in /bin/* /sbin/* /usr/bin/* /usr/sbin/*; do
+        [ -L "$f" ] || [ -h "$f" ] || continue
+        case "$(readlink "$f" 2>/dev/null)" in
+            busybox|/bin/busybox|../bin/busybox) n=$((n+1));;
+        esac
+    done
+    echo "指向原厂 busybox 的名字：$n"
+    n=0
+    for f in /bin/* /sbin/* /usr/bin/* /usr/sbin/*; do
+        [ -L "$f" ] || [ -h "$f" ] || continue
+        case "$(readlink "$f" 2>/dev/null)" in
+            busybox-musl|/bin/busybox-musl) n=$((n+1));;
+        esac
+    done
+    echo "指向 busybox-musl 的名字：$n"
+    echo "/bin/sh    -> $(readlink /bin/sh 2>/dev/null)"
+    echo "/bin/ash   -> $(readlink /bin/ash 2>/dev/null)"
+    echo "/sbin/init -> $(readlink /sbin/init 2>/dev/null)"
+}
+
+[ "$MODE" = "--list" ] && { audit; exit 0; }
+
+mkdir -p "$W" || { echo "无法创建 $W"; exit 1; }
+cd "$W" || exit 1
+
+# ---------------------------------------------------------------- 1. 清单
+if [ -f /etc/bb-takeover ]; then
+    echo "---- 0. 这个镜像的改指向级别 ----"
+    cat /etc/bb-takeover
+else
+    echo "---- 0. 这个镜像没有 /etc/bb-takeover（= 一个名字都没改指向）----"
+fi
+
+echo "---- 1. 版本与 applet 清单 ----"
+echo -n "原厂： "; $STOCK 2>&1 | cat
+echo -n "自编： "; $BB 2>&1 | cat
+
+$BB --list > applets.txt 2>/dev/null
+NB=$(grep -c . applets.txt)
+[ "$NB" -ge 120 ] && ok "自编 applet 数 = $NB（>= 120）" || bad "自编 applet 数" "只有 $NB"
+
+# have <name>：在 applets.txt 里精确找一行（applet 名里可能有 [ 之类的正则元字符，不能 grep）
+have() {
+    while read l; do
+        [ "$l" = "$1" ] && return 0
+    done < applets.txt
+    return 1
+}
+
+MISS=""
+for a in ash chmod chroot cp date dd dmesg getopt ifconfig init insmod kill ln lsmod \
+         mkdir mknod mount netstat poweroff pwd reboot renice rm rmmod route umount \
+         watchdog '[' '[['; do
+    have "$a" || MISS="$MISS $a"
+done
+[ -z "$MISS" ] && ok "原厂那 31 个基础名字全覆盖" || bad "缺少 applet" "$MISS"
+
+if [ "$MODE" = "--quick" ]; then
+    echo
+    echo "---- 小结 ----"
+    echo "PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
+    [ "$FAIL" = 0 ] || exit 1
+    exit 0
+fi
+
+# ---------------------------------------------------------------- 2. shell
+echo "---- 2. shell 等价性（最关键：将来 /bin/sh 要换成它）----"
+cat > s.sh <<'EOS'
+v=abc
+n=41
+f() { echo "f:$1"; return 0; }
+f x
+echo "arith=$((n+1)) sub=${v#a} len=${#v}"
+if [ -f /etc/inittab ] && test -r /etc/inittab; then echo "test-ok"; fi
+case "$v" in
+  a*) echo "case-a";;
+  *)  echo "case-other";;
+esac
+for i in 1 2 3; do echo "for$i"; done
+i=0
+while [ $i -lt 2 ]; do i=$((i+1)); echo "while$i"; done
+printf 'p\nq\n' | while read l; do echo "read:$l"; done
+echo "sub=$(echo hi)"
+( echo "subshell" )
+{ echo "group"; }
+x=$( ( echo nested ) )
+echo "nested=$x"
+echo piped | cat
+if false; then echo never; else echo else-ok; fi
+set -- a b; echo "argc=$# first=$1"
+EOS
+sh s.sh > out.stock 2>&1
+RS=$?
+$BB sh s.sh > out.sh 2>&1
+RN=$?
+if [ "$RS" = 0 ] && [ "$RN" = 0 ] && cmp -s out.stock out.sh; then
+    ok "sh：同一脚本输出逐字节一致（$(grep -c . out.sh) 行）"
+else
+    bad "sh 脚本输出不一致" "stock rc=$RS 自编 rc=$RN"
+fi
+if $BB ash s.sh > out.ash 2>&1 && cmp -s out.stock out.ash; then
+    ok "ash：同一脚本输出逐字节一致"
+else
+    bad "ash 输出不一致" "见上面的差异"
+fi
+
+# ---------------------------------------------------------------- 3. 文件工具
+echo "---- 3. 文件工具 ----"
+echo hello > f1
+if $BB cp f1 f2 2>/dev/null && cmp -s f1 f2; then ok "cp"; else bad "cp" "内容不一致"; fi
+$BB chmod 600 f2 2>/dev/null
+M=$(ls -l f2 2>/dev/null | cut -c1-10)
+[ "$M" = "-rw-------" ] && ok "chmod 600" || bad "chmod" "权限变成 $M"
+if $BB mkdir -p a/b/c 2>/dev/null && [ -d a/b/c ]; then ok "mkdir -p"; else bad "mkdir -p" "目录没建出来"; fi
+if $BB ln -s f1 link1 2>/dev/null && [ -L link1 ] && [ "$(cat link1)" = "hello" ]; then
+    ok "ln -s"; else bad "ln -s" "链接不可用"; fi
+$BB dd if=/dev/zero of=z.bin bs=1024 count=4 2>/dev/null
+dd if=/dev/zero of=z2.bin bs=4096 count=1 2>/dev/null
+if [ -f z.bin ] && cmp -s z.bin z2.bin; then ok "dd（4 KiB 全零，与原厂 dd 逐字节相同）"; else bad "dd" "内容/大小不对"; fi
+$BB mknod nullcopy c 1 3 2>/dev/null
+if [ -c nullcopy ]; then ok "mknod c 1 3"; else bad "mknod" "节点没建出来"; fi
+$BB rm -f nullcopy 2>/dev/null
+S1=$($BB stat -c %s /etc/inittab 2>/dev/null)
+S2=$($BB wc -c < /etc/inittab 2>/dev/null)
+[ -n "$S1" ] && [ "$S1" = "$S2" ] && ok "stat -c %s = $S1（与 wc -c 一致）" || bad "stat" "$S1 vs $S2"
+[ "$($BB pwd 2>/dev/null)" = "$(pwd)" ] && ok "pwd" || bad "pwd" "路径不一致"
+
+# ---------------------------------------------------------------- 4. tar
+echo "---- 4. tar 交叉兼容（开机 rcS 就是靠 tar xf var.tar 展开 /var）----"
+mkdir -p td/sub
+echo A > td/a.txt
+echo B > td/sub/b.txt
+if $BB tar cf new.tar td 2>/dev/null && tar tf new.tar 2>/dev/null | grep -q "td/sub/b.txt"; then
+    ok "tar：我们打包 → 原厂能读"; else bad "tar 我们打包/原厂读" "失败"; fi
+if tar cf old.tar td 2>/dev/null && $BB tar tf old.tar 2>/dev/null | grep -q "td/sub/b.txt"; then
+    ok "tar：原厂打包 → 我们能读"; else bad "tar 原厂打包/我们读" "失败"; fi
+mkdir -p x1
+( cd x1 && $BB tar xf ../old.tar 2>/dev/null )
+if cmp -s td/sub/b.txt x1/td/sub/b.txt; then ok "tar：交叉解包内容一致"; else bad "tar 交叉解包" "内容不一致"; fi
+if [ -f /var.tar ]; then
+    tar tf /var.tar 2>/dev/null > l.old
+    $BB tar tf /var.tar 2>/dev/null > l.new
+    $BB sort l.old > l.old.s
+    $BB sort l.new > l.new.s
+    if cmp -s l.old.s l.new.s; then
+        ok "tar：/var.tar 清单与厂版逐行一致（$(grep -c . l.new) 项）"
+    else
+        bad "tar /var.tar 清单" "有差异"
+    fi
+else
+    skip "tar /var.tar" "设备上没有 /var.tar"
+fi
+
+# ---------------------------------------------------------------- 5. 只读系统命令
+echo "---- 5. 只读系统命令 ----"
+$BB ifconfig -a 2>/dev/null | grep -q "eth0" && ok "ifconfig -a（只读）" || bad "ifconfig -a" "没看到 eth0"
+$BB route -n 2>/dev/null | grep -q "Destination" && ok "route -n（只读）" || bad "route -n" "输出不对"
+NL=$($BB netstat -an 2>/dev/null | grep -c .)
+[ "$NL" -gt 3 ] && ok "netstat -an（$NL 行）" || bad "netstat -an" "只有 $NL 行"
+$BB lsmod >/dev/null 2>&1 && ok "lsmod" || bad "lsmod" "返回非 0"
+NP=$($BB ps 2>/dev/null | grep -c .)
+[ "$NP" -gt 2 ] && ok "ps（$NP 行）" || bad "ps" "只有 $NP 行"
+$BB free 2>/dev/null | grep -q "Mem" && ok "free" || bad "free" "输出不对"
+ND=$($BB dmesg 2>/dev/null | grep -c .)
+[ "$ND" -gt 0 ] && ok "dmesg（$ND 行）" || bad "dmesg" "没读到"
+$BB getopt "ab:" -a -b7 >/dev/null 2>&1 && ok "getopt" || bad "getopt" "返回非 0"
+if $BB dnsdomainname >/dev/null 2>&1; then ok "dnsdomainname"; else skip "dnsdomainname" "返回非 0（这台机器没配域名，不影响别的）"; fi
+$BB '[' -f /etc/inittab ']' && ok "[ -f ]" || bad "[" "判断错误"
+$BB '[[' -n abc ']]' && ok "[[ -n ]]" || bad "[[" "判断错误"
+$BB kill -0 $$ 2>/dev/null && ok "kill -0（对自己）" || bad "kill -0" "对自己的进程失败"
+$BB date +%Y > y.new 2>/dev/null
+date +%Y > y.old 2>/dev/null
+cmp -s y.new y.old && ok "date +%Y（只读，不设时钟）" || bad "date" "年份不一致"
+
+# ---------------------------------------------------------------- 6. 挂载
+echo "---- 6. mount / umount（挂一个 tmpfs 再卸掉）----"
+mkdir -p mnt
+$BB mount -t tmpfs none mnt > mount.log 2>&1
+MRC=$?
+if grep -q " $W/mnt " /proc/mounts; then
+    ok "mount -t tmpfs（rc=$MRC，已出现在 /proc/mounts）"
+    if $BB umount mnt 2>/dev/null && ! grep -q " $W/mnt " /proc/mounts; then
+        ok "umount"
+    else
+        bad "umount" "还挂着（cleanup 会再试一次，最坏情况 reboot 就干净了）"
+    fi
+else
+    bad "mount -t tmpfs" "$(cat mount.log 2>/dev/null)"
+fi
+
+# ---------------------------------------------------------------- 7. 负例
+echo "---- 7. 模块负例（证明真的进了内核，不是空转）----"
+$BB insmod /var/tmp/definitely-not-a-module.ko > insmod.log 2>&1
+if [ $? -ne 0 ]; then ok "insmod 负例：有错误返回（$(grep -c . insmod.log) 行提示）"; else bad "insmod 负例" "居然成功了？"; fi
+$BB rmmod nosuchmodule_zzz >/dev/null 2>&1
+if [ $? -ne 0 ]; then ok "rmmod 负例"; else bad "rmmod 负例" "居然成功了？"; fi
+
+# ---------------------------------------------------------------- 8. 跳过项
+echo "---- 8. 故意跳过 ----"
+skip "init" "换 init 是最后一步，而且能直接让机器开不起来"
+skip "reboot / poweroff / halt" "不拿正在跑的机器做实验"
+skip "watchdog" "CONFIG_WATCHDOG_NOWAYOUT=y，一 open 就关不掉"
+skip "chroot" "需要一个另外的根"
+skip "date -s" "会改时钟"
+skip "renice" "会改自己的调度优先级，收益为零"
+
+# ---------------------------------------------------------------- 小结
+echo
+echo "---- 小结 ----"
+echo "PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
+audit
+{
+    echo "RESULT PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
+    echo "BB_APPLETS=$NB"
+    echo "STOCK_APPLETS=$($STOCK --list 2>/dev/null | grep -c .)"
+    echo "DATE=$(date)"
+} >> "$LOG"
+if [ "$FAIL" = 0 ]; then
+    echo ">>> 全过：可以考虑下一轮改指向"
+    echo ">>>   ./tools/build_device_firmware.sh --bb-repoint base"
+else
+    echo ">>> 有 FAIL：先别动指向，把上面的 FAIL 行贴出来"
+    exit 1
+fi
+exit 0

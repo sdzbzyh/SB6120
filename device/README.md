@@ -26,6 +26,7 @@ device/
 ├── etc/init.d/ntp              ★ r34：一次性 NTP 校时（只有 /nvram/ntpserver 存在才跑）
 ├── etc/httpd-www2.conf         ★ r34：8080 口令模板（拷到 /nvram/wwwflash.auth 才生效）
 ├── usr/sbin/usbgadget          ★ r34：insmod 原厂 g_ether.ko → usb0（USB 网卡）
+├── usr/sbin/bbcheck            ★ r35：真机上验证"自编 busybox 能不能顶掉原厂那份"
 ├── www/cgi-bin/sbdiag          预置诊断 + telnet/ssh 开关 + U-Boot TFTP 恢复开关（短 URL）
 ├── www/natfeat.htm             原生功能清单（56 项，开/关/自动三态，tools/gen_native_features.py 生成）
 ├── tools/gen_cli_tree.py   →   采集原文 + 翻译表 → climenu-*.htm（在仓库 tools/ 下）
@@ -50,6 +51,17 @@ sbflash i2c    <bus> scan             # r34: I²C 扫描 0x08..0x77（谁 ACK �
 sbflash i2c    <bus> get <addr> [reg] # r34: 读 1 字节（给 reg 就先写寄存器指针）
 sbflash i2c    <bus> set <addr> <reg> <val>   # r34: 写 1 字节
 ```
+
+`bbcheck`（r35）不是刷写工具，是**判断"能不能换掉原厂 busybox"**的脚本：
+
+```sh
+bbcheck                # 全跑：清单 / shell 等价性 / 30 个基础命令 / tar 交叉兼容
+bbcheck --quick        # 只跑清单 + shell 等价性
+bbcheck --list         # 只看谁指向谁（改指向之后用）
+```
+
+它不碰 flash、不改网络、不改时钟、**不 open /dev/watchdog**（`NOWAYOUT=y`，一开就关不掉）。
+判定标准：`FAIL=0` 才考虑用 `tools/build_device_firmware.sh --bb-base` 出下一级镜像。
 
 `sbflash i2c` 依赖 `/dev/i2c-N`。原厂 `/dev` 里没有这个节点，rcS 会按 `/proc/devices` 里
 的 `i2c` 主设备号现建（2.6.18 是 `c 89 0`）；手动建也一样：

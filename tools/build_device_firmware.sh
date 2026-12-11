@@ -40,6 +40,10 @@
 #   /etc/init.d/ntp                r34: 一次性 NTP 对时，只有 /nvram/ntpserver 存在才跑
 #   /etc/httpd-www2.conf           r34: 8080 的可选口令模板（拷到 /nvram/wwwflash.auth 生效）
 #   /usr/sbin/usbgadget            r34: insmod 原厂自带的 g_ether.ko -> usb0（USB 网卡）
+#   /usr/sbin/bbcheck             r35: 真机上逐项验证「自编 busybox 能不能顶掉原厂那份」
+#   --bb-base / --bb-shell / --bb-all
+#                                 r35: 分级把原厂 busybox 的名字改指向 busybox-musl
+#                                 （默认 none = 一个都不改；每级都要先跑 bbcheck）
 #   --lite                         再把 BPI*/SNMPAGENT/QOSDSXSM 五条 pcd 规则关掉并摘依赖
 #
 # Requirements: tools/build-mksquashfs.sh already built (see docs/tools.md §, its
@@ -52,14 +56,26 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 MKSQUASHFS=${MKSQUASHFS:-/tmp/sb6120-mksquashfs/src/others/squashfs-3.3-grml-lzma/squashfs3.3/squashfs-tools/mksquashfs}
 OVERLAY=0
 LITE=0
+# ---- r35: 「把原厂 busybox 顶掉」的分级开关（默认 none：一个名字都不动）--------
+#   none   什么都不改（r35 的默认）：/bin/sh、/sbin/init、cp/chmod/date… 全是原厂那份
+#   base   把 30 个基础名字（30 条链接）改指向 busybox-musl（不含 sh/ash/init）
+#   shell  在 base 之上，再把 /bin/sh、/bin/ash 改指向我们
+#   all    在 shell 之上，再把 /sbin/init 也改指向我们（**最后一步，能开不了机**）
+# 每一级都必须先在真机上用 /usr/sbin/bbcheck 验证过，再进下一级。
+BB_REPOINT=none
 for a in "$@"; do
     case "$a" in
         --install) OVERLAY=1 ;;
         --lite)    LITE=1 ;;      # 关掉 SNMP / BPI / QoS 三组非核心守护进程（实验版）
+        --bb-base)  BB_REPOINT=base ;;
+        --bb-shell) BB_REPOINT=shell ;;
+        --bb-all)   BB_REPOINT=all ;;
+        --bb-*) echo "未知的 --bb-* 选项：$a（只认 --bb-base / --bb-shell / --bb-all）" >&2; exit 1 ;;
     esac
 done
 [ "$LITE" = "1" ] && VER="$VER-lite"
-export LITE
+[ "$BB_REPOINT" != "none" ] && VER="$VER-bb$BB_REPOINT"
+export LITE BB_REPOINT
 
 cd "$REPO"
 [ -x "$MKSQUASHFS" ] || { echo "missing mksquashfs: $MKSQUASHFS (run tools/build-mksquashfs.sh)" >&2; exit 1; }
@@ -100,9 +116,11 @@ cp device/etc/init.d/sshnew     "$RFS/etc/init.d/sshnew"
 cp device/etc/init.d/ntp        "$RFS/etc/init.d/ntp"
 cp device/etc/httpd-www2.conf   "$RFS/etc/httpd-www2.conf"
 cp device/usr/sbin/usbgadget    "$RFS/usr/sbin/usbgadget"
+cp device/usr/sbin/bbcheck      "$RFS/usr/sbin/bbcheck"
 # ---- r29: 现代 userland -------------------------------------------------
-# /bin/busybox-musl 是我们自己编的 busybox 1.37（musl、静态、99 个 applet，含
-# sed/awk/find/grep/xargs/httpd/wget+TLS 等）。**原厂 /bin/busybox 保持不动** ——
+# /bin/busybox-musl 是我们自己编的 busybox 1.37（musl、静态；r29 时 99 个 applet，
+# r35 起 131 个 —— 补上了 ash/init/cp/chmod/date/mount/ifconfig… 这套基础设施）。
+# **原厂 /bin/busybox 保持不动** ——
 # 开机脚本还靠它（ifconfig/route/udhcpc/init 这些我们没编）。
 # 缺哪个 applet，就在 /bin 里补一个指向 busybox-musl 的符号链接；
 # 原厂已经有的名字一律不碰（避免行为变化）。
@@ -134,6 +152,65 @@ for n in override:
             print("   %s/%s -> busybox-musl（替换）" % (d, n))
             break
 print("   busybox-musl: 新建 %d 个符号链接，%d 个 applet 已被原厂占用（跳过）" % (made, skipped))
+
+# ---- r35: --bb-base / --bb-shell / --bb-all 的「改指向」-------------------------
+# 只动「本来就是指向原厂 busybox 的符号链接」，绝不碰真实文件、绝不碰已经在用我们的名字。
+# 相对路径按目录算：/bin -> busybox-musl，/sbin -> ../bin/busybox-musl，
+# /usr/bin 和 /usr/sbin -> ../../bin/busybox-musl（这一点 r29 的 wget 那里踩过坑）。
+stage = os.environ.get('BB_REPOINT', 'none')
+# 30 个「基础名字」：不算 sh/ash（那是 shell），也不算 init（那是最后一步）
+BASE = ['chmod', 'chroot', 'cp', 'date', 'dd', 'dmesg', 'getopt', 'ifconfig',
+        'insmod', 'kill', 'ln', 'lsmod', 'mkdir', 'mknod', 'mount', 'netstat',
+        'poweroff', 'pwd', 'reboot', 'renice', 'rm', 'rmmod', 'route', 'umount',
+        'watchdog', '[', '[[', 'test', 'halt', 'dnsdomainname']
+SHELL = ['sh', 'ash']
+INITONLY = ['init']
+targets = []
+if stage in ('base', 'shell', 'all'):
+    targets = list(BASE)
+if stage in ('shell', 'all'):
+    targets += SHELL
+if stage == 'all':
+    targets += INITONLY
+
+REL = {'bin': 'busybox-musl', 'sbin': '../bin/busybox-musl',
+       'usr/bin': '../../bin/busybox-musl', 'usr/sbin': '../../bin/busybox-musl'}
+# 原厂链接的相对目标按目录不同：/bin -> 'busybox'，/sbin -> '../bin/busybox'，
+# /usr/bin 和 /usr/sbin -> '../../bin/busybox'（**这一条 r35 第一次就漏了**，结果
+# [ [[ chroot dnsdomainname 四个名字没被改指向，靠数「改指向 25 个」才发现）
+STOCK_TARGETS = ('busybox', '/bin/busybox', '../bin/busybox', '../../bin/busybox')
+
+changed = []
+if stage != 'none':
+    # 先确认要换的名字在新二进制里真的有，否则宁可不换
+    have = set(l.strip() for l in open(listfile) if l.strip())
+    lack = [n for n in targets if n not in have]
+    if lack:
+        raise SystemExit("bb-repoint: busybox-musl 里没有这些 applet，拒绝改指向：%s" % ' '.join(lack))
+    for n in targets:
+        for d in dirs:
+            p = os.path.join(rfs, d, n)
+            if not os.path.islink(p):
+                continue
+            if os.readlink(p) in STOCK_TARGETS:
+                os.unlink(p)
+                os.symlink(REL[d], p)
+                changed.append('/%s/%s' % (d, n))
+    marker = os.path.join(rfs, 'etc', 'bb-takeover')
+    with open(marker, 'w') as f:
+        f.write('# r35 的「顶掉原厂 busybox」分级记录（tools/build_device_firmware.sh 生成）\n')
+        f.write('stage=%s\n' % stage)
+        f.write('repointed=%d\n' % len(changed))
+        f.write('names=%s\n' % ' '.join(changed))
+    print("   bb-repoint=%s: 改指向 %d 条符号链接" % (stage, len(changed)))
+    if stage in ('shell', 'all'):
+        print("   ⚠ shell 级：/bin/sh 已换成 busybox-musl —— 工厂脚本从此跑在 1.37 ash 下，")
+        print("     上真机前务必先跑过 /usr/sbin/bbcheck 的 sh/ash 两项")
+    if stage == 'all':
+        print("   ⚠⚠ init 级：/sbin/init 已换成 busybox-musl 的 init —— 这一级能直接开不了机，")
+        print("     只能靠串口 + TFTP recovery 救回来。除非 base/shell 两级都稳稳通过，别用。")
+else:
+    print("   bb-repoint=none: 一个名字都没改（bbcheck 可以随便跑，因为没有任何隐含变化）")
 PY
 # 8080 刷写台：busybox httpd + CGI（原厂 ti_webserver 会吞 POST body）
 mkdir -p "$RFS/www2/cgi-bin"
@@ -147,7 +224,8 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh"
 chmod 755 "$RFS/usr/sbin/dropbear-new" "$RFS/usr/bin/dropbearkey-new" \
-          "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget"
+          "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget" \
+          "$RFS/usr/sbin/bbcheck"
 chmod 644 "$RFS/etc/httpd-www2.conf"
 # dropbear 的主机私钥只给 root 读（原厂是 0644）
 chmod 600 "$RFS/etc/rsa_key.priv"
