@@ -76,9 +76,18 @@ grep httpd nc tftpd crond syslogd less vi diff patch md5sum sha256sum`），有�
 `/proc/cpuinfo` 的 Features 里没有 `tls`，说明 HWCAP_TLS=0，本该走 kuser 分支 —— 但内联
 版本根本不执行那段代码。
 
-**解法：用 ARMv5TE 编译（`-mcpu=arm926ej_s`）**。这样 musl 里 `__get_tp()` 变成经
-`__a_gettp_ptr` 的间接调用，运行期按 HWCAP 选到 `0xffff0fe0`；原子操作也退回 kuser
-`cmpxchg`(0xffff0fc0)。代价是放弃 ldrex/strex，对 400 MHz 单核可以接受。
+而且**HWCAP 是谎报的**：`/proc/self/auxv` 里 `AT_HWCAP & (1<<15)`（HWCAP_TLS）= 1，
+所以就算 musl 走运行期探测，也会把 `__a_gettp_ptr` 指向 cp15 版本。
+
+**两层解法（都要）**：
+
+1. 用 **ARMv5TE 编译（`-mcpu=arm926ej_s`）** —— musl 因此放弃内联 `mrc`，改走
+   `__a_gettp_ptr` 间接调用；原子操作也退回 kuser `cmpxchg`。代价是放弃 ldrex/strex，
+   对 400 MHz 单核可以接受。
+2. 用 `device/src/musl-armeb-kuser-tls.c` **顶掉 `__set_thread_area`** —— 无视 HWCAP，
+   一律把 `__a_gettp_ptr/__a_cas_ptr/__a_barrier_ptr` 钉到
+   `0xffff0fe0 / 0xffff0fc0 / 0xffff0fa0`，再照常发 `set_tls` 让内核记下 tp_value
+   （kuser helper 读的就是它）。链接时该对象排在 `libc.a` 前面，档案里的同名成员不会被拉进来。
 
 ### ★ 文件名陷阱（真机 `bbx: applet not found`）
 

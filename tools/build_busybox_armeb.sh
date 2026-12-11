@@ -22,9 +22,10 @@
 #    直接跳到 0xffff0fe0 —— 即内核在 TLS_REG 模拟模式。
 #    musl 在 __ARM_ARCH_6K__/7 时会把 `__get_tp()` 内联成 mrc，绕过了运行期探测；
 #    于是 errno = *(TP+off) 全部踩到地址 0 → 启动几步就 SIGSEGV。
-#    解法：**用 ARMv5TE 编（-mcpu=arm926ej_s）**，musl 就改走 `__a_gettp_ptr`
-#    运行期探测（`__hwcap & HWCAP_TLS` 为 0 → 指向 0xffff0fe0 的 kuser helper），
-#    原子操作也退回 kuser cmpxchg。真机验证通过。
+#    解法：**用 ARMv5TE 编（-mcpu=arm926ej_s）** 让 musl 放弃内联 mrc、改走
+#    `__a_gettp_ptr` 间接调用；同时用 device/src/musl-armeb-kuser-tls.c 顶掉
+#    `__set_thread_area`，无视 HWCAP_TLS（这颗内核宣称支持 TLS 但寄存器是死的），
+#    一律把三个函数指针钉到 kuser helper（0xffff0fe0 / 0xffff0fc0 / 0xffff0fa0）。
 #
 # 用法：  ./tools/build_busybox_armeb.sh /tmp/bb-build
 # 依赖：  pip install ziglang     （提供 zig，默认路径见下）
@@ -66,6 +67,10 @@ CRT1=$(pick crt1.o); LIBC=$(pick libc.a); RT=$(pick libcompiler_rt.a); ZIGC=$(pi
 for v in CRT1 LIBC RT ZIGC; do eval "x=\$$v"; [ -n "$x" ] || { echo "error: 找不到 $v" >&2; exit 1; }; done
 echo "== 运行时库"; echo "  crt1: $CRT1"; echo "  libc: $LIBC"
 
+# --- 0.5 编译 TLS 修正对象（顶掉 musl 的 __set_thread_area）
+"$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os -c "$HERE/../device/src/musl-armeb-kuser-tls.c" \
+    -o "$OUT/tlsfix.o"
+
 # --- 1. BE32 链接包装器
 cat > "$OUT/cc.sh" <<EOF
 #!/bin/sh
@@ -74,6 +79,7 @@ CRT1=$CRT1
 LIBC=$LIBC
 RT=$RT
 ZIGC=$ZIGC
+TLSFIX=$OUT/tlsfix.o
 for a in "\$@"; do
   [ "\$a" = "-c" ] && exec "\$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os "\$@"
 done
@@ -89,7 +95,7 @@ done
 [ -n "\$out" ] || { echo "cc.sh: no -o" >&2; exit 1; }
 [ "\$reloc" = 1 ] && exec "\$ZIG" ld.lld -r -o "\$out" \$objs
 exec "\$ZIG" ld.lld -static --gc-sections -o "\$out" "\$CRT1" \\
-     --start-group \$objs "\$LIBC" "\$RT" "\$ZIGC" --end-group -e _start
+     --start-group \$objs "\$TLSFIX" "\$LIBC" "\$RT" "\$ZIGC" --end-group -e _start
 EOF
 chmod +x "$OUT/cc.sh"
 
