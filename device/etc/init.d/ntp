@@ -1,0 +1,24 @@
+#!/bin/sh
+# /etc/init.d/ntp -- 一次性 NTP 对时。
+#
+# 这台机器没有 RTC，开机 time() 就是 1970，`wget https://` 的证书校验必然失败。
+# 网页上那个"用本机时间校对"已经能解决（浏览器把 Date.now() 写进来）；
+# 这里再给一个不依赖浏览器的路子：把 NTP 服务器写进**持久化**的 /nvram/ntpserver。
+#
+#     echo 192.168.1.1 > /nvram/ntpserver        # 家里路由器
+#     echo pool.ntp.org > /nvram/ntpserver       # 或者公网（要有 DNS/出口）
+#
+# 没有这个文件就什么都不做。
+SRV_FILE=/nvram/ntpserver
+LOG=/var/log/ntp.log
+[ -f "$SRV_FILE" ] || exit 0
+SRV=$(head -1 "$SRV_FILE" 2>/dev/null)
+[ -n "$SRV" ] || exit 0
+mkdir -p /var/log 2>/dev/null
+echo "== ntp: querying $SRV at $(date)" >> "$LOG"
+/bin/busybox-musl ntpd -n -q -p "$SRV" >> "$LOG" 2>&1
+if [ $? = 0 ]; then
+    echo "== ntp: ok, now $(date)" >> "$LOG"
+else
+    echo "== ntp: failed ($SRV)" >> "$LOG"
+fi

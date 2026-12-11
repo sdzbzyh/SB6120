@@ -1,0 +1,63 @@
+#!/bin/sh
+# /etc/init.d/sshnew -- 自编 dropbear（2026.95，musl / ARMv5）跑在 **2222** 端口。
+#
+# 为什么另起端口：原厂 22 端口那份是 dropbear **0.50（2008）**，只支持 ssh-rsa +
+# diffie-hellman-group1-sha1，现代 OpenSSH 默认全禁，所以每次都要加一串 -o 才连得上。
+# 新这份支持 ed25519 / chacha20-poly1305 / rsa-sha2-sha256 / curve25519，
+# 直接 `ssh -p 2222 cm@192.168.100.1` 就能连。
+#
+# 先并存（22 老、2222 新）是对的：万一新这份起不来，串口和 22 都还在。
+# 确认没问题后想把它挪到 22：改 /etc/init.d/ssh 里的 DROP 指向 /usr/sbin/dropbear-new。
+DROP=/usr/sbin/dropbear-new
+PIDF=/var/run/dropbear-new.pid
+LOG=/var/log/sshnew.log
+PORT=2222
+
+mkdir -p /var/log /var/run 2>/dev/null
+
+# 主机密钥放 /nvram（jffs2，重启不丢）→ 客户端不会每次开机都"Host key changed"。
+# /nvram 不可写时退回 /var/tmp（一样能用，只是每次开机指纹会变）。
+KEYDIR=/nvram/dropbear
+mkdir -p "$KEYDIR" 2>/dev/null || KEYDIR=/var/tmp/dropbear
+mkdir -p "$KEYDIR" 2>/dev/null
+
+# 账号：这份是**没被原厂改过**的 dropbear —— 走标准 getpwnam/getspnam。
+# 而原厂那份 0.50 的 getpwnam() 被换成了读 /var/tmp/tlv* + 内置账号 cm（见 /etc/init.d/ssh）。
+# 这台机器的 /etc/passwd → /var/tmp/passwd 里**只有 root**，且 shadow 里 root 是空口令
+# （dropbear 不接受空口令），所以新这份必须自己补一条，否则登录只会报
+# "login attempt for nonexistent user"。
+add_user() {
+    [ -f /var/tmp/passwd ] || return 0          # var.tar 还没展开就不管
+    grep -q '^cm:' /var/tmp/passwd 2>/dev/null || \
+        echo 'cm:x:0:0:root:/:/bin/sh' >> /var/tmp/passwd
+    [ -f /var/tmp/shadow ] || return 0
+    # 口令 sb6120 的 MD5-crypt（就是 8080 那份同一个哈希）
+    grep -q '^cm:' /var/tmp/shadow 2>/dev/null || \
+        echo 'cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:10063:0:99999:7:::' >> /var/tmp/shadow
+}
+
+case "$1" in
+  stop)
+      if [ -f "$PIDF" ]; then
+          kill "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
+          rm -f "$PIDF"
+      fi
+      ;;
+  status)
+      if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
+          echo "running pid=$(cat "$PIDF") port=$PORT keys=$KEYDIR"
+      else
+          echo "stopped"
+      fi
+      ;;
+  *)
+      [ -x "$DROP" ] || { echo "== sshnew: $DROP 不存在" >> "$LOG"; exit 1; }
+      if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
+          exit 0
+      fi
+      add_user
+      # -R：缺主机密钥就自动生成到 -d 指定的目录里
+      "$DROP" -p "$PORT" -d "$KEYDIR" -R -P "$PIDF" >> "$LOG" 2>&1
+      echo "== sshnew: started on :$PORT, keys=$KEYDIR" >> "$LOG"
+      ;;
+esac

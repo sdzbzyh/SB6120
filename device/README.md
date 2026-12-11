@@ -22,6 +22,10 @@ device/
 ├── etc/init.d/{scanstop,logcap} 开机 scan 0 / 日志截断
 ├── etc/init.d/telnetd          2323 端口的 telnet（真 pty，top/Ctrl-C 正常）
 ├── etc/init.d/ssh              22 端口的 dropbear 0.50（用原厂 /etc/rsa_key.priv，root/sb6120）
+├── etc/init.d/sshnew           ★ r34：2222 端口跑自编 dropbear 2026.95（ed25519/chacha20/rsa-sha2）
+├── etc/init.d/ntp              ★ r34：一次性 NTP 校时（只有 /nvram/ntpserver 存在才跑）
+├── etc/httpd-www2.conf         ★ r34：8080 口令模板（拷到 /nvram/wwwflash.auth 才生效）
+├── usr/sbin/usbgadget          ★ r34：insmod 原厂 g_ether.ko → usb0（USB 网卡）
 ├── www/cgi-bin/sbdiag          预置诊断 + telnet/ssh 开关 + U-Boot TFTP 恢复开关（短 URL）
 ├── www/natfeat.htm             原生功能清单（56 项，开/关/自动三态，tools/gen_native_features.py 生成）
 ├── tools/gen_cli_tree.py   →   采集原文 + 翻译表 → climenu-*.htm（在仓库 tools/ 下）
@@ -42,7 +46,14 @@ sbflash envget                        # 打印 U-Boot 环境变量
 sbflash envset <key> <value>          # 改一个变量，env1/env2 两份都写，CRC 重算
 sbflash envunset <key>
 sbflash www "<query>" <method> <len>  # 网页控制台用的 API（见下）
+sbflash i2c    <bus> scan             # r34: I²C 扫描 0x08..0x77（谁 ACK 谁在）
+sbflash i2c    <bus> get <addr> [reg] # r34: 读 1 字节（给 reg 就先写寄存器指针）
+sbflash i2c    <bus> set <addr> <reg> <val>   # r34: 写 1 字节
 ```
+
+`sbflash i2c` 依赖 `/dev/i2c-N`。原厂 `/dev` 里没有这个节点，rcS 会按 `/proc/devices` 里
+的 `i2c` 主设备号现建（2.6.18 是 `c 89 0`）；手动建也一样：
+`mknod /dev/i2c-0 c 89 0`。参数都吃 `0x50` 和 `80` 两种写法。
 
 例：
 

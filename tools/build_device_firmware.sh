@@ -33,6 +33,13 @@
 #                                  www 后端）—— 原厂 ti_webserver 会吞 POST body
 #   /usr/sbin/dropbear             两处字符串就地改写（tools/patch_dropbear.py）：
 #                                  "Smx573Bcf"->"sb6120"、"/usr/sbin/cli"->"/bin/sh"
+#   /usr/sbin/dropbear-new         r34: 自编 dropbear 2026.95（静态 musl，ed25519 /
+#                                  chacha20-poly1305 / rsa-sha2 / mlkem768 kex）
+#                                  + /usr/bin/dropbearkey-new + /etc/init.d/sshnew
+#                                  跑在 2222，主机密钥生成到 /nvram/dropbear（重启不丢）
+#   /etc/init.d/ntp                r34: 一次性 NTP 对时，只有 /nvram/ntpserver 存在才跑
+#   /etc/httpd-www2.conf           r34: 8080 的可选口令模板（拷到 /nvram/wwwflash.auth 生效）
+#   /usr/sbin/usbgadget            r34: insmod 原厂自带的 g_ether.ko -> usb0（USB 网卡）
 #   --lite                         再把 BPI*/SNMPAGENT/QOSDSXSM 五条 pcd 规则关掉并摘依赖
 #
 # Requirements: tools/build-mksquashfs.sh already built (see docs/tools.md §, its
@@ -87,6 +94,12 @@ cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
 cp device/etc/init.d/telnetd    "$RFS/etc/init.d/telnetd"
 cp device/etc/init.d/ssh        "$RFS/etc/init.d/ssh"
+cp device/bin/dropbear          "$RFS/usr/sbin/dropbear-new"
+cp device/bin/dropbearkey       "$RFS/usr/bin/dropbearkey-new"
+cp device/etc/init.d/sshnew     "$RFS/etc/init.d/sshnew"
+cp device/etc/init.d/ntp        "$RFS/etc/init.d/ntp"
+cp device/etc/httpd-www2.conf   "$RFS/etc/httpd-www2.conf"
+cp device/usr/sbin/usbgadget    "$RFS/usr/sbin/usbgadget"
 # ---- r29: 现代 userland -------------------------------------------------
 # /bin/busybox-musl 是我们自己编的 busybox 1.37（musl、静态、99 个 applet，含
 # sed/awk/find/grep/xargs/httpd/wget+TLS 等）。**原厂 /bin/busybox 保持不动** ——
@@ -133,6 +146,9 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh"
+chmod 755 "$RFS/usr/sbin/dropbear-new" "$RFS/usr/bin/dropbearkey-new" \
+          "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget"
+chmod 644 "$RFS/etc/httpd-www2.conf"
 # dropbear 的主机私钥只给 root 读（原厂是 0644）
 chmod 600 "$RFS/etc/rsa_key.priv"
 # r27: 原厂 dropbear 把 getpwnam 换成了读 TLV 文件的实现，内置账号 cm / "Smx573Bcf"、
@@ -212,6 +228,22 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 原厂 ti_webserver 不把 POST body 交给 CGI，所以这一路必须走 busybox httpd。
          b"if [ -x /etc/init.d/wwwflash ]; then\n"
          b"    /etc/init.d/wwwflash start >/dev/null 2>&1\n"
+         b"fi\n"
+         # 第二条远程终端（2222）：自编 dropbear 2026.95。22 端口那份是原厂 0.50，
+         # 只谈 ssh-rsa + diffie-hellman-group1-sha1，现代 ssh 客户端默认全禁。
+         b"if [ -x /etc/init.d/sshnew ]; then\n"
+         b"    /etc/init.d/sshnew start >/dev/null 2>&1\n"
+         b"fi\n"
+         # 可选 NTP 对时：没有 RTC，开机就是 1970；只有 /nvram/ntpserver 存在才动作。
+         b"if [ -x /etc/init.d/ntp ]; then\n"
+         b"    /etc/init.d/ntp >/dev/null 2>&1 &\n"
+         b"fi\n"
+         # /dev/i2c-0：内核有 i2c-dev，但原厂 /dev 里只有 console.dev 和 tts，没有节点，
+         # 于是 `sbflash i2c` 一上来就 cannot open。主设备号从 /proc/devices 现读，不猜。
+         b"if [ ! -c /dev/i2c-0 ]; then\n"
+         b"    I2CM=$(while read a b; do [ \"$b\" = i2c ] && echo \"$a\"; done < /proc/devices)\n"
+         b"    [ -n \"$I2CM\" ] && mknod /dev/i2c-0 c $I2CM 0 2>/dev/null\n"
+         b"    [ -c /dev/i2c-0 ] || mknod /dev/i2c-0 c 10 89 2>/dev/null\n"
          b"fi\n"
          # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
          # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，

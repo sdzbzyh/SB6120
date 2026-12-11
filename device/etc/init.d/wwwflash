@@ -7,6 +7,10 @@
 # www 后端本来就是从 stdin 读 body 的（cmd=upload），两边正好对口。
 #
 # 只在 LAN 上听，8080 不占用 80，主控制台（/www）照常工作。
+#
+# 可选口令（默认关闭，不改变现有体验）：把 /etc/httpd-www2.conf 拷到
+# /nvram/wwwflash.auth 就生效（jffs2 持久，重启不丢）；删掉即恢复无口令。
+# 口令只保护 8080 上的 /www2，80 端口那个原厂页面是另一个进程，不受影响。
 BB=/bin/busybox-musl
 ROOT=/www2
 PIDF=/var/run/wwwflash.pid
@@ -35,8 +39,14 @@ case "$1" in
     *)
         stop
         [ -x "$BB" ] || { echo "== wwwflash: $BB 不存在" >> "$LOG"; exit 1; }
+        AUTH=
+        if [ -f /nvram/wwwflash.auth ]; then
+            cp /nvram/wwwflash.auth /var/tmp/httpd-www2.conf 2>/dev/null
+            [ -s /var/tmp/httpd-www2.conf ] && AUTH="-c /var/tmp/httpd-www2.conf"
+        fi
         # -f：前台运行（配合 & 才能拿到真是子进程的 pid），-h 指定文档根
-        "$BB" httpd -f -p 0.0.0.0:8080 -h "$ROOT" >> "$LOG" 2>&1 &
+        # -r：浏览器弹框里的标题（只有带 AUTH 时才有意义）
+        "$BB" httpd -f -p 0.0.0.0:8080 -h "$ROOT" -r "SB6120 flash console" $AUTH >> "$LOG" 2>&1 &
         echo $! > "$PIDF"
         ;;
 esac

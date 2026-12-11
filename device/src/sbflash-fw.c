@@ -12,6 +12,7 @@
  */
 typedef unsigned int   u32;
 typedef unsigned char  u8;
+typedef unsigned short u16;
 typedef unsigned long  ulong;
 
 /* ---- syscalls (ARM EABI: number in r7, args in r0..r3, svc #0) ---------- */
@@ -136,6 +137,22 @@ static int atoi_(const char *s)
     return v;
 }
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
+/* 和 atoi_ 不同：0x/0X 前缀按十六进制（I²C 地址/寄存器都是这么写的），
+   解析失败返回 -1，让调用方报错而不是当成 0 */
+static int numarg(const char *s)
+{
+    int v = 0, n = 0, base = 10;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) { base = 16; s += 2; }
+    while (*s) {
+        int d;
+        if (*s >= '0' && *s <= '9') d = *s - '0';
+        else if (base == 16 && *s >= 'a' && *s <= 'f') d = *s - 'a' + 10;
+        else if (base == 16 && *s >= 'A' && *s <= 'F') d = *s - 'A' + 10;
+        else return -1;
+        v = v * base + d; n++; s++;
+    }
+    return n ? v : -1;
+}
 static u32 be32(const u8 *p)
 {
     return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
@@ -1060,6 +1077,134 @@ static int do_check(int n)
     return 0;
 }
 
+/* ---- I²C (r34) ----------------------------------------------------------
+ * 内核已经编进 CONFIG_I2C_CHARDEV=y（avalanche I²C，400 kHz），所以 /dev/i2c-N
+ * 可以直接用。这三个子命令够做"这条总线活着吗、上面挂了什么"：
+ *
+ *   sbflash i2c <bus> scan                  扫 0x08..0x77（谁 ACK 谁就在）
+ *   sbflash i2c <bus> get <addr> [reg]      读 1 字节（给 reg 就先写寄存器地址）
+ *   sbflash i2c <bus> set <addr> <reg> <v>  写 1 字节
+ *
+ * 注意 ioctl 是 ARM 大端下的 i2c-dev（I2C_RDWR = 0x0707，宏里不带 sizeof）。
+ */
+#define I2C_RDWR 0x0707u
+
+struct i2c_msg {
+    u16 addr;
+    u16 flags;
+    u16 len;
+    u8 *buf;
+};
+
+struct i2c_rdwr_ioctl_data {
+    struct i2c_msg *msgs;
+    u32 nmsgs;
+};
+
+static int i2c_open(int bus)
+{
+    char path[24];
+    int i = 0;
+    int fd;
+    path[i++] = '/'; path[i++] = 'd'; path[i++] = 'e'; path[i++] = 'v';
+    path[i++] = '/'; path[i++] = 'i'; path[i++] = '2'; path[i++] = 'c';
+    path[i++] = '-';
+    if (bus >= 10) path[i++] = (char)('0' + bus / 10);
+    path[i++] = (char)('0' + bus % 10);
+    path[i] = 0;
+    fd = (int)sys_open(path, O_RDWR);
+    return fd;
+}
+
+/* 读 addr 的 1 个字节；reg >= 0 时先写寄存器地址。返回 0/-1 */
+static int i2c_read1(int fd, int addr, int reg, u8 *out)
+{
+    u8 r = (u8)reg;
+    struct i2c_msg m[2];
+    struct i2c_rdwr_ioctl_data d;
+    int n = 0;
+    if (reg >= 0) {
+        m[0].addr = (u16)addr; m[0].flags = 0; m[0].len = 1; m[0].buf = &r;
+        n = 1;
+    }
+    m[n].addr = (u16)addr; m[n].flags = 1 /* I2C_M_RD */; m[n].len = 1; m[n].buf = out;
+    d.msgs = m;
+    d.nmsgs = (u32)(n + 1);
+    return sys_ioctl(fd, I2C_RDWR, &d) < 0 ? -1 : 0;
+}
+
+static int i2c_write2(int fd, int addr, u8 reg, u8 val)
+{
+    u8 b[2];
+    struct i2c_msg m;
+    struct i2c_rdwr_ioctl_data d;
+    b[0] = reg; b[1] = val;
+    m.addr = (u16)addr; m.flags = 0; m.len = 2; m.buf = b;
+    d.msgs = &m;
+    d.nmsgs = 1;
+    return sys_ioctl(fd, I2C_RDWR, &d) < 0 ? -1 : 0;
+}
+
+static int do_i2c(int argc, char **argv)
+{
+    int bus, fd, addr;
+    u8 v;
+
+    if (argc < 4) { errputs("usage: sbflash i2c <bus> scan|get|set ..."); return 1; }
+    bus = (int)atoi_(argv[2]);
+    if (bus < 0 || bus > 9) { errputs("bad bus"); return 1; }
+    fd = i2c_open(bus);
+    if (fd < 0) { errputs("cannot open /dev/i2c-N（先确认 udev 建了这个节点）"); return 1; }
+
+    if (streq(argv[3], "scan")) {
+        int a, found = 0;
+        oputs("bus="); oputdec((u32)bus); oputs("\n");
+        for (a = 0x08; a <= 0x77; a++) {
+            if (i2c_read1(fd, a, -1, &v) == 0) {
+                oputs("found "); oputhex((u32)a, 2); oputs("\n");
+                found++;
+            }
+        }
+        oputs("devices="); oputdec((u32)found); oputs("\n");
+        oflush();
+        sys_close(fd);
+        return 0;
+    }
+    if (argc < 5) { errputs("usage: sbflash i2c <bus> get|set <addr> ..."); sys_close(fd); return 1; }
+    addr = numarg(argv[4]);
+    if (addr < 0x08 || addr > 0x7f) { errputs("bad address（0x08..0x77，可写 0x50 也可写 80）"); sys_close(fd); return 1; }
+
+    if (streq(argv[3], "get")) {
+        int reg = (argc >= 6) ? numarg(argv[5]) : -1;
+        if (argc >= 6 && (reg < 0 || reg > 0xff)) { errputs("bad register"); sys_close(fd); return 1; }
+        if (i2c_read1(fd, addr, reg, &v) != 0) { errputs("read failed (NACK?)"); sys_close(fd); return 1; }
+        oputs("addr="); oputhex((u32)addr, 2);
+        if (reg >= 0) { oputs(" reg="); oputhex((u32)reg, 2); }
+        oputs(" value="); oputhex((u32)v, 2);
+        oputs(" ("); oputdec((u32)v); oputs(")\n");
+        oflush();
+        sys_close(fd);
+        return 0;
+    }
+    if (streq(argv[3], "set")) {
+        int reg, val;
+        if (argc < 7) { errputs("usage: sbflash i2c <bus> set <addr> <reg> <value>"); sys_close(fd); return 1; }
+        reg = numarg(argv[5]);
+        val = numarg(argv[6]);
+        if (reg < 0 || reg > 0xff || val < 0 || val > 0xff) {
+            errputs("bad register/value（0..0xff，可写 0x1f 也可写 31）");
+            sys_close(fd); return 1;
+        }
+        if (i2c_write2(fd, addr, (u8)reg, (u8)val) != 0) { errputs("write failed"); sys_close(fd); return 1; }
+        oputs("ok=1\n"); oflush();
+        sys_close(fd);
+        return 0;
+    }
+    errputs("usage: sbflash i2c <bus> scan|get|set");
+    sys_close(fd);
+    return 1;
+}
+
 /* ---- clock (r31) --------------------------------------------------------
  * 这台机器没有 RTC、也没跑 NTP，开机就是 1970 —— 于是 wget 的 HTTPS 证书
  * 校验必然失败。浏览器知道正确时间，所以由网页把 Date.now() 送过来。
@@ -1552,6 +1697,7 @@ int sbflash_main(int argc, char **argv)
     if (argc < 2) {
         errputs("usage: sbflash info | dump <n> <out> | verify <file> | "
                 "write <n> <file> | recv <n> < image | check <n> | settime <epoch> | "
+                "i2c <bus> scan|get|set ... | "
                 "envget | envset <k> <v> | envunset <k> | "
                 "www <query> <method> <length> | tty [set]");
         return 2;
@@ -1566,6 +1712,7 @@ int sbflash_main(int argc, char **argv)
     if (streq(argv[1], "tty")) return do_tty(argc > 2 && streq(argv[2], "set"));
     if (streq(argv[1], "recv") && argc == 3) return do_recv(atoi_(argv[2]), 0, 0);
     if (streq(argv[1], "check") && argc == 3) return do_check(atoi_(argv[2]));
+    if (streq(argv[1], "i2c")) return do_i2c(argc, argv);
     if (streq(argv[1], "settime") && argc == 3) return do_settime((long)atoi_(argv[2]));
     if (streq(argv[1], "dump") && argc == 4) return do_dump(atoi_(argv[2]), argv[3]);
     if (streq(argv[1], "verify") && argc == 3) return do_verify(argv[2]);

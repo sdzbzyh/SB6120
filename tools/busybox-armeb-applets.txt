@@ -50,6 +50,7 @@ nice
 nl
 nohup
 nslookup
+ntpd
 od
 paste
 patch

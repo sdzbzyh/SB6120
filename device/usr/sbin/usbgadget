@@ -1,0 +1,36 @@
+#!/bin/sh
+# usbgadget -- 用内核自带的 g_ether 让这块板子当"USB 网卡"。
+#
+# 内核配置是 CONFIG_USB_ETH=m，模块原厂就带在 rootfs 里：
+#   /lib/modules/2.6.18_pro500/kernel/drivers/usb/gadget/g_ether.ko
+# 所以不用重编内核，insmod 之后就会出现 usb0。
+#
+# ⚠ 前提是 USB 的 D+/D- 已经引出来。SB6120 外壳上没有 USB 口，要自己从板上焊线。
+#
+#   usbgadget            启用：usb0 = 192.168.101.1/24（电脑那头配 192.168.101.2）
+#   usbgadget stop       卸载
+#   usbgadget status     看模块和 usb0
+KO=/lib/modules/2.6.18_pro500/kernel/drivers/usb/gadget/g_ether.ko
+IP=192.168.101.1
+MASK=255.255.255.0
+
+case "$1" in
+  stop)
+      /sbin/ifconfig usb0 0.0.0.0 2>/dev/null
+      /sbin/rmmod g_ether 2>/dev/null
+      echo "usb gadget stopped"
+      ;;
+  status)
+      if grep -q g_ether /proc/modules 2>/dev/null; then echo "module=loaded"; else echo "module=unloaded"; fi
+      /sbin/ifconfig usb0 2>/dev/null | head -4
+      ;;
+  *)
+      [ -f "$KO" ] || { echo "缺少 $KO（--lite 镜像里没有模块）"; exit 1; }
+      if ! grep -q g_ether /proc/modules 2>/dev/null; then
+          /sbin/insmod "$KO" || { echo "insmod 失败：USB 控制器可能没引出"; exit 1; }
+      fi
+      sleep 1
+      /sbin/ifconfig usb0 "$IP" netmask "$MASK" up 2>/dev/null
+      echo "usb0 = $IP/24（对端配 192.168.101.2/24 即可访问本机）"
+      ;;
+esac

@@ -50,6 +50,9 @@ PARTS = {                       # mtdnum -> (offset, size, name)
     7: (0x7B0000, 0x050000, "nvram"),
 }
 
+I2C_RDWR = 0x0707          # i2c-dev 的 ioctl（宏里不带 sizeof，所以只有 16 位）
+I2C_M_RD = 1
+
 SYS = {1: "exit", 3: "read", 4: "write", 5: "open", 6: "close", 19: "lseek", 54: "ioctl"}
 
 
@@ -76,12 +79,50 @@ class Emu:
                                            b"eth0: Link State: UP    Phy 1, Speed = 1000, Duplex = Full\n"),
             "/sys/class/net/eth0/carrier": b"1\n",
         }
+        self._i2c_setup()
         self._load(elf_path)
         self.uc.mem_map(STACK_BASE, STACK_SIZE)
         self.uc.reg_write(UC_ARM_REG_SP, STACK_BASE + STACK_SIZE - 0x1000)
         self.uc.hook_add(UC_HOOK_INTR, self._intr)
 
     # ---- ELF loading ----------------------------------------------------
+    def _i2c_setup(self):
+        """挂在总线 0 上的假器件：0x50 是一片 24C02（第 N 字节的值就是 N），
+        0x1a 是一个只会 NACK 之外什么都没的寄存器器件。scan 应该正好看到 0x50。"""
+        self.i2c_devs = {
+            0x50: {"reg": 0, "mem": bytearray(i & 0xFF for i in range(256))},
+            0x1a: {"reg": 0, "mem": bytearray(b"\x00" * 16)},
+        }
+        self.i2c_log = []
+
+    def _i2c_xfer(self, ptr):
+        """按 kernel 2.6.18 的 i2c_msg 布局（u16 addr/flags/len + ptr，12 字节）执行一次 I2C_RDWR"""
+        msgs_p, nmsgs = struct.unpack(">II", bytes(self.uc.mem_read(ptr, 8)))
+        for k in range(nmsgs):
+            mp = msgs_p + k * 12
+            addr, flags, ln = struct.unpack(">HHH", bytes(self.uc.mem_read(mp, 6)))
+            buf = struct.unpack(">I", bytes(self.uc.mem_read(mp + 8, 4)))[0]
+            addr &= 0x7F
+            dev = self.i2c_devs.get(addr)
+            if dev is None:
+                self.i2c_log.append((addr, "NACK"))
+                return -6                      # -ENXIO：器件没应答
+            if flags & I2C_M_RD:
+                data = bytes(dev["mem"][dev["reg"]:dev["reg"] + ln])
+                data = (data + b"\x00" * ln)[:ln]
+                self.uc.mem_write(buf, data)
+                self.i2c_log.append((addr, "read reg=%#x -> %s"
+                                     % (dev["reg"], data.hex())))
+            else:
+                w = bytes(self.uc.mem_read(buf, ln))
+                if ln == 1:
+                    dev["reg"] = w[0]          # 只写 1 字节 = 设置寄存器指针
+                else:
+                    dev["reg"] = w[0]
+                    dev["mem"][w[0]:w[0] + ln - 1] = w[1:]
+                self.i2c_log.append((addr, "write %s" % w.hex()))
+        return 0
+
     def _load(self, path):
         d = open(path, "rb").read()
         assert d[:4] == b"\x7fELF" and d[5] == 2, "need a 32-bit big-endian ELF"
@@ -182,6 +223,8 @@ class Emu:
                 elif a1 & 0o1000:
                     del self.disk[path][:]
                 return self._open({"kind": "ro", "data": self.disk[path], "pos": 0})
+            if path.startswith("/dev/i2c-") and path[9:].isdigit():
+                return self._open({"kind": "i2c", "bus": int(path[9:]), "pos": 0})
             part = self._part_of(path)
             if part:
                 return self._open({"kind": "flash", "part": part, "pos": 0})
@@ -231,6 +274,10 @@ class Emu:
             f = self.files.get(a0)
             if not f:
                 return -9
+            if a1 == I2C_RDWR and f["kind"] == "i2c":
+                return self._i2c_xfer(a2)
+            if f["kind"] != "flash":
+                return -25
             if a1 == MEMGETINFO_WRONG:
                 return -22                                 # -EINVAL，和真机一样
             if a1 == MEMGETINFO:
@@ -350,6 +397,13 @@ def main():
         tail = bytes(e.flash[off + len(stdin):off + size])
         print("flash slice == image: %s ; tail erased: %s"
               % (got == stdin, set(tail) <= {0xFF}))
+    elif cmd == "i2c":
+        bus = a[2] if len(a) > 2 else "0"
+        rest = a[3:]
+        e = Emu(elf, verbose=verbose, flash=flash)
+        rc, out = e.run(["sbflash", "i2c", bus] + rest)
+        for addr, what in e.i2c_log:
+            sys.stderr.write("  [i2c %#04x] %s\n" % (addr, what))
     elif cmd == "settime":
         e = Emu(elf, verbose=verbose, flash=flash)
         rc, out = e.run(["sbflash", "settime", a[2]])
