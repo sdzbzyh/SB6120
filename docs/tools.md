@@ -10,6 +10,29 @@
 | `tools/build-mksquashfs.sh` | 编译内核同款 squashfs 3.3 + sqlzma LZMA 参考实现 | 官方源码，正式镜像用它 |
 | `tools/build_rootfs_sqfs.py` | 还原设备节点 + `-be` 打包 + 钉死 `mkfs_time` | 正式镜像的 rootfs 就是它打的 |
 | `device/src/sbflash.c` | 设备端/PC 端镜像校验与 MTD 擦写 | 校验逻辑已在 PC 上验证 |
+| `tools/build_busybox_armeb.sh` | 用 zig 交叉编译现代 busybox（armeb 静态） | 已产出 466 KB 二进制，**待真机验跑** |
+
+---
+
+## 0. `build_busybox_armeb.sh`（补全 busybox）
+
+板子自带的 busybox 1.15.2 缺 `sed awk find head tail wc xargs nc httpd` 等一大批 applet。
+这份现代 busybox 用 **zig**（自带 LLVM + musl 源码，`-target armeb-linux-musleabi
+-mcpu=arm1176jz_s`）静态编译，产物 `device/bin/busybox-musl`：466 KB 原始 / 259 KB gzip。
+
+```sh
+pip install ziglang                       # 提供 zig 0.17
+./tools/build_busybox_armeb.sh /tmp/bb    # 克隆 mirror/busybox 371fe9f + 打补丁 + 编译
+```
+
+要打的三处补丁（脚本里已自动做）：`scripts/trylink` 里的 `--warn-common` / `-Map` /
+`--verbose` 是 GNU ld 专有参数、lld 不认；`.config` 里关掉 `CONFIG_SHA1_HWACCEL` /
+`CONFIG_SHA256_HWACCEL`（x86 SHA-NI 代码交叉编译时报未定义符号）和 `CONFIG_TC`
+（musl 头缺 CBQ 常量）；`SKIP_STRIP=y`（宿主 strip 不认 ARM 大端 ELF）。
+
+`tools/busybox-armeb.config` 是实测可用的最小配置（109 个 applet，含 `sed awk find
+grep httpd nc tftpd crond syslogd less vi diff patch md5sum sha256sum`），有意关掉了
+`ash/hush`（板子上已有 shell，不必重复）和 `iproute/mdev`。
 
 ---
 
