@@ -10,29 +10,54 @@
 | `tools/build-mksquashfs.sh` | 编译内核同款 squashfs 3.3 + sqlzma LZMA 参考实现 | 官方源码，正式镜像用它 |
 | `tools/build_rootfs_sqfs.py` | 还原设备节点 + `-be` 打包 + 钉死 `mkfs_time` | 正式镜像的 rootfs 就是它打的 |
 | `device/src/sbflash.c` | 设备端/PC 端镜像校验与 MTD 擦写 | 校验逻辑已在 PC 上验证 |
-| `tools/build_busybox_armeb.sh` | 用 zig 交叉编译现代 busybox（armeb 静态） | 已产出 466 KB 二进制，**待真机验跑** |
+| `tools/build_busybox_armeb.sh` | 用 zig 交叉编译现代 busybox（armeb **BE32** 静态） | 已产出 609 KB 二进制，**待真机验跑** |
 
 ---
 
 ## 0. `build_busybox_armeb.sh`（补全 busybox）
 
 板子自带的 busybox 1.15.2 缺 `sed awk find head tail wc xargs nc httpd` 等一大批 applet。
-这份现代 busybox 用 **zig**（自带 LLVM + musl 源码，`-target armeb-linux-musleabi
--mcpu=arm1176jz_s`）静态编译，产物 `device/bin/busybox-musl`：466 KB 原始 / 259 KB gzip。
+这份现代 busybox 用 **zig**（自带 LLVM + musl 源码）交叉编译，产物
+`device/bin/busybox-musl`：**609 KB 原始 / 313 KB gzip**，静态、无动态解释器。
 
 ```sh
 pip install ziglang                       # 提供 zig 0.17
-./tools/build_busybox_armeb.sh /tmp/bb    # 克隆 mirror/busybox 371fe9f + 打补丁 + 编译
+./tools/build_busybox_armeb.sh /tmp/bb    # 克隆 mirror/busybox 371fe9f + 打补丁 + 编译 + 自检
 ```
 
-要打的三处补丁（脚本里已自动做）：`scripts/trylink` 里的 `--warn-common` / `-Map` /
-`--verbose` 是 GNU ld 专有参数、lld 不认；`.config` 里关掉 `CONFIG_SHA1_HWACCEL` /
-`CONFIG_SHA256_HWACCEL`（x86 SHA-NI 代码交叉编译时报未定义符号）和 `CONFIG_TC`
-（musl 头缺 CBQ 常量）；`SKIP_STRIP=y`（宿主 strip 不认 ARM 大端 ELF）。
+### ★ BE32 陷阱（真机 `Illegal instruction` 的根因）
+
+这台机器的用户态是 **BE32**：指令也按大端存放。证据是工厂二进制 `e_flags=0x04000002`、
+`.text` 开头 `e9 2d 40 10`（`push {r4,lr}`）。
+
+而 zig 链接 `armeb-linux-*` 时会打上 `EF_ARM_BE8` 并**把指令流改成小端存放**（BE8），
+数据仍是大端 —— 于是第一条指令就 SIGILL。第一次真机测试就是这样死的：
+
+| | 工厂 busybox | 第一版（zig 直接链接） | 现在 |
+|---|---|---|---|
+| `.text` 开头 | `e9 2d 40 10` | `00 b0 a0 e3`（字节反了） | `e3 a0 b0 00` |
+| `e_flags` | `0x04000002` | `0x05800200`（含 BE8 位） | `0x05000200` |
+
+**做法**：编译仍用 `zig cc`（目标文件里的指令本来就是 BE32），**链接改用 `zig ld.lld`
+且不加 `--be8`**；musl 的 `crt1.o / libc.a / libcompiler_rt.a / libzigc.a` 从 zig 缓存里
+挑出 ARM 大端的那几份，用 `--start-group` 包住（musl 的 libc.a 需要多轮扫描，
+`frexpl` 在 `libzigc.a` 里）。
+
+### 其它三处补丁
+
+`scripts/trylink` 里的 `--warn-common` / `-Map` / `--verbose` 是 GNU ld 专有参数、lld 不认；
+`.config` 里关掉 `CONFIG_SHA1_HWACCEL` / `CONFIG_SHA256_HWACCEL`（x86 SHA-NI 代码交叉编译时
+报未定义符号）和 `CONFIG_TC`（musl 头缺 CBQ 常量）；`SKIP_STRIP=y`（宿主 strip 不认 ARM 大端 ELF）。
 
 `tools/busybox-armeb.config` 是实测可用的最小配置（109 个 applet，含 `sed awk find
 grep httpd nc tftpd crond syslogd less vi diff patch md5sum sha256sum`），有意关掉了
-`ash/hush`（板子上已有 shell，不必重复）和 `iproute/mdev`。
+`ash/hush`（板子上已有 shell）和 `iproute/mdev`。
+
+### 状态
+
+- 构建：可复现，脚本末尾自检 `e_flags` 里不能有 `0x00800000`；
+- 真机：**待验证**（musl 对 2.6.18 内核的 syscall 兼容性、以及 `movw/movt` 指令 ——
+  ARM1176JZ-S 支持 Thumb-2，若真机再报 SIGILL 需要用 `cat /proc/cpuinfo` 确认核心型号）。
 
 ---
 
