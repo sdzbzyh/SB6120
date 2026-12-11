@@ -1167,6 +1167,16 @@ static int qs_value(const char *qs, const char *key, char *out, int max)
     return -1;
 }
 
+static const char *find_str(const char *h, const char *n)
+{
+    int i, j;
+    for (i = 0; h[i]; i++) {
+        for (j = 0; n[j] && h[i + j] == n[j]; j++) ;
+        if (!n[j]) return h + i;
+    }
+    return 0;
+}
+
 static void cmd_status(void)
 {
     char tmp[256], v[96];
@@ -1220,6 +1230,34 @@ static void cmd_status(void)
                     const char *e = (const char *)envbuf + i;
                     if (e[0] == 'i' && e[6] == '=') { oputs("ip="); oputs(e + 7); oputs("\n"); }
                 }
+            }
+        }
+    }
+    /* 网口：/sys 的 carrier 可靠；速率只有 cpmac_link 里有，而它可能滞后 ——
+     * 所以原样把驱动那行透出来，不假装是实时值。 */
+    {
+        char cl[160], cs[8];
+        int cn, ncar = file_read_all("/sys/class/net/eth0/carrier", (u8 *)cs, sizeof(cs) - 1);
+        if (ncar > 0 && (cs[0] == '0' || cs[0] == '1')) {
+            oputs("link="); oputs(cs[0] == '1' ? "up" : "down"); oputs("\n");
+        } else {
+            oputs("link=unknown\n");
+        }
+        cn = file_read_all("/proc/avalanche/cpmac_link", (u8 *)cl, sizeof(cl) - 1);
+        if (cn > 0) {
+            const char *p;
+            int k;
+            cl[cn] = 0;
+            p = find_str(cl, "Link State: ");
+            if (p) {
+                p += 12;
+                for (k = 0; p[k] && p[k] != '\n' && k < 60; k++) ;
+                oputs("link_drv=");
+                {
+                    int m;
+                    for (m = 0; m < k; m++) oputc(p[m]);
+                }
+                oputs("\n");
             }
         }
     }

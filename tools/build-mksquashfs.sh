@@ -32,6 +32,21 @@ if [ ! -d "$WORK/$SUB" ]; then
     ( cd "$WORK" && git sparse-checkout set "$SUB" )
 fi
 
+# zlib 头文件：容器里常常只装了 libz.so.1，没有 zlib.h。这时直接从源码编一份
+# （github.com/madler/zlib），既不依赖 root，也不用装 -dev 包。
+ZLIB_LIB="$ZL"
+if [ -z "$ZINC" ] && [ ! -e /usr/include/zlib.h ]; then
+    if [ ! -e "$WORK/zlib-src/zlib.h" ]; then
+        echo "zlib.h 不存在，从源码编一份到 $WORK/zlib-prefix"
+        git clone --depth 1 -q https://github.com/madler/zlib "$WORK/zlib-src" ||
+            { echo "cannot fetch zlib" >&2; exit 1; }
+        ( cd "$WORK/zlib-src" && ./configure --prefix="$WORK/zlib-prefix" >/dev/null &&
+          make -s -j4 >/dev/null && make -s install >/dev/null ) || exit 1
+    fi
+    ZINC="$WORK/zlib-prefix/include"
+    ZLIB_LIB="-L$WORK/zlib-prefix/lib"
+fi
+
 CC_EXTRA="-fcommon -include sys/sysmacros.h"
 if [ -n "$ZINC" ]; then
     CC_EXTRA="$CC_EXTRA -I$ZINC"
@@ -43,8 +58,8 @@ export LzmaC=$SRC/lzma/C/Compress/Lzma
 export LzmaAlone=$SRC/lzma/CPP/7zip/Compress/LZMA_Alone
 
 # zlib: when only the runtime library is installed, link it directly
-LZ=""
-if [ ! -e /usr/lib/x86_64-linux-gnu/libz.so ] && [ -e /usr/lib/x86_64-linux-gnu/libz.so.1 ]; then
+LZ="$ZLIB_LIB"
+if [ -z "$LZ" ] && [ ! -e /usr/lib/x86_64-linux-gnu/libz.so ] && [ -e /usr/lib/x86_64-linux-gnu/libz.so.1 ]; then
     mkdir -p "$WORK/zlib"
     ln -sf /usr/lib/x86_64-linux-gnu/libz.so.1 "$WORK/zlib/libz.so"
     LZ="-L$WORK/zlib"

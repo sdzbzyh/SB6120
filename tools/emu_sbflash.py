@@ -72,6 +72,9 @@ class Emu:
                               b"#1 Thu Mar 6 15:26:38 CST 2014\n"),
             "/etc/versions": b"VERSION=1.0.6.14\nBUILD=SCM03\n",
             "/var/log/messages": b"Jan  1 00:00:01 (none) syslog.info syslogd started\n",
+            "/proc/avalanche/cpmac_link": (b"CPMAC devices = 1\n"
+                                           b"eth0: Link State: UP    Phy 1, Speed = 1000, Duplex = Full\n"),
+            "/sys/class/net/eth0/carrier": b"1\n",
         }
         self._load(elf_path)
         self.uc.mem_map(STACK_BASE, STACK_SIZE)
