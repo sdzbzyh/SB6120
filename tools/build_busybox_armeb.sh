@@ -138,6 +138,22 @@ s=open(p).read()
 s=s.replace(' -Wl,--warn-common','').replace('-Wl,--warn-common ','')
 s=s.replace('\techo "-Wl,-Map,$EXE.map -Wl,--verbose"','\techo ""')
 open(p,'w').write(s)
+
+# ★★ 坑 4：clang + ARM 会让 busybox 的 "const 指针 hack" 乱序
+#   libbb.h 把 ptr_to_globals 声明成 const，靠 not_const_pp() 里的内联汇编骗过
+#   编译器再写值。clang 的 ARM 后端会把随后的 load 提到 store 之前 —— 于是
+#   INIT_G() 之后第一次碰 G 的字段，用的是**旧的**（NULL）指针：
+#       ldr sb,[&ptr_to_globals]   ← 先读（还是 0）
+#       str r0,[&ptr_to_globals]
+#       str r0,[sb,#0x84]          ← 往地址 0x84 写 → SIGSEGV
+#   真机表现：awk / httpd 一进 main 就 Segmentation fault（sed 等侥幸没事）。
+#   上游给的正解就是关掉这个优化：-DBB_GLOBAL_CONST=（见 libbb.h 注释），
+#   顺手把 clang 分支也废掉，让代码退化成最朴素的 *(void**)pptr = v。
+for p in ('include/libbb.h', 'libbb/const_hack.c'):
+    s=open(p).read()
+    s=s.replace('#if defined(__clang_major__) && __clang_major__ >= 9',
+                '#if 0 /* SB6120: clang/ARM 在这里会乱序，见 tools/build_busybox_armeb.sh 坑 4 */')
+    open(p,'w').write(s)
 PY
 cp "$CONFIG" .config
 yes "" | make ARCH=arm oldconfig >/dev/null 2>&1

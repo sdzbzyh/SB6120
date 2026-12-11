@@ -119,6 +119,47 @@ bx  lr
 > HWCAP_TLS=1，musl 于是选了 v7 原子操作，而模拟器不认 `dmb`。别拿 Qiling 的
 > TLS/HWCAP 行为当判据。
 
+### ★ 坑 4：clang + ARM 会把 busybox 的「const 指针 hack」编译成先读后写
+
+真机表现（r29，第一条真实可用的 armeb busybox）：`echo` / `sed` / `ls` / `uname` /
+`wc` / `sort` / `printf` 全部正常，但 **`awk` 和 `httpd` 一进 `main` 就 SIGSEGV**。
+`probe6` 证明 musl 的基础函数（malloc/mmap/fork/vfork/strtod/pow/socket/setjmp/
+qsort/regex/opendir/大栈帧/深递归）全都没问题；ARM 2.6.18 又不会给用户态段错误
+打印 PC，于是用 `probe7`（ptrace 抓现场）拿到：
+
+```
+awk:   PC=0x0003152c  (awk_main+0x30)
+httpd: PC=0x00059f5c  (httpd_main+0x28)
+```
+
+反汇编两条指令，都是同一个形状 —— `str rX,[rY]`，其中 `rY` 是**刚被读出来的 NULL**：
+
+```
+ldr  sb, [pc, #0x4d8]   ; sb = &ptr_to_globals
+add  r0, r0, #0x88      ; xzalloc 的返回值 + sizeof(G1)
+ldr  ???, [sb]          ; ← 先读 ptr_to_globals（此刻还是 0）
+str  r0, [sb]           ; 再把新指针写进去
+str  r0, [sb=0, #0x84]  ; ← 往地址 0x84 写 → SIGSEGV
+```
+
+源头在 `include/libbb.h`：`ptr_to_globals` 被声明成 **const 指针**（让 gcc 优化得
+更好），再靠 `not_const_pp()` 里的一段内联汇编「骗过」编译器去写它。clang 的 ARM
+后端不买账：它认为那个 store 落到未知地址，于是把后面 `G.xxx` 需要的
+`ptr_to_globals` 的 load 提到了 store 之前 —— 用上了旧值（NULL）。
+
+上游给的正解就写在 `libbb.h` 的注释里：**用 `-DBB_GLOBAL_CONST=` 关掉这个优化**
+（`CONFIG_EXTRA_CFLAGS="-DBB_GLOBAL_CONST="`）；构建脚本另外把
+`#if defined(__clang_major__) && __clang_major__ >= 9` 两处（`include/libbb.h`、
+`libbb/const_hack.c`）都改成 `#if 0`，让代码退化成最朴素的
+`*(void**)pptr = v; barrier();`。
+
+代价：`ptr_to_globals` 不能再被编译器 CSE，二进制大约 +3.5 KB（542,988 → 546,516）。
+收益：`awk` / `httpd` 正常。
+
+> 这类「看起来无害的指令上收到 SIGSEGV」的现场，**PC 往往不是真正出错的那条**：
+> clang 把 load 提前之后，出错的是后面那条 store，而 PC/LR 反映的是被打乱的顺序。
+> 所以拿到 PC 后一定要把前后十几条指令都反汇编出来看，别只盯着那一条。
+
 ### ★ 文件名陷阱（真机 `bbx: applet not found`）
 
 busybox 靠 **argv[0] 的前缀**决定怎么跑：`is_prefixed_with(name, "busybox")` 成立才把
