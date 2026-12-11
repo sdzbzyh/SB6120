@@ -8,12 +8,23 @@
 # xargs / nc / httpd 等一大批 applet，写脚本很难受；而本仓库所在的沙箱里没有
 # armeb 工具链。zig 自带 LLVM + musl 源码，能直接产出 armeb 静态二进制。
 #
-# ★★ 关键坑：zig 链接 armeb-linux-* 时会给 ELF 打 EF_ARM_BE8 标记并**把指令流
-#    改成小端存放**（BE8）。这台机器的内核是 BE32（指令也按大端存放，工厂二进制
-#    的 e_flags=0x04000002、.text 开头是 `e9 2d 40 10` 就是证据）。BE8 二进制在
-#    BE32 内核上第一条指令就 SIGILL —— 真机实测 `Illegal instruction`。
-#    解决办法：编译仍然用 `zig cc`（目标文件里的指令本来就是 BE32），但**最后一步
-#    链接改用 `zig ld.lld`，且不加 --be8**。本脚本就是这么做的（见 cc.sh）。
+# ★★ 坑 1：zig 链接 armeb-linux-* 时会给 ELF 打 EF_ARM_BE8 标记并**把指令流改成
+#    小端存放**（BE8）。这台机器的内核是 BE32（工厂二进制 e_flags=0x04000002、
+#    .text 开头 `e9 2d 40 10` 就是证据）。BE8 二进制在 BE32 内核上第一条指令就
+#    SIGILL —— 真机实测 `Illegal instruction`。
+#    解法：编译仍用 `zig cc`（目标文件里本来就是 BE32 指令），但**链接改用
+#    `zig ld.lld` 且不加 --be8**。
+#
+# ★★ 坑 2：这颗内核 **没有把 TLS 寄存器（TPIDRURO）交给用户态**。
+#    实测：`set_tls` 返回 0，但 `mrc p15,0,r0,c13,c0,3` 永远读到 0，
+#    而 kuser 页里的 `__kuser_get_tls`(0xffff0fe0) 能读回写入值；
+#    原厂 libuClibc 的 `__aeabi_read_tp` 就是 `mvn r0,#0xf000; sub pc,r0,#0x1f`
+#    直接跳到 0xffff0fe0 —— 即内核在 TLS_REG 模拟模式。
+#    musl 在 __ARM_ARCH_6K__/7 时会把 `__get_tp()` 内联成 mrc，绕过了运行期探测；
+#    于是 errno = *(TP+off) 全部踩到地址 0 → 启动几步就 SIGSEGV。
+#    解法：**用 ARMv5TE 编（-mcpu=arm926ej_s）**，musl 就改走 `__a_gettp_ptr`
+#    运行期探测（`__hwcap & HWCAP_TLS` 为 0 → 指向 0xffff0fe0 的 kuser helper），
+#    原子操作也退回 kuser cmpxchg。真机验证通过。
 #
 # 用法：  ./tools/build_busybox_armeb.sh /tmp/bb-build
 # 依赖：  pip install ziglang     （提供 zig，默认路径见下）
@@ -64,7 +75,7 @@ LIBC=$LIBC
 RT=$RT
 ZIGC=$ZIGC
 for a in "\$@"; do
-  [ "\$a" = "-c" ] && exec "\$ZIG" cc -target $TARGET -mcpu=arm1136j_s -Os "\$@"
+  [ "\$a" = "-c" ] && exec "\$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os "\$@"
 done
 out=""; objs=""; prev=""; reloc=0
 for a in "\$@"; do

@@ -53,6 +53,33 @@ pip install ziglang                       # 提供 zig 0.17
 grep httpd nc tftpd crond syslogd less vi diff patch md5sum sha256sum`），有意关掉了
 `ash/hush`（板子上已有 shell）和 `iproute/mdev`。
 
+### ★ TLS 陷阱（真机 `Segmentation fault` 的根因，比 BE32 更隐蔽）
+
+真机现象：二进制能启动、能打印，但只要一碰 `errno` 就 SIGSEGV。用 `probe2` 定位到
+`open()` 成功（`fd=3`）后读 `errno` 的瞬间崩溃 —— musl 的 `errno` 是 `*(TP+off)`。
+
+用 `probe3` 一测到底：
+
+| 探针 | 真机结果 | 含义 |
+|---|---|---|
+| `mrc p15,0,r0,c13,c0,3` | `0x0` | **TLS 寄存器读不到值** |
+| `svc 0xf0005`（set_tls） | 返回 `0`（成功） | 内核「假装」设置成功 |
+| 再读 TPIDRURO | 仍是 `0x0` | 寄存器始终没被写 |
+| `__kuser_get_tls`(0xffff0fe0) | `0x31010` | **老式 kuser TLS 才是可用的** |
+
+也就是说这颗内核处在 **TLS_REG 模拟模式**：TLS 只经 kuser helper 暴露，`TPIDRURO` 不能用。
+旁证：工厂 `libuClibc-0.9.29.so` 的 `__aeabi_read_tp` 就两条指令
+`mvn r0,#0xf000 / sub pc,r0,#0x1f` —— 直接跳到 `0xffff0fe0`。
+
+而 musl 在 `__ARM_ARCH_6K__/6ZK/7` 时把 `__get_tp()` **内联成 `mrc`**，绕过了它自己的
+运行期探测（`__set_thread_area()` 里那句 `if (__hwcap & HWCAP_TLS)`）；本机
+`/proc/cpuinfo` 的 Features 里没有 `tls`，说明 HWCAP_TLS=0，本该走 kuser 分支 —— 但内联
+版本根本不执行那段代码。
+
+**解法：用 ARMv5TE 编译（`-mcpu=arm926ej_s`）**。这样 musl 里 `__get_tp()` 变成经
+`__a_gettp_ptr` 的间接调用，运行期按 HWCAP 选到 `0xffff0fe0`；原子操作也退回 kuser
+`cmpxchg`(0xffff0fc0)。代价是放弃 ldrex/strex，对 400 MHz 单核可以接受。
+
 ### ★ 文件名陷阱（真机 `bbx: applet not found`）
 
 busybox 靠 **argv[0] 的前缀**决定怎么跑：`is_prefixed_with(name, "busybox")` 成立才把
@@ -65,7 +92,7 @@ argv[1] 当 applet；否则它把**自己的文件名**当 applet 名去查表�
 | 项 | 结果 |
 |---|---|
 | 构建 | 可复现；脚本末尾自检 `e_flags` 不含 `0x00800000`（BE8） |
-| 真机执行 | ✅ 能跑（musl + BE32 在 2.6.18 上没问题） |
+| 真机执行 | ✅ 能跑（BE32 + kuser TLS，见上面两个坑） |
 | CPU 实测 | `cat /proc/cpuinfo`：`ARMv6-compatible rev 4 (v6b)`、`CPU part 0xb76` = **ARM1176JZF-S**，`BogoMIPS 399.76`，Features `swp half thumb fastmult edsp java` |
 | applet 分发 | ✅（改名成 `busybox*` 之后） |
 
