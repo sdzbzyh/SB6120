@@ -55,16 +55,24 @@ static long sc4(long n, long a, long b, long c, long d)
 #define SEEK_SET 0
 #define SEEK_CUR 1
 
-#define MEMGETINFO 0x80044d01u
-#define MEMERASE   0x40084d02u
+/* MEMGETINFO 的命令字里编着 sizeof(struct mtd_info_user)：
+ *   2.6.18（这台机器） = 24 → 0x80184d01
+ *   现代内核            = 32 → 0x80204d01
+ * 老代码里流传的 0x80044d01（size=4）是错的编码，真机直接 EINVAL。
+ * r31 栽过一次：check 一跑就 "MEMGETINFO failed"。所以这里不写死，运行期探测。*/
+#define MEMGETINFO_24 0x80184d01u
+#define MEMGETINFO_32 0x80204d01u
+#define MEMGETINFO_4  0x80044d01u
+#define MEMERASE      0x40084d02u
 
-struct mtd_info_user {
+struct mtd_info_user {              /* 多留 8 字节，内核按 32 字节拷也不会越界 */
     u8  type;
     u32 flags;
     u32 size;
     u32 erasesize;
     u32 writesize;
     u32 oobsize;
+    u32 pad[2];
 };
 
 struct erase_info_user {
@@ -294,6 +302,90 @@ static void mkpath(const char *pre, int n)
  * this rootfs only renames ttys), so fall back to /dev/mtdblockN, which is what
  * the kernel always registers.  Reads work either way; erase/write needs the
  * character device, and rcS now mknod's them. */
+static u32 meminfo_cmd;             /* 0 = 还没探测出来 */
+
+/* 读 /proc/mtd 拿 size/erasesize（ioctl 两条路都不通时兜底） */
+static int hexnum(const char **pp, u32 *out)
+{
+    const char *p = *pp;
+    u32 v = 0;
+    int n = 0;
+    while (*p == ' ') p++;
+    for (;;) {
+        char c = *p;
+        int d;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else break;
+        v = (v << 4) | (u32)d;
+        p++; n++;
+    }
+    if (!n) return -1;
+    *pp = p;
+    *out = v;
+    return 0;
+}
+
+static int mtd_info_proc(int num, struct mtd_info_user *info)
+{
+    int fd = (int)sys_open("/proc/mtd", O_RDONLY);
+    long r, i = 0;
+    if (fd < 0) return -1;
+    r = sys_read(fd, buf, sizeof(buf) - 1);
+    sys_close(fd);
+    if (r <= 0) return -1;
+    buf[r] = 0;
+    while (i < r) {
+        long j = i;
+        while (j < r && buf[j] != '\n') j++;
+        if (j > i + 4 && buf[i] == 'm' && buf[i + 1] == 't' && buf[i + 2] == 'd') {
+            const char *p = (const char *)buf + i + 3;
+            u32 n = 0, sz = 0, es = 0;
+            int digits = 0;
+            while (*p >= '0' && *p <= '9') { n = n * 10 + (u32)(*p - '0'); p++; digits++; }
+            if (digits && n == (u32)num && *p == ':') {
+                p++;
+                if (hexnum(&p, &sz) == 0 && hexnum(&p, &es) == 0) {
+                    info->type = 3;
+                    info->flags = 0;
+                    info->size = sz;
+                    info->erasesize = es;
+                    info->writesize = 1;
+                    info->oobsize = 0;
+                    info->pad[0] = info->pad[1] = 0;
+                    return 0;
+                }
+            }
+        }
+        i = j + 1;
+    }
+    return -1;
+}
+
+/* 拿分区的 size/erasesize：ioctl（自动试三种编码）→ /proc/mtd */
+static int mtd_info(int fd, int num, struct mtd_info_user *info)
+{
+    static const u32 cand[3] = { MEMGETINFO_24, MEMGETINFO_32, MEMGETINFO_4 };
+    int k;
+    info->type = 0; info->flags = 0; info->size = 0; info->erasesize = 0;
+    info->writesize = 0; info->oobsize = 0; info->pad[0] = info->pad[1] = 0;
+    if (meminfo_cmd) {                   /* 先用上次成功的那个 */
+        if (sys_ioctl(fd, meminfo_cmd, info) == 0 && info->size && info->erasesize) return 0;
+        meminfo_cmd = 0;                 /* 不行就重新全试一遍 */
+        info->size = 0; info->erasesize = 0;
+    }
+    for (k = 0; k < 3; k++) {
+        if (sys_ioctl(fd, cand[k], info) == 0 && info->size && info->erasesize) {
+            meminfo_cmd = cand[k];
+            return 0;
+        }
+        info->size = 0; info->erasesize = 0;
+    }
+    if (num >= 0 && mtd_info_proc(num, info) == 0) return 0;
+    return -1;
+}
+
 static int mtd_open(int part, int flags)
 {
     int fd;
@@ -428,7 +520,7 @@ static long env_read(int part, u8 *dst)
     long got = 0;
     fd = mtd_open(part, O_RDONLY);
     if (fd < 0) return -1;
-    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return -1; }
+    if (mtd_info(fd, part, &info) < 0) { sys_close(fd); return -1; }
     if (info.size > ENV_SIZE) info.size = ENV_SIZE;
     while (got < (long)info.size) {
         long r = sys_read(fd, dst + got, (long)info.size - got);
@@ -486,7 +578,7 @@ static int env_write(int part, const u8 *b, long size)
     long done = 0;
     fd = mtd_open(part, O_RDWR);
     if (fd < 0) { errputs("cannot open env partition"); return -1; }
-    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return -1; }
+    if (mtd_info(fd, part, &info) < 0) { sys_close(fd); return -1; }
     if ((u32)size > info.size) size = (long)info.size;
     for (done = 0; done < size; done += (long)info.erasesize) {
         ei.start = (u32)done;
@@ -599,7 +691,7 @@ static int do_dump(int n, const char *out)
     long left;
     fd = mtd_open(n, O_RDONLY);
     if (fd < 0) { errputs("cannot open mtd device"); return 1; }
-    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
+    if (mtd_info(fd, n, &info) < 0) { errputs("cannot get mtd info (MEMGETINFO 与 /proc/mtd 都失败)"); sys_close(fd); return 1; }
     ofd = (int)sys_open(out, O_WRONLY | O_CREAT | O_TRUNC);
     if (ofd < 0) { errputs("cannot create output"); sys_close(fd); return 1; }
     left = (long)info.size;
@@ -639,7 +731,7 @@ static int do_write(int n, const char *path)
 
     fd = mtd_open(n, O_RDWR);
     if (fd < 0) { errputs("cannot open mtd (rw)"); sys_close(sfd); return 1; }
-    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); sys_close(sfd); return 1; }
+    if (mtd_info(fd, n, &info) < 0) { errputs("cannot get mtd info (MEMGETINFO 与 /proc/mtd 都失败)"); sys_close(fd); sys_close(sfd); return 1; }
     if ((u32)size > info.size) { errputs("image larger than partition"); sys_close(fd); sys_close(sfd); return 1; }
 
     oputs("partition="); oputs(pathbuf);
@@ -773,7 +865,7 @@ static int do_recv(int n, long clen, int quiet)
 
     fd = mtd_open(n, O_RDWR);
     if (fd < 0) { errputs("cannot open mtd (rw)"); return 1; }
-    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
+    if (mtd_info(fd, n, &info) < 0) { errputs("cannot get mtd info (MEMGETINFO 与 /proc/mtd 都失败)"); sys_close(fd); return 1; }
 
     if (!quiet) {
         oputs("partition="); oputs(pathbuf);
@@ -919,7 +1011,7 @@ static int do_check(int n)
     if (n < 0) { errputs("bad partition number"); return 1; }
     fd = mtd_open(n, O_RDONLY);
     if (fd < 0) { errputs("cannot open mtd"); return 1; }
-    if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { errputs("MEMGETINFO failed"); sys_close(fd); return 1; }
+    if (mtd_info(fd, n, &info) < 0) { errputs("cannot get mtd info (MEMGETINFO 与 /proc/mtd 都失败)"); sys_close(fd); return 1; }
     oputs("partition="); oputs(pathbuf); oputs(" size="); oputdec(info.size); oputs("\n");
 
     if (pread_all(fd, head, HEADWIN, 0) != (long)HEADWIN) {
@@ -1216,7 +1308,7 @@ static int do_www(const char *qs, const char *method, const char *clen)
             struct mtd_info_user info;
             long left;
             if (fd < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=no such partition\n"); oflush(); return 0; }
-            if (sys_ioctl(fd, MEMGETINFO, &info) < 0) { sys_close(fd); return 0; }
+            if (mtd_info(fd, num, &info) < 0) { sys_close(fd); return 0; }
             hdr("application/octet-stream", "Content-Disposition: attachment; filename=mtd.bin");
             oflush();
             left = (long)info.size;

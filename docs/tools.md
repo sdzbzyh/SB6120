@@ -303,6 +303,10 @@ squashfs 魔数。**任何一步失败都不会改 `ACTIMAGE`**，所以写坏�
 它把 `sbflash-fw.c` 里的 `sc4()`/`_start()` 剥掉、换成「`/dev/mtd3` = 普通文件」的宿主
 实现，然后直接调 `do_check()`/`do_recv()`。
 
+> **模拟器现在照真机的 mtd-abi 走**：`MEMGETINFO` 只认 `0x80184d01`
+> （2.6.18 的 `sizeof(struct mtd_info_user)=24`），对老代码里流传的 `0x80044d01`
+> 返回 `-EINVAL` —— r32 的 "真机 MEMGETINFO failed" 就是这么在 PC 上原样复现出来的。
+
 更进一步：`tools/emu_sbflash.py` 用 Unicorn 跑**真正的 ARM 大端二进制**（擦除=写 `0xFF`，
 8 MB 假 flash），所以连 erase/write 的 ioctl 用法、raw syscall 都覆盖到了：
 

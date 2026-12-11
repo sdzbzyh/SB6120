@@ -30,7 +30,11 @@ from unicorn.arm_const import (
 
 STACK_BASE = 0x7F000000
 STACK_SIZE = 1 << 20
-MEMGETINFO = 0x80044D01
+# 真机的 mtd-abi（2.6.18）里 MEMGETINFO 的命令字编着 sizeof(struct mtd_info_user)=24：
+#   _IOR('M',1,24) = 0x80184D01。写成 0x80044D01（size=4）的客户端在真机上会 EINVAL
+#   —— r31 的 "MEMGETINFO failed" 就是这么来的，所以这里照真机只认 24 字节那个。
+MEMGETINFO = 0x80184D01
+MEMGETINFO_WRONG = 0x80044D01
 MEMERASE = 0x40084D02
 FLASH_SIZE = 0x800000
 ERASE = 0x10000
@@ -224,6 +228,8 @@ class Emu:
             f = self.files.get(a0)
             if not f:
                 return -9
+            if a1 == MEMGETINFO_WRONG:
+                return -22                                 # -EINVAL，和真机一样
             if a1 == MEMGETINFO:
                 size = f["part"][1] if f["kind"] == "flash" else len(f["data"])
                 self.uc.mem_write(a2, struct.pack(">B3xIIIII", 3, 0, size, ERASE, 0x100, 0x40))
