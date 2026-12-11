@@ -1,21 +1,32 @@
 #!/bin/sh
 # /etc/init.d/ssh -- 22 端口的 dropbear 0.50
 #
-# 原厂镜像里其实什么都有：/usr/sbin/dropbear（0.50）和主机私钥 /etc/rsa_key.priv
-# （dropbear 自己的二进制密钥格式，427 字节）。缺的只是：
-#   1) rcS 从来没启动过它（/etc/init.d/sshd.sh 是给 inetd 用的 `dropbear -i` 怪脚本）；
-#   2) 没有 dropbearkey，所以没人"以为"能生成主机密钥。
-# 主机私钥本来就在，直接 -r 用就行，不需要 dropbearkey。
+# 原厂镜像里什么都有：/usr/sbin/dropbear（0.50）+ 主机私钥 /etc/rsa_key.priv
+# （dropbear 自己的二进制密钥格式，427 字节），只是 rcS 从来没启动过它。
+# 没有 dropbearkey 也不要紧：-r 直接用它。
 #
-# 口令：/var/tmp/shadow 由 var.tar 在启动时展开，出厂 root 是空口令，
-# dropbear 不接受空口令，所以启动前把 root 那行换成固定初始口令：
-#     用户名 root / 口令 sb6120
-# 想换：在电脑上 openssl passwd -crypt -salt xy 你的口令 得到 13 字符，
-# 替换下面的 HASH 重新打包；临时改也可以（重启后失效）：
-#     echo "root:<hash>:10063:0:99999:7:::" > /var/tmp/shadow
-# DES crypt 只认前 8 位，口令别超过 8 个字符。
+# ============================ 账号机制（r27 真机确认）========================
+# 这台固件的 dropbear 被原厂改过：动态符号表里 `getpwnam` 是 dropbear 自己定义的
+# （0xea a4，652 字节），**不看 /etc/passwd**，而是：
+#     /var/tmp/tlvPasswordSeedEnable   1 字节开关（存在且非 0 -> 只认内置账号）
+#     /var/tmp/tlvUserName             TLV 下发的用户名
+#     /var/tmp/tlvPassword             密码（crypt 哈希）
+# 三个文件都不存在时退回内置账号。原厂内置账号是  cm / Smx573Bcf  （pw_uid=0,
+# pw_dir="/", pw_shell="/usr/sbin/cli"）。
+#
+# 而"TLV 文件"那条路在真机上是坏的：crypt 比较之后拿未初始化的栈槽当长度做
+# m_burn()，每次认证都 Aiee, segfault!（见文档 §0.33）。所以本固件：
+#   * 不创建任何 /var/tmp/tlv* 文件（保持"内置账号"模式）；
+#   * 用 tools/patch_dropbear.py 把内置口令就地改成 sb6120、pw_shell 改成 /bin/sh。
+# 结果：ssh cm@<设备IP>，口令 sb6120，登录后是 root 的 /bin/sh。
+#
+# /etc/passwd、/etc/shadow 与 SSH 登录**无关**（getspnam 只会覆盖密码字段，
+# 而 "cm" 在 shadow 里没有条目，所以不影响）。要临时改口令，得重新打包改字符串。
+#
+# 想要厂家的 DOCSIS 诊断菜单：登录后执行  /usr/sbin/cli  （sshSessionActive 会
+# 让它进 MAIN> 菜单：cm / logger / system）。
+# ==========================================================================
 
-INIT_HASH='sbOLB/oqRGku6'        # DES crypt("sb6120")
 PIDF=/var/run/dropbear.pid
 KEY=/etc/rsa_key.priv
 LOG=/var/log/dropbear.log
@@ -24,25 +35,21 @@ running() {
     [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
 }
 
-set_root_pw() {
-    [ -f /var/tmp/shadow ] || return 0
-    # 只替换 root 那一行，其它账号原样保留（设备上没有 sed/awk/mv，用重定向拼）
-    { echo "root:$INIT_HASH:10063:0:99999:7:::"; grep -v '^root:' /var/tmp/shadow 2>/dev/null; } > /var/tmp/shadow.new
-    cat /var/tmp/shadow.new > /var/tmp/shadow
-    rm -f /var/tmp/shadow.new
-    chmod 600 /var/tmp/shadow 2>/dev/null
+# TLV 文件存在会把 dropbear 推到那条会崩的 crypt 分支 —— 启动时清掉
+clear_tlv() {
+    rm -f /var/tmp/tlvUserName /var/tmp/tlvPassword /var/tmp/tlvPasswordSeedEnable 2>/dev/null
 }
 
 case "$1" in
   start)
     if running; then echo "dropbear 已在运行（:22）"; exit 0; fi
-    set_root_pw
+    clear_tlv
     /usr/sbin/dropbear -r "$KEY" -p 22 -P "$PIDF" > "$LOG" 2>&1
     sleep 1
     if running; then
-        echo "dropbear 已启动：ssh root@<设备IP>  口令 sb6120"
+        echo "dropbear 已启动：ssh cm@<设备IP>  口令 sb6120  （登录即 root shell）"
     else
-        echo "dropbear 启动失败，日志 /var/log/dropbear.log："
+        echo "dropbear 启动失败，日志 $LOG："
         cat "$LOG" 2>/dev/null
     fi
     ;;

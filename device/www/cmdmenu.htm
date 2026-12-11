@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SB6120 DOCSIS 诊断菜单（SSH 模式）</title>
+<style>*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f5f7;color:#1d2129}
+header{background:#1f2937;color:#fff;padding:10px 16px}
+header h1{font-size:16px;margin:0;font-weight:600}
+header .tag{font-size:12px;background:#374151;border-radius:10px;padding:2px 8px;margin-left:8px}
+main{max-width:940px;margin:14px auto;padding:0 12px 60px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px}
+h3{font-size:14px;margin:18px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top;word-break:break-all}
+th{color:#6b7280;font-weight:500;background:#fafbfc}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:8px 0}
+.hint{color:#6b7280;font-size:12px}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:6px;padding:8px 10px;font-size:13px;margin:10px 0}
+details{border:1px solid #e5e7eb;border-radius:6px;padding:8px 10px;margin:8px 0}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>DOCSIS 诊断菜单（SSH 模式）<span class="tag">Console CLI 1.0.0.5 / MAIN&gt;</span></h1></header>
+<main>
+
+<div class="card">
+  <h2>怎么进去</h2>
+  <p>这是厂家 CLI 的**第二套菜单**，和网页「CLI 诊断」里那 598 条（<code>mainMenu&gt;</code>）是同一个
+  二进制 <code>/usr/sbin/cli</code> 的另一个界面。切换开关是文件 <code>/var/tmp/sshSessionActive</code>：
+  它存在时 CLI 进 <code>MAIN&gt;</code>，不存在时进 <code>mainMenu&gt;</code>。</p>
+  <pre>ssh cm@192.168.100.1        # 口令 sb6120（r27 起；原厂内置是 cm / Smx573Bcf）
+/usr/sbin/cli               # 登录后手动敲，进 MAIN&gt;</pre>
+  <div class="hint">在串口 / 网页命令框里想进同一套菜单，先 <code>printf '' &gt; /var/tmp/sshSessionActive</code>，
+  退出后 <code>rm -f /var/tmp/sshSessionActive</code>。CLI 是行式的，可以直接喂管道：
+  <code>printf 'cm\nstatus\nexit\nquit\n' | /usr/sbin/cli</code></div>
+  <div class="warn">注意：<code>MAIN&gt;</code> 层没有 <code>exit</code>，退出要用 <code>quit</code>；
+  各子菜单内部用 <code>exit</code> 回上一层。进入 <code>cm</code> 时可能先漏一行驱动日志
+  <code>&lt;6&gt;socDriverOpen: ref 21</code>，属正常。</div>
+</div>
+
+<div class="card">
+  <h2>MAIN&gt; 顶层</h2>
+  <table>
+    <tr><th style="width:26%">命令</th><th>说明</th></tr>
+    <tr><td><code>cm</code></td><td>进入 DOCSIS 层次（状态、配置、计数器、证书、QoS…）</td></tr>
+    <tr><td><code>logger</code></td><td>进入日志层次（组件/模块/等级/时间戳/dmesg/外送日志服务器）</td></tr>
+    <tr><td><code>system</code></td><td>进入系统层次（版本、镜像列表、时间、网络、NVRAM、ping、重启）</td></tr>
+    <tr><td><code>help</code></td><td>列出本层命令</td></tr>
+    <tr><td><code>shortcuts</code></td><td>按键快捷方式</td></tr>
+    <tr><td><code>quit</code></td><td>退出 CLI（本层没有 exit）</td></tr>
+  </table>
+</div>
+
+<details open>
+<summary>cm&gt; DOCSIS 状态与配置（15 条）</summary>
+<table>
+  <tr><th style="width:26%">命令</th><th>说明</th></tr>
+  <tr><td><code>status</code></td><td>CM 工作状态（真机：<code>The CM status is NOT_SYNCHRONIZED</code>）</td></tr>
+  <tr><td><code>ipmac</code></td><td>CM 的 IP、掩码、MAC</td></tr>
+  <tr><td><code>dhcpinfo</code></td><td>完整 DHCP / 开通信息（所有 DHCP 选项，含配置文件名的下发结果）</td></tr>
+  <tr><td><code>dhcpserver</code></td><td>内置 DHCP 服务器状态</td></tr>
+  <tr><td><code>configfile</code></td><td>**解析后的配置文件内容**（TLV 全表：上下行速率、最大 CPE、QoS…）</td></tr>
+  <tr><td><code>cpelist</code></td><td>CM 后面挂的 CPE 列表</td></tr>
+  <tr><td><code>showlog</code></td><td>CM 事件日志（比 syslog 更贴近 DOCSIS 流程）</td></tr>
+  <tr><td><code>certificate</code></td><td>CM / 厂商 / 根证书</td></tr>
+  <tr><td><code>counters</code></td><td>DOCSIS 计数器</td></tr>
+  <tr><td><code>clearcounters</code></td><td>清零软件计数器</td></tr>
+  <tr><td><code>phystatus</code></td><td>所有 PHY 接口状态（下行锁定 / 上行测距）</td></tr>
+  <tr><td><code>ucd</code></td><td>所有上行信道的 UCD 信息</td></tr>
+  <tr><td><code>usinfo</code></td><td>上行信道详细信息</td></tr>
+  <tr><td><code>equadump</code></td><td>均衡系数</td></tr>
+  <tr><td><code>qos</code></td><td>进入 QoS 子菜单</td></tr>
+  <tr><td><code>help</code> / <code>shortcuts</code> / <code>exit</code></td><td>帮助 / 快捷键 / 回上一层</td></tr>
+</table>
+</details>
+
+<details>
+<summary>qos&gt; 分类器与服务流（2 条）</summary>
+<table>
+  <tr><th style="width:26%">命令</th><th>说明</th></tr>
+  <tr><td><code>classifiers</code></td><td>上行 / 下行分类器</td></tr>
+  <tr><td><code>serviceflow</code></td><td>所有服务流信息</td></tr>
+</table>
+</details>
+
+<details>
+<summary>logger&gt; 日志控制（6 条）</summary>
+<table>
+  <tr><th style="width:26%">命令</th><th>说明</th></tr>
+  <tr><td><code>component</code></td><td>查看 / 开关某组件的日志</td></tr>
+  <tr><td><code>module</code></td><td>查看 / 开关某组件下某模块的日志</td></tr>
+  <tr><td><code>severity</code></td><td>查看 / 开关各级别日志</td></tr>
+  <tr><td><code>timestamp</code></td><td>日志是否带时间戳</td></tr>
+  <tr><td><code>dmesg</code></td><td>开机以来的内核控制台日志</td></tr>
+  <tr><td><code>extlog</code></td><td>配置外送日志服务器 IP</td></tr>
+</table>
+</details>
+
+<details>
+<summary>system&gt; 系统信息与操作（7 条）</summary>
+<table>
+  <tr><th style="width:26%">命令</th><th>说明</th></tr>
+  <tr><td><code>version</code></td><td>固件版本、编译日期、序列号等</td></tr>
+  <tr><td><code>dir</code></td><td>固件镜像列表（两个 UBFI 槽）</td></tr>
+  <tr><td><code>date</code></td><td>系统时间</td></tr>
+  <tr><td><code>network</code></td><td>IPv4 网络详细信息</td></tr>
+  <tr><td><code>nvram</code></td><td>NVRAM 数据库内容</td></tr>
+  <tr><td><code>ping</code></td><td>发 ICMP：<code>ping &lt;目标IP&gt;</code></td></tr>
+  <tr><td><code>reboot</code></td><td>重启 CM（<b>会断网，慎用</b>）</td></tr>
+</table>
+</details>
+
+<div class="card">
+  <h2>和另一套菜单的关系</h2>
+  <table>
+    <tr><th style="width:26%">入口</th><th>菜单</th><th>内容</th></tr>
+    <tr><td>串口 / 网页「CLI 诊断」<br><span class="hint">无 sshSessionActive</span></td>
+        <td><code>mainMenu&gt;</code></td>
+        <td>system / docsis / logger / eventm / version / shell / reboot…（31 菜单 598 条，已全部译制并可一键运行）</td></tr>
+    <tr><td>SSH 登录后敲 <code>/usr/sbin/cli</code><br><span class="hint">有 sshSessionActive</span></td>
+        <td><code>MAIN&gt;</code></td>
+        <td>cm / logger / system（本页 40 条），偏 DOCSIS 运维诊断</td></tr>
+  </table>
+  <div class="hint">两套菜单出自同一个二进制。想要 <code>mainMenu&gt;</code> 的完整中文树和一键执行，用主页「CLI 诊断」标签页。</div>
+</div>
+
+</main>
+</body>
+</html>

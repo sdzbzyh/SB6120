@@ -65,6 +65,7 @@ cp device/www/cgi-bin/eth       "$RFS/www/cgi-bin/eth"
 cp device/www/cgi-bin/native    "$RFS/www/cgi-bin/native"
 cp device/www/cgi-bin/sbdiag    "$RFS/www/cgi-bin/sbdiag"
 cp device/www/natfeat.htm       "$RFS/www/natfeat.htm"
+cp device/www/cmdmenu.htm       "$RFS/www/cmdmenu.htm"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
 cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
 cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
@@ -80,6 +81,11 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh"
 # dropbear 的主机私钥只给 root 读（原厂是 0644）
 chmod 600 "$RFS/etc/rsa_key.priv"
+# r27: 原厂 dropbear 把 getpwnam 换成了读 TLV 文件的实现，内置账号 cm / "Smx573Bcf"、
+#      pw_shell 硬编码 "/usr/sbin/cli"。这两处只能就地改字符串（见文档 §0.33）：
+#         "Smx573Bcf"     -> "sb6120"     （cm 的口令）
+#         "/usr/sbin/cli" -> "/bin/sh"    （登录直接进 root 的 shell）
+python3 tools/patch_dropbear.py "$RFS/usr/sbin/dropbear"
 # ti_webserver 的默认文档是 index.htm（原厂 /mot/web 里就是它），两个名字都给
 cp "$RFS/www/index.html" "$RFS/www/index.htm"
 

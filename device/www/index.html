@@ -163,6 +163,12 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <button class="ghost" onclick="diagRun('ssh-on')">SSH:开</button>
     <button class="ghost" onclick="diagRun('ssh-off')">SSH:关</button>
   </div>
+  <div class="hint" style="margin:-4px 0 10px">
+    SSH 账号 <code>cm</code> / 口令 <code>sb6120</code>（登录即 root 的 <code>/bin/sh</code>，不是厂家 CLI）：
+    <code>ssh -oKexAlgorithms=+diffie-hellman-group1-sha1 -oCiphers=+aes128-cbc -oMACs=+hmac-sha1 -oHostKeyAlgorithms=+ssh-rsa cm@192.168.100.1</code><br>
+    登录后敲 <code>/usr/sbin/cli</code> 可进厂家 DOCSIS 诊断菜单（<code>MAIN&gt;</code>）：
+    <a href="cmdmenu.htm" target="_blank">菜单说明</a>
+  </div>
   <textarea id="sh-cmd" spellcheck="false" placeholder="例如：ls -l /var/log     （Ctrl+Enter 运行）"></textarea>
   <div class="row">
     <button class="act" id="sh-run" onclick="runSh()">运行</button>
@@ -181,6 +187,11 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   <h2>CLI 诊断（Motorola Console CLI 1.0.0.5）</h2>
   <div class="hint">
     把菜单路径通过管道喂给 <code>/usr/sbin/cli</code>（它不检查 isatty，不需要真终端），原始回显贴在下面。
+  </div>
+  <div class="hint" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:6px;padding:8px 10px;margin:8px 0">
+    厂家 CLI 还有**第二套菜单**：只有在 <code>/var/tmp/sshSessionActive</code> 存在时才出现的
+    <code>MAIN&gt;</code>（cm / logger / system，共 40 条 DOCSIS 运维命令）。
+    完整清单与用法见 <a href="cmdmenu.htm" target="_blank">DOCSIS 诊断菜单说明</a>。
   </div>
 
   <h3 style="font-size:14px;margin:16px 0 6px">常用（完整清单见下面的菜单树）</h3>
