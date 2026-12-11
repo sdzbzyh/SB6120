@@ -58,36 +58,66 @@ grep httpd nc tftpd crond syslogd less vi diff patch md5sum sha256sum`），有�
 真机现象：二进制能启动、能打印，但只要一碰 `errno` 就 SIGSEGV。用 `probe2` 定位到
 `open()` 成功（`fd=3`）后读 `errno` 的瞬间崩溃 —— musl 的 `errno` 是 `*(TP+off)`。
 
-用 `probe3` 一测到底：
+`probe3` / `probe5` 的三次真机探测（`device/src/probe5-hwcap.c`，只用 `write()`，不碰 errno）：
 
 | 探针 | 真机结果 | 含义 |
 |---|---|---|
-| `mrc p15,0,r0,c13,c0,3` | `0x0` | **TLS 寄存器读不到值** |
+| `AT_HWCAP`（读 `/proc/self/auxv`） | `0x197`，bit15 = **0** | 内核**如实**上报：没有 HWCAP_TLS |
+| kuser 版本字 `0xffff0ffc` | `3` | kuser 页是 v3，`__kuser_cmpxchg` 可用 |
+| `mrc p15,0,r0,c13,c0,3`（TPIDRURO） | 永远 `0x0` | TLS 寄存器读不到值 |
 | `svc 0xf0005`（set_tls） | 返回 `0`（成功） | 内核「假装」设置成功 |
-| 再读 TPIDRURO | 仍是 `0x0` | 寄存器始终没被写 |
-| `__kuser_get_tls`(0xffff0fe0) | `0x31010` | **老式 kuser TLS 才是可用的** |
+| `__kuser_get_tls`(0xffff0fe0) | `0x31054` | **老式 kuser TLS 才是唯一可用的** |
+| 随后读 `errno` | `Segmentation fault` | 崩在 `__errno_location` 里 |
 
-也就是说这颗内核处在 **TLS_REG 模拟模式**：TLS 只经 kuser helper 暴露，`TPIDRURO` 不能用。
-旁证：工厂 `libuClibc-0.9.29.so` 的 `__aeabi_read_tp` 就两条指令
+即这颗内核处于 **TLS_REG 模拟模式**：TLS 只经 kuser helper 暴露，`TPIDRURO` 不能用。
+旁证：工厂 `libuClibC-0.9.29.so` 的 `__aeabi_read_tp` 就两条指令
 `mvn r0,#0xf000 / sub pc,r0,#0x1f` —— 直接跳到 `0xffff0fe0`。
 
-而 musl 在 `__ARM_ARCH_6K__/6ZK/7` 时把 `__get_tp()` **内联成 `mrc`**，绕过了它自己的
-运行期探测（`__set_thread_area()` 里那句 `if (__hwcap & HWCAP_TLS)`）；本机
-`/proc/cpuinfo` 的 Features 里没有 `tls`，说明 HWCAP_TLS=0，本该走 kuser 分支 —— 但内联
-版本根本不执行那段代码。
+> ⚠ **勘误**：早前这里写过「HWCAP 是谎报的，bit15=1」。那是 **Qiling 模拟器**给出的
+> auxv（`0xd7b81f`），不是真机。真机 `0x197` 的 bit15 是 0，内核没有撒谎。
+> 之所以仍会崩，是因为崩的那条路根本不看 HWCAP。
 
-而且**HWCAP 是谎报的**：`/proc/self/auxv` 里 `AT_HWCAP & (1<<15)`（HWCAP_TLS）= 1，
-所以就算 musl 走运行期探测，也会把 `__a_gettp_ptr` 指向 cp15 版本。
+**真正的根因**：`zig` 自带的 `libc.a` 是**按 ARMv6K+ 预编译好的成品**，里面
+`arch/arm/pthread_arch.h` 走的是内联分支，`__errno_location` 被编成写死的
 
-**两层解法（都要）**：
+```
+mrc p15,0,r0,c13,c0,3     ; ee1d0f70
+sub r0,r0,#0x5c
+bx  lr
+```
 
-1. 用 **ARMv5TE 编译（`-mcpu=arm926ej_s`）** —— musl 因此放弃内联 `mrc`，改走
-   `__a_gettp_ptr` 间接调用；原子操作也退回 kuser `cmpxchg`。代价是放弃 ldrex/strex，
-   对 400 MHz 单核可以接受。
-2. 用 `device/src/musl-armeb-kuser-tls.c` **顶掉 `__set_thread_area`** —— 无视 HWCAP，
-   一律把 `__a_gettp_ptr/__a_cas_ptr/__a_barrier_ptr` 钉到
-   `0xffff0fe0 / 0xffff0fc0 / 0xffff0fa0`，再照常发 `set_tls` 让内核记下 tp_value
-   （kuser helper 读的就是它）。链接时该对象排在 `libc.a` 前面，档案里的同名成员不会被拉进来。
+（`device/bin/probe5` 里 `__errno_location@0x20c3c`、`__a_gettp_cp15@0x20e64` 均为如此。）
+应用层加 `-mcpu` 只影响 busybox 自己的 `.o`，**改不了这个预编译的 `libc.a`**；链接期
+覆盖 `__set_thread_area` 也没用——那条内联 `mrc` 根本不经过函数指针。两次真机实测都印证了：
+`-mcpu=arm926ej_s` 单独上（625,504 B）→ SIGSEGV；再加 `__set_thread_area` 覆盖（621,520 B）→ 仍然 SIGSEGV。
+
+**最终解法：musl 自己从源码编，`-mcpu=arm926ej_s`（ARMv5TE）。**
+
+- 源码：`github.com/kraj/musl`，commit `77eea778…`（musl 1.2.6）
+- 配置：`CC="zig cc -target armeb-linux-musleabi -mcpu=arm926ej_s"`、
+  `./configure --prefix=$OUT/musl-armeb --disable-shared --enable-static`、`make ARCH=arm`
+- 于是 `arch/arm/pthread_arch.h` 走 `__ARM_ARCH < 6` 分支：`__get_tp()` 变成
+  `ldr r0,[pc]; ldr r0,[r0]; blx r0`（读 `__a_gettp_ptr`），`a_cas` 也退回
+  `__a_cas_ptr`（运行期指向 kuser `cmpxchg`）。
+- 运行期由 musl 自己的 `__set_thread_area()` 收尾：真机 `HWCAP_TLS = 0` → 走 `else` 分支，
+  把 `__a_gettp_ptr/__a_cas_ptr/__a_barrier_ptr` 钉到
+  `0xffff0fe0 / 0xffff0fc0 / 0xffff0fa0`，再发 `set_tls` 让内核记下 tp_value。
+  **所以 `device/src/musl-armeb-kuser-tls.c` 那个覆盖对象现在已经不需要了**（保留在仓库里
+  仅作记录，链接行里已移除）。
+- `tools/build_busybox_armeb.sh` 已内置这一步（第 0.2 步，`MUSL_PREFIX` 可指向现成产物），
+  脚本末尾自检会断言二进制里存在
+  `ldr r0,[pc]; ldr r0,[r0]; blx r0; sub r0,r0,#0x5c` 这段 `__errno_location` 特征码，
+  内联 `mrc` 一旦回潮，构建直接失败。
+- 链接加 `--strip-all`：宿主 strip 不认 ARM 大端，但 lld 可以，顺带省下 ~1 MB 符号表。
+
+产物：`device/bin/busybox-musl` = **501,164 B**（gzip -9 ≈ 275,556 B），
+`e_flags=0x05000200`（BE32）。
+
+> 附带发现：musl 的 `__a_cas_v7`（含 `dmb ish`/`ldrex`）仍然会被链进二进制，但真机上
+> `__a_cas_ptr` 指向 kuser `cmpxchg`，那段代码**永不执行**，对 ARM1176 无害。
+> 反过来，在 **Qiling 里会误报 `UC_ERR_INSN_INVALID`**——因为 Qiling 的 auxv 声称
+> HWCAP_TLS=1，musl 于是选了 v7 原子操作，而模拟器不认 `dmb`。别拿 Qiling 的
+> TLS/HWCAP 行为当判据。
 
 ### ★ 文件名陷阱（真机 `bbx: applet not found`）
 
@@ -101,7 +131,7 @@ argv[1] 当 applet；否则它把**自己的文件名**当 applet 名去查表�
 | 项 | 结果 |
 |---|---|
 | 构建 | 可复现；脚本末尾自检 `e_flags` 不含 `0x00800000`（BE8） |
-| 真机执行 | ✅ 能跑（BE32 + kuser TLS，见上面两个坑） |
+| 真机执行 | ✅ 能跑（BE32 + 源码自编 musl 的 kuser TLS，见上面两个坑） |
 | CPU 实测 | `cat /proc/cpuinfo`：`ARMv6-compatible rev 4 (v6b)`、`CPU part 0xb76` = **ARM1176JZF-S**，`BogoMIPS 399.76`，Features `swp half thumb fastmult edsp java` |
 | applet 分发 | ✅（改名成 `busybox*` 之后） |
 

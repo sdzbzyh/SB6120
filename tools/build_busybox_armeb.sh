@@ -15,24 +15,33 @@
 #    解法：编译仍用 `zig cc`（目标文件里本来就是 BE32 指令），但**链接改用
 #    `zig ld.lld` 且不加 --be8**。
 #
-# ★★ 坑 2：这颗内核 **没有把 TLS 寄存器（TPIDRURO）交给用户态**。
-#    实测：`set_tls` 返回 0，但 `mrc p15,0,r0,c13,c0,3` 永远读到 0，
-#    而 kuser 页里的 `__kuser_get_tls`(0xffff0fe0) 能读回写入值；
-#    原厂 libuClibc 的 `__aeabi_read_tp` 就是 `mvn r0,#0xf000; sub pc,r0,#0x1f`
-#    直接跳到 0xffff0fe0 —— 即内核在 TLS_REG 模拟模式。
-#    musl 在 __ARM_ARCH_6K__/7 时会把 `__get_tp()` 内联成 mrc，绕过了运行期探测；
-#    于是 errno = *(TP+off) 全部踩到地址 0 → 启动几步就 SIGSEGV。
-#    解法：**用 ARMv5TE 编（-mcpu=arm926ej_s）** 让 musl 放弃内联 mrc、改走
-#    `__a_gettp_ptr` 间接调用；同时用 device/src/musl-armeb-kuser-tls.c 顶掉
-#    `__set_thread_area`，无视 HWCAP_TLS（这颗内核宣称支持 TLS 但寄存器是死的），
-#    一律把三个函数指针钉到 kuser helper（0xffff0fe0 / 0xffff0fc0 / 0xffff0fa0）。
+# ★★ 坑 2：这颗内核 **没有把 TLS 寄存器（TPIDRURO）交给用户态**，只在 kuser 页
+#    里模拟（TLS_REG emulation）。真机 probe5 实测：
+#        AT_HWCAP=0x197（bit15 HWCAP_TLS = 0，内核对 HWCAP 是**如实**上报的）
+#        kuser 版本字(0xffff0ffc)=3，__kuser_get_tls(0xffff0fe0) 返回 0x31054
+#        TPIDRURO 恒为 0
+#    musl 对 ARMv6K/ARMv7 会把 `__get_tp()` 直接内联成 `mrc p15,0,rX,c13,c0,3`，
+#    于是 errno = *(TP+off) 一律落到地址 0 → 启动几步就 SIGSEGV。
+#    ★ 关键：**zig 自带的 libc.a 是按 ARMv6K+ 预编译好的**，无论我们给 busybox 加
+#      什么 -mcpu，`__errno_location` 里都是写死的 inline `mrc`（实测 busybox-musl
+#      0x20c3c 处就是 `mrc p15,0,r0,c13,c0,3; sub r0,r0,#0x5c`）。所以只在应用层
+#      调 -mcpu、或者用链接期覆盖 `__set_thread_area`，都**治不好**。
+#    解法：**自己从源码编一份 musl**，用 `-mcpu=arm926ej_s`（ARMv5TE），musl 就会
+#    放弃 inline mrc、改走 `__a_gettp_ptr` 间接调用；运行期 __set_thread_area 看到
+#    HWCAP_TLS=0，把 __a_gettp_ptr 钉到 kuser helper 0xffff0fe0。修完后
+#    `__errno_location` = `ldr r0,[pc]; ldr r0,[r0]; blx r0; sub r0,r0,#0x5c`。
 #
 # 用法：  ./tools/build_busybox_armeb.sh /tmp/bb-build
+#         MUSL_PREFIX=/opt/musl-armeb ./tools/build_busybox_armeb.sh /tmp/bb-build
 # 依赖：  pip install ziglang     （提供 zig，默认路径见下）
+#         git / make / python3
 set -e
 
 OUT=${1:-/tmp/bb-build}
 ZIG=${ZIG:-/usr/local/lib/python3.11/dist-packages/ziglang/zig}
+MUSL_REPO=${MUSL_REPO:-https://github.com/kraj/musl}
+MUSL_COMMIT=${MUSL_COMMIT:-77eea77896d23fe8fb8455c5057d349267974a4f}   # musl 1.2.6
+MUSL_PREFIX=${MUSL_PREFIX:-$OUT/musl-armeb}
 BB_COMMIT=371fe9f                       # github.com/mirror/busybox，实测可用
 HERE=$(cd "$(dirname "$0")" && pwd)
 CONFIG=$HERE/busybox-armeb.config
@@ -42,15 +51,15 @@ export ZIG_GLOBAL_CACHE_DIR=${ZIG_GLOBAL_CACHE_DIR:-/tmp/zigcache}
 export ZIG_LOCAL_CACHE_DIR=${ZIG_LOCAL_CACHE_DIR:-/tmp/zigcache}
 mkdir -p "$OUT"
 
-# --- 0. 先用 zig 正常编译一个 hello，把 musl 的 crt1.o / libc.a / libzigc.a 落到缓存里
+# --- 0. 先用 zig 正常编译一个 hello，把 compiler-rt / libzigc 落到缓存里
+#        （只取这两个，**绝不用** zig 缓存里的 crt1.o / libc.a —— 见坑 2）
 cat > "$OUT/_probe.c" <<'EOF'
 #include <stdio.h>
 int main(void){puts("probe");return 0;}
 EOF
 "$ZIG" cc -target $TARGET -static -Os "$OUT/_probe.c" -o "$OUT/_probe"
 
-# 在缓存里挑出 **ARM 大端** 的那几份（缓存里还有别的架构的产物）
-pick() {                       # $1=文件名  $2=取最新(1)还是最旧(0)
+pick() {                       # 在 zig 缓存里挑出 armeb 的那一份
     ls -t /tmp/zigcache/o/*/"$1" 2>/dev/null > "$OUT/_list" || true
     while read -r f; do
         python3 - "$f" <<'PY' && { echo "$f"; break; }
@@ -63,25 +72,43 @@ sys.exit(0 if struct.unpack('>H',h[18:20])[0]==40 and h[5]==2 else 1)
 PY
     done < "$OUT/_list"
 }
-CRT1=$(pick crt1.o); LIBC=$(pick libc.a); RT=$(pick libcompiler_rt.a); ZIGC=$(pick libzigc.a)
-for v in CRT1 LIBC RT ZIGC; do eval "x=\$$v"; [ -n "$x" ] || { echo "error: 找不到 $v" >&2; exit 1; }; done
-echo "== 运行时库"; echo "  crt1: $CRT1"; echo "  libc: $LIBC"
+RT=$(pick libcompiler_rt.a); ZIGC=$(pick libzigc.a)
+for v in RT ZIGC; do eval "x=\$$v"; [ -n "$x" ] || { echo "error: 找不到 $v" >&2; exit 1; }; done
+echo "== 运行时库"; echo "  compiler_rt: $RT"; echo "  libzigc:     $ZIGC"
 
-# --- 0.5 编译 TLS 修正对象（顶掉 musl 的 __set_thread_area）
-"$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os -c "$HERE/../device/src/musl-armeb-kuser-tls.c" \
-    -o "$OUT/tlsfix.o"
+# --- 0.2 从源码编 musl（armeb / static / -mcpu=arm926ej_s）
+if [ -f "$MUSL_PREFIX/lib/libc.a" ]; then
+    echo "== musl 已存在，跳过：$MUSL_PREFIX/lib/libc.a"
+else
+    echo "== 从源码编译 musl -> $MUSL_PREFIX"
+    [ -d "$OUT/musl-src" ] || git clone -q "$MUSL_REPO" "$OUT/musl-src"
+    ( cd "$OUT/musl-src" && git fetch -q origin && git checkout -q "$MUSL_COMMIT" )
+    cat > "$OUT/musl-cc.sh" <<EOF
+#!/bin/sh
+exec "$ZIG" cc -target $TARGET -mcpu=arm926ej_s "\$@"
+EOF
+    chmod +x "$OUT/musl-cc.sh"
+    ( cd "$OUT/musl-src" && make distclean >/dev/null 2>&1 || true
+      CC="$OUT/musl-cc.sh" AR=ar RANLIB=ranlib CFLAGS="-Os" \
+        ./configure --prefix="$MUSL_PREFIX" --disable-shared --enable-static
+      make -j"$(nproc)" ARCH=arm
+      make install )
+fi
+for f in crt1.o libc.a; do
+    [ -f "$MUSL_PREFIX/lib/$f" ] || { echo "error: 缺 $MUSL_PREFIX/lib/$f" >&2; exit 1; }
+done
+echo "== musl: $MUSL_PREFIX/lib/libc.a ($(wc -c < "$MUSL_PREFIX/lib/libc.a") B)"
 
-# --- 1. BE32 链接包装器
+# --- 1. BE32 + 自编 musl 的链接包装器
 cat > "$OUT/cc.sh" <<EOF
 #!/bin/sh
 ZIG=$ZIG
-CRT1=$CRT1
-LIBC=$LIBC
+MUSL=$MUSL_PREFIX
 RT=$RT
 ZIGC=$ZIGC
-TLSFIX=$OUT/tlsfix.o
 for a in "\$@"; do
-  [ "\$a" = "-c" ] && exec "\$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os "\$@"
+  [ "\$a" = "-c" ] && exec "\$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os \\
+      -nostdinc -isystem "\$MUSL/include" "\$@"
 done
 out=""; objs=""; prev=""; reloc=0
 for a in "\$@"; do
@@ -94,8 +121,9 @@ for a in "\$@"; do
 done
 [ -n "\$out" ] || { echo "cc.sh: no -o" >&2; exit 1; }
 [ "\$reloc" = 1 ] && exec "\$ZIG" ld.lld -r -o "\$out" \$objs
-exec "\$ZIG" ld.lld -static --gc-sections -o "\$out" "\$CRT1" \\
-     --start-group \$objs "\$TLSFIX" "\$LIBC" "\$RT" "\$ZIGC" --end-group -e _start
+# --strip-all：本仓库留二进制不留符号表，省 ~1 MB（宿主 strip 不认 ARM 大端）
+exec "\$ZIG" ld.lld -static --gc-sections --strip-all -o "\$out" "\$MUSL/lib/crt1.o" \\
+     --start-group \$objs "\$MUSL/lib/libc.a" "\$RT" "\$ZIGC" --end-group -e _start
 EOF
 chmod +x "$OUT/cc.sh"
 
@@ -114,12 +142,12 @@ PY
 cp "$CONFIG" .config
 yes "" | make ARCH=arm oldconfig >/dev/null 2>&1
 make clean >/dev/null 2>&1 || true
-# SKIP_STRIP=y：宿主 strip 不认 ARM 大端 ELF
+# SKIP_STRIP=y：宿主 strip 不认 ARM 大端 ELF（真正的裁剪在链接期 --strip-all）
 make -j"$(nproc)" ARCH=arm HOSTCC=gcc SKIP_STRIP=y CC="$OUT/cc.sh" busybox
 
 cp busybox "$OUT/busybox-musl"
 
-# --- 3. 自检：必须是 BE32（e_flags 里没有 0x00800000 = EF_ARM_BE8）
+# --- 3. 自检
 echo "== 自检"
 python3 - "$OUT/busybox-musl" <<'PY'
 import struct,sys
@@ -128,7 +156,11 @@ flags=struct.unpack('>I',d[36:40])[0]
 assert struct.unpack('>H',d[18:20])[0]==40, "不是 ARM"
 assert d[5]==2, "不是大端"
 assert not (flags & 0x00800000), "这是 BE8！会 SIGILL"
+# errno 必须走运行期函数指针（ldr r0,[pc]; ldr r0,[r0]; blx r0; sub r0,r0,#0x5c）
+good = bytes.fromhex('e59f000ce5900000e12fff30e240005c')
+assert good in d, "找不到间接 __get_tp 版 __errno_location —— musl 又内联 mrc 了？"
 print("  架构 ARM 大端, e_flags=0x%08x (BE32)" % flags)
+print("  __errno_location 走 __a_gettp_ptr 间接调用  ✓")
 print("  大小 %d B" % len(d))
 PY
 ls -l "$OUT/busybox-musl"
