@@ -29,12 +29,25 @@ NETMASK=255.255.255.0
 
 set_state() { echo "$1" > "$STATE" 2>/dev/null; }
 
+# DOCSIS 栈会给 lan0 也配上 192.168.100.1（eRouter 的 LAN 口），和 eth0 同网段。
+# 路由表里谁先谁被匹配：如果 lan0 那条在前，回包全从 lan0 发出去（那块网卡后面
+# 什么也没接），现象就是「有 IP、ping 通、但 TCP/DHCP 全超时」。r28 真机上踩到过。
+clear_lan0() {
+    /sbin/ifconfig lan0 0.0.0.0 2>/dev/null
+    /sbin/route del -net 192.168.100.0 netmask 255.255.255.0 dev lan0 2>/dev/null
+    return 0
+}
+
 stop_dhcp() {
     for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
         if [ -f "$p" ]; then
             kill "$(cat "$p")" 2>/dev/null
             rm -f "$p"
         fi
+    done
+    # udhcpd 会自己 fork，$! 记的是个马上退出的父进程；直接扫 /proc
+    for d in /proc/[0-9]*; do
+        grep -qa "$CONF" "$d/cmdline" 2>/dev/null && kill "${d#/proc/}" 2>/dev/null
     done
     # udhcpc 自己也可能留下默认路由，切模式前清掉
     /sbin/route del default gw 0.0.0.0 dev "$IF" 2>/dev/null
@@ -106,6 +119,7 @@ do_client() {
 
 do_client_daemon() {
     # 侦测成功后转成常驻客户端，负责续租
+    clear_lan0
     /sbin/udhcpc -n -i "$IF" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
     return 0
 }
@@ -114,6 +128,7 @@ do_server() {
     stop_dhcp
     wait_link
     /sbin/ifconfig "$IF" "$MYIP" netmask "$NETMASK" up 2>/dev/null
+    clear_lan0
     cat > "$CONF" <<EOF
 start $POOL_START
 end $POOL_END
@@ -126,8 +141,14 @@ option lease 864000
 EOF
     [ -f "$LEASES" ] || : > "$LEASES"
     echo "$(date) start: udhcpd $POOL_START-$POOL_END" >> "$LOG"
-    /sbin/udhcpd -f "$CONF" >> "$LOG" 2>&1 &
-    echo $! > "$PDIR/ethauto.udhcpd"
+    # 这台 udhcpd 0.9.7 不认 -f（会报 "unable to open config file: -f"），直接给配置文件
+    /sbin/udhcpd "$CONF" >> "$LOG" 2>&1 &
+    sleep 1
+    if grep -qa "$CONF" /proc/[0-9]*/cmdline 2>/dev/null; then
+        echo "$(date) udhcpd ok" >> "$LOG"
+    else
+        echo "$(date) udhcpd FAILED to stay up (see above)" >> "$LOG"
+    fi
     set_state "mode=server ip=$MYIP pool=$POOL_START-$POOL_END peer=dhcp-client"
     return 0
 }
@@ -136,6 +157,7 @@ do_static() {
     stop_dhcp
     wait_link
     /sbin/ifconfig "$IF" "$MYIP" netmask "$NETMASK" up 2>/dev/null
+    clear_lan0
     set_state "mode=static ip=$MYIP peer=unknown"
     return 0
 }
@@ -155,6 +177,9 @@ case "$1" in
       if [ -f "$STATE" ]; then cat "$STATE"; else echo "mode=unknown ip=- peer=-"; fi
       ;;
   auto|"")
+      # lan0 的地址是 DOCSIS 栈（pcd）后期才配上的，可能晚于本脚本；30 秒巡一次，
+      # 只要它又冒出来就再清掉，保证回程只走 eth0。
+      ( while :; do sleep 30; clear_lan0; done ) >/dev/null 2>&1 &
       if do_client; then
           echo "$(date) peer is dhcp server -> client mode" >> "$LOG"
           do_client_daemon
