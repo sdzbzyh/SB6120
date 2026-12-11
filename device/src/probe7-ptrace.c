@@ -82,7 +82,7 @@ int probe7_main(int argc, char **argv);
 
 int probe7_main(int argc, char **argv)
 {
-    int pid, status = 0;
+    int pid, status = 0, printed;
     u32 regs[18];
     long r;
 
@@ -100,47 +100,60 @@ int probe7_main(int argc, char **argv)
     }
     if (pid < 0) { outs("fork failed\n"); return 1; }
 
-    /* 第一次 wait：execve 之后停在 SIGTRAP */
+    /* 第一次 wait：execve 之后停在 SIGTRAP；之后每次停下来先看是哪个信号。
+     * ★ 关键教训（r29 第一次实测）：对普通信号用 PTRACE_CONT(…, 0) 继续会把
+     *   SIGSEGV ""吃掉""，进程带着异常状态往下跑，于是打印出来的 PC 落在一堆
+     *   无害指令上。必须先把现场寄存器读出来，再把信号原样递回去让它死。 */
     r = sc4(SYS_wait4, pid, (long)&status, 0, 0);
     if (r < 0) { outs("wait4 #1 failed\n"); return 1; }
     outs("exec ok\n");
 
-    /* 之后一直放行，直到出现「不是 SIGTRAP/SIGSTOP」的信号 */
+    printed = 0;
     for (;;) {
-        int sig;
-        sc4(SYS_ptrace, PTRACE_CONT, pid, 0, 0);
+        int sig, killed;
+        if ((status & 0x7f) == 0) {              /* WIFEXITED */
+            outs("exit="); outdec((status >> 8) & 0xff); outs("\n");
+            return printed ? 1 : 0;
+        }
+        killed = ((status & 0x7f) != 0x7f);      /* WIFSIGNALED */
+        sig = killed ? (status & 0x7f) : ((status >> 8) & 0xff);
+        if (killed) {
+            outs("died by signal "); outdec(sig); outs("\n");
+            return 1;
+        }
+        if (sig == 5 /*SIGTRAP*/ && !printed) {  /* execve 的初始 stop */
+            sc4(SYS_ptrace, PTRACE_CONT, pid, 0, 0);
+        } else if (!printed) {
+            outs("signal "); outdec(sig); outs("   ");
+            if (sc4(SYS_ptrace, PTRACE_GETREGS, pid, 0, (long)regs) == 0) {
+                outs("PC="); outhex(regs[15]);
+                outs(" LR="); outhex(regs[14]);
+                outs(" SP="); outhex(regs[13]);
+                outs("\n     R0="); outhex(regs[0]);
+                outs(" R1="); outhex(regs[1]);
+                outs(" R2="); outhex(regs[2]);
+                outs(" R3="); outhex(regs[3]);
+                outs(" R4="); outhex(regs[4]);
+                outs(" R5="); outhex(regs[5]);
+                outs(" R6="); outhex(regs[6]);
+                outs(" R7="); outhex(regs[7]);
+                outs("\n     R8="); outhex(regs[8]);
+                outs(" R9="); outhex(regs[9]);
+                outs(" R10="); outhex(regs[10]);
+                outs(" FP="); outhex(regs[11]);
+                outs(" IP="); outhex(regs[12]);
+                outs(" CPSR="); outhex(regs[16]);
+                outs("\n");
+            } else {
+                outs("PTRACE_GETREGS failed\n");
+            }
+            printed = 1;
+            sc4(SYS_ptrace, PTRACE_CONT, pid, 0, sig);   /* 把信号递回去 */
+        } else {
+            sc4(SYS_ptrace, PTRACE_CONT, pid, 0, sig);
+        }
         r = sc4(SYS_wait4, pid, (long)&status, 0, 0);
         if (r < 0) { outs("wait4 failed\n"); return 1; }
-        if ((status & 0x7f) == 0) {          /* WIFEXITED */
-            outs("no crash (exit=");
-            outdec((status >> 8) & 0xff);
-            outs(")\n");
-            return 0;
-        }
-        sig = status & 0x7f;
-        if (sig == 5 /*SIGTRAP*/ || sig == 19 /*SIGSTOP*/) continue;
-
-        outs("signal ");
-        outdec(sig);
-        outs("   ");
-        if (sc4(SYS_ptrace, PTRACE_GETREGS, pid, 0, (long)regs) == 0) {
-            outs("PC="); outhex(regs[15]);
-            outs(" LR="); outhex(regs[14]);
-            outs(" SP="); outhex(regs[13]);
-            outs("\n     R0="); outhex(regs[0]);
-            outs(" R1="); outhex(regs[1]);
-            outs(" R2="); outhex(regs[2]);
-            outs(" R3="); outhex(regs[3]);
-            outs(" R4="); outhex(regs[4]);
-            outs(" R5="); outhex(regs[5]);
-            outs(" R7="); outhex(regs[7]);
-            outs(" CPSR="); outhex(regs[16]);
-            outs("\n");
-        } else {
-            outs("PTRACE_GETREGS failed\n");
-        }
-        sc4(SYS_ptrace, PTRACE_DETACH, pid, 0, sig);
-        return 1;
     }
 }
 
