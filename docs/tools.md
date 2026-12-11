@@ -53,11 +53,21 @@ pip install ziglang                       # 提供 zig 0.17
 grep httpd nc tftpd crond syslogd less vi diff patch md5sum sha256sum`），有意关掉了
 `ash/hush`（板子上已有 shell）和 `iproute/mdev`。
 
+### ★ 文件名陷阱（真机 `bbx: applet not found`）
+
+busybox 靠 **argv[0] 的前缀**决定怎么跑：`is_prefixed_with(name, "busybox")` 成立才把
+argv[1] 当 applet；否则它把**自己的文件名**当 applet 名去查表。所以文件叫 `bbx` 时
+`bbx echo ok` 会去找名叫 "bbx" 的 applet，然后报 `bbx: applet not found`。
+放成 `busybox` / `busybox-musl`（前缀匹配）就正常。真机已验证。
+
 ### 状态
 
-- 构建：可复现，脚本末尾自检 `e_flags` 里不能有 `0x00800000`；
-- 真机：**待验证**（musl 对 2.6.18 内核的 syscall 兼容性、以及 `movw/movt` 指令 ——
-  ARM1176JZ-S 支持 Thumb-2，若真机再报 SIGILL 需要用 `cat /proc/cpuinfo` 确认核心型号）。
+| 项 | 结果 |
+|---|---|
+| 构建 | 可复现；脚本末尾自检 `e_flags` 不含 `0x00800000`（BE8） |
+| 真机执行 | ✅ 能跑（musl + BE32 在 2.6.18 上没问题） |
+| CPU 实测 | `cat /proc/cpuinfo`：`ARMv6-compatible rev 4 (v6b)`、`CPU part 0xb76` = **ARM1176JZF-S**，`BogoMIPS 399.76`，Features `swp half thumb fastmult edsp java` |
+| applet 分发 | ✅（改名成 `busybox*` 之后） |
 
 ---
 
