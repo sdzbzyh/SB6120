@@ -1,0 +1,42 @@
+#!/bin/sh
+# 8080 端口：busybox httpd + CGI —— 专供「上传固件 / 写槽位 / 改 ACTIMAGE」。
+#
+# 为什么不用 80 端口那个 ti_webserver：它把 POST 的请求体丢掉了（真机实测：
+# CGI 拿到的 CONTENT_LENGTH 有效但 stdin 里没有字节），所以网页里的「刷写固件」
+# 一直是死按钮。busybox 的 httpd 会把 body 原样喂给 CGI 的 stdin，而 sbflash 的
+# www 后端本来就是从 stdin 读 body 的（cmd=upload），两边正好对口。
+#
+# 只在 LAN 上听，8080 不占用 80，主控制台（/www）照常工作。
+BB=/bin/busybox-musl
+ROOT=/www2
+PIDF=/var/run/wwwflash.pid
+LOG=/var/log/wwwflash.log
+
+mkdir -p /var/log /var/run 2>/dev/null
+
+stop() {
+    if [ -f "$PIDF" ]; then
+        kill "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
+        rm -f "$PIDF"
+    fi
+}
+
+case "$1" in
+    stop)
+        stop
+        ;;
+    status)
+        if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
+            echo "running pid=$(cat "$PIDF")"
+        else
+            echo "stopped"
+        fi
+        ;;
+    *)
+        stop
+        [ -x "$BB" ] || { echo "== wwwflash: $BB 不存在" >> "$LOG"; exit 1; }
+        # -f：前台运行（配合 & 才能拿到真是子进程的 pid），-h 指定文档根
+        "$BB" httpd -f -p 0.0.0.0:8080 -h "$ROOT" >> "$LOG" 2>&1 &
+        echo $! > "$PIDF"
+        ;;
+esac

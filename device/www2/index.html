@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SB6120 · 刷写 (8080)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#10151c;color:#d7e0ea}
+header{padding:14px 18px;background:#16202b;border-bottom:1px solid #24303d}
+h1{margin:0;font-size:16px;font-weight:600;letter-spacing:.3px}
+h1 b{color:#4fd1c5}
+main{max-width:760px;margin:0 auto;padding:18px}
+.card{background:#16202b;border:1px solid #24303d;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:13px;font-weight:600;color:#8fa3b8;text-transform:uppercase;letter-spacing:.6px}
+pre{margin:8px 0 0;padding:10px;background:#0c1218;border:1px solid #1d2733;border-radius:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#9fe8d8;max-height:230px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #2c3a4a;background:#1d2834;color:#d7e0ea;cursor:pointer}
+button:hover{background:#25333f}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:#1f6f66;border-color:#2b8f83;color:#eafffb}
+button.dan{background:#7a2b2b;border-color:#9b3636;color:#ffe9e9}
+input[type=file]{color:#a9bacb}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar{height:8px;background:#0c1218;border:1px solid #1d2733;border-radius:6px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2b8f83,#4fd1c5);transition:width .2s}
+.warn{color:#ffcf7a}
+.mut{color:#7e93a8;font-size:12.5px}
+code{background:#0c1218;padding:1px 5px;border-radius:4px;color:#9fe8d8}
+</style>
+</head>
+<body>
+<header><h1>SB6120 <b>刷写台</b> · busybox httpd :8080</h1></header>
+<main>
+
+<div class="card">
+  <h2>当前状态</h2>
+  <pre id="st">读取中…</pre>
+</div>
+
+<div class="card">
+  <h2>1 · 上传镜像</h2>
+  <p class="mut">选择 <code>puma5_ubfi-*.bin</code>（约 3 MB）。上传后会先跑一遍
+  <code>sbflash verify</code>（uImage CRC + UBFI 长度表 + kernel/rootfs 格式），通过才允许写。</p>
+  <div class="row">
+    <input type="file" id="f">
+    <button class="pri" id="up" disabled>上传并校验</button>
+  </div>
+  <div class="bar"><i id="pb"></i></div>
+  <pre id="log1">等待文件…</pre>
+</div>
+
+<div class="card">
+  <h2>2 · 写入槽位</h2>
+  <p class="mut warn">只会写「当前没在运行」的那个槽位（sbflash 会拒绝写运行中的槽），
+  写完自动改 <code>ACTIMAGE</code>。断电会变砖 —— 但 U-Boot 的 TFTP 恢复永远可用
+  （<code>setenv FORCE_RECOVERY 1</code> 后上电）。</p>
+  <div class="row">
+    <button class="dan" id="s1">写入 UBFI1 (mtd3) 并切到 1</button>
+    <button class="dan" id="s2">写入 UBFI2 (mtd4) 并切到 2</button>
+    <button id="rb">重启</button>
+  </div>
+  <pre id="log2">—</pre>
+</div>
+
+<div class="card">
+  <h2>备用：不用网页也能刷</h2>
+  <pre>wget -O /var/tmp/u.bin http://你的电脑:8000/puma5_ubfi-xxx.bin
+sbflash verify /var/tmp/u.bin
+sbflash write 4 /var/tmp/u.bin      # 4 = UBFI2（先确认 sbflash info 的实际编号）
+sbflash envset ACTIMAGE 2</pre>
+</div>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const api = q => '/cgi-bin/api?' + q;
+
+async function status() {
+  try {
+    const r = await fetch(api('cmd=status'));
+    $('st').textContent = await r.text();
+  } catch (e) { $('st').textContent = '状态读取失败: ' + e; }
+}
+
+$('f').onchange = () => { $('up').disabled = !$('f').files.length; };
+
+$('up').onclick = () => {
+  const f = $('f').files[0];
+  if (!f) return;
+  $('up').disabled = true;
+  $('log1').textContent = '上传 ' + f.name + ' （' + f.size + ' 字节）……';
+  const x = new XMLHttpRequest();
+  x.open('POST', api('cmd=upload'));
+  x.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const p = Math.round(e.loaded * 100 / e.total);
+      $('pb').style.width = p + '%';
+      $('log1').textContent = '上传中 ' + p + '%  (' + e.loaded + ' / ' + e.total + ')';
+    }
+  };
+  x.onload = () => { $('log1').textContent = x.responseText; $('up').disabled = false; status(); };
+  x.onerror = () => { $('log1').textContent = '上传失败（网络错误）'; $('up').disabled = false; };
+  x.send(f);
+};
+
+function flash(slot) {
+  if (!confirm('确认写入槽位 ' + slot + ' 并切换 ACTIMAGE=' + slot + '？')) return;
+  $('log2').textContent = '写入中（擦除 + 写 + 读回比对，约 1-2 分钟，不要断电）…';
+  fetch(api('cmd=flash&slot=' + slot)).then(r => r.text()).then(t => {
+    $('log2').textContent = t;
+    status();
+  }).catch(e => { $('log2').textContent = '失败: ' + e; });
+}
+$('s1').onclick = () => flash(1);
+$('s2').onclick = () => flash(2);
+$('rb').onclick = () => { if (confirm('现在重启？')) fetch(api('cmd=reboot')); };
+
+status();
+</script>
+</body>
+</html>

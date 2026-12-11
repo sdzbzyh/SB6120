@@ -1,0 +1,14 @@
+#!/bin/sh
+# busybox httpd 的 CGI 入口：把请求原样转给 sbflash 的 www 后端。
+#
+#   GET  /cgi-bin/api?cmd=status        -> 固件/内存/ACTIMAGE/分区
+#   GET  /cgi-bin/api?cmd=parts
+#   GET  /cgi-bin/api?cmd=env
+#   GET  /cgi-bin/api?cmd=envset&k=&v=
+#   GET  /cgi-bin/api?cmd=log
+#   GET  /cgi-bin/api?cmd=reboot
+#   GET  /cgi-bin/api?cmd=flash&slot=1|2      写「另一个」槽位并改 ACTIMAGE
+#   POST /cgi-bin/api?cmd=upload              请求体 = puma5_ubfi 镜像，落 /var/tmp/upload.bin
+#
+# sbflash 自己会输出 Content-Type / Cache-Control 头，所以这里不要再 echo 任何东西。
+exec /usr/sbin/sbflash www "$QUERY_STRING" "${REQUEST_METHOD:-GET}" "${CONTENT_LENGTH:-0}"

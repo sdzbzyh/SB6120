@@ -26,6 +26,11 @@
 #   /etc/init.d/{telnetd,ssh,ethauto,scanstop,climap,logcap}
 #                                 2323 telnet / 22 dropbear / 网口自动 DHCP / 静默扫描 /
 #                                  菜单采集 / 日志上限
+#   /bin/busybox-musl              r29: 自编 busybox 1.37（musl 静态，99 applet，
+#                                  sed/awk/find/xargs/httpd/wget+HTTPS…）
+#                                  + 原厂缺的 applet 在 /bin 补符号链接
+#   /www2/, /etc/init.d/wwwflash   r29: 8080 刷写台（busybox httpd + CGI + sbflash
+#                                  www 后端）—— 原厂 ti_webserver 会吞 POST body
 #   /usr/sbin/dropbear             两处字符串就地改写（tools/patch_dropbear.py）：
 #                                  "Smx573Bcf"->"sb6120"、"/usr/sbin/cli"->"/bin/sh"
 #   --lite                         再把 BPI*/SNMPAGENT/QOSDSXSM 五条 pcd 规则关掉并摘依赖
@@ -82,6 +87,47 @@ cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
 cp device/etc/init.d/telnetd    "$RFS/etc/init.d/telnetd"
 cp device/etc/init.d/ssh        "$RFS/etc/init.d/ssh"
+# ---- r29: 现代 userland -------------------------------------------------
+# /bin/busybox-musl 是我们自己编的 busybox 1.37（musl、静态、99 个 applet，含
+# sed/awk/find/grep/xargs/httpd/wget+TLS 等）。**原厂 /bin/busybox 保持不动** ——
+# 开机脚本还靠它（ifconfig/route/udhcpc/init 这些我们没编）。
+# 缺哪个 applet，就在 /bin 里补一个指向 busybox-musl 的符号链接；
+# 原厂已经有的名字一律不碰（避免行为变化）。
+cp device/bin/busybox-musl      "$RFS/bin/busybox-musl"
+chmod 755 "$RFS/bin/busybox-musl"
+python3 - "$RFS" "$REPO/tools/busybox-armeb-applets.txt" <<'PY'
+import os, sys
+rfs, listfile = sys.argv[1], sys.argv[2]
+dirs = ['bin', 'sbin', 'usr/bin', 'usr/sbin']
+names = [l.strip() for l in open(listfile) if l.strip()]
+made = skipped = 0
+for n in names:
+    if '/' in n or n in ('.', '..'):
+        continue
+    if any(os.path.lexists(os.path.join(rfs, d, n)) for d in dirs):
+        skipped += 1
+        continue
+    os.symlink('busybox-musl', os.path.join(rfs, 'bin', n))
+    made += 1
+# 少数几个「原厂有、但我们这份明显更好」的 applet：强制改指向我们这份。
+#   wget —— 原厂 busybox 1.15 的 wget 不支持 https；我们这份带内建 TLS。
+override = ['wget']
+for n in override:
+    for d in dirs:
+        p = os.path.join(rfs, d, n)
+        if os.path.islink(p) or os.path.exists(p):
+            os.remove(p)
+            os.symlink('busybox-musl', p) if d == 'bin' else os.symlink('/bin/busybox-musl', p)
+            print("   %s/%s -> busybox-musl（替换）" % (d, n))
+            break
+print("   busybox-musl: 新建 %d 个符号链接，%d 个 applet 已被原厂占用（跳过）" % (made, skipped))
+PY
+# 8080 刷写台：busybox httpd + CGI（原厂 ti_webserver 会吞 POST body）
+mkdir -p "$RFS/www2/cgi-bin"
+cp device/www2/index.html       "$RFS/www2/index.html"
+cp device/www2/cgi-bin/api      "$RFS/www2/cgi-bin/api"
+cp device/etc/init.d/wwwflash   "$RFS/etc/init.d/wwwflash"
+chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
@@ -161,6 +207,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # /etc/rsa_key.priv，只是 rcS 从来不启动它；没有 dropbearkey 也不要紧，-r 直接用。
          b"if [ -x /etc/init.d/ssh ]; then\n"
          b"    /etc/init.d/ssh start >/dev/null 2>&1\n"
+         b"fi\n"
+         # 8080 刷写台（busybox httpd + CGI）：网页上传镜像 -> sbflash 校验 -> 写非运行槽。
+         # 原厂 ti_webserver 不把 POST body 交给 CGI，所以这一路必须走 busybox httpd。
+         b"if [ -x /etc/init.d/wwwflash ]; then\n"
+         b"    /etc/init.d/wwwflash start >/dev/null 2>&1\n"
          b"fi\n"
          # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
          # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，

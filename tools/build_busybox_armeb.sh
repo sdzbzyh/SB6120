@@ -165,3 +165,21 @@ print("  大小 %d B" % len(d))
 PY
 ls -l "$OUT/busybox-musl"
 gzip -9 -c "$OUT/busybox-musl" | wc -c | awk '{print "  gzip-9 ≈ "$1" B"}'
+
+# --- 4. applet 清单：固件打包时靠它决定给哪些 applet 建符号链接 -------------
+#      （清单来自 include/applet_tables.h —— 就是 busybox --list 的数据源）
+python3 - "$OUT/bb/include/applet_tables.h" "$OUT/busybox-applets.txt" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+i = s.index('applet_names[]')
+parts = []
+for m in re.finditer(r'"([^"]*)"', s[i:]):
+    parts += m.group(1).split('\x00')
+names = sorted(set(p for p in parts if p and not p.startswith('\\')))
+open(sys.argv[2], 'w').write('\n'.join(names) + '\n')
+print("  applet 数：%d" % len(names))
+PY
+if ! cmp -s "$OUT/busybox-applets.txt" "$HERE/busybox-armeb-applets.txt"; then
+    echo "  ⚠ applet 清单变了 —— 请把 $OUT/busybox-applets.txt 覆盖到 tools/busybox-armeb-applets.txt"
+    diff "$HERE/busybox-armeb-applets.txt" "$OUT/busybox-applets.txt" | head -20 || true
+fi
