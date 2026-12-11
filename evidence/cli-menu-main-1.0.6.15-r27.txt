@@ -1,0 +1,85 @@
+# 真机采集：/usr/sbin/cli 的「第二套菜单」（MAIN>），2026-12-09，固件 r27
+#
+# 同一二进制 /usr/sbin/cli（Console CLI 1.0.0.5），按 /var/tmp/sshSessionActive 是否存在
+# 切换两套界面：存在 -> MAIN>（本文件），不存在 -> mainMenu>（已译制的 31 菜单 598 条）。
+#
+# 采集方式（CLI 不检查 isatty，可直接喂管道）：
+#   printf '' > /var/tmp/sshSessionActive
+#   printf 'cm\nhelp\nqos\nhelp\nexit\nexit\nlogger\nhelp\nexit\nexit\nsystem\nhelp\nexit\nexit\nquit\n' | /usr/sbin/cli
+#   rm -f /var/tmp/sshSessionActive
+#
+# 两个细节：MAIN> 层没有 exit（要 quit）；进 cm 时会漏一行驱动日志 <6>socDriverOpen: ref 21
+
+>>> 
+Console, CLI version 1.0.0.5
+Type 'help' for list of commands
+
+MAIN> cm
+cm> <6>socDriverOpen: ref 21
+help
+Console Commands for this level:
+ status               - Display cable modem operational status.
+ ipmac                - Display cable modem IP address, netmask & MAC address.
+ dhcpinfo             - Display detailed provisioning information, including all DHCP options.
+ dhcpserver           - Display status of inbuilt DHCP server.
+ configfile           - Display formatted content of cable modem config file.
+ cpelist              - Display list of CPEs discovered by cable modem.
+ showlog              - Display cable modem event log.
+ certificate          - Display cable modem certificate (cm, mfr, root).
+ counters             - Display DOCSIS counters.
+ clearcounters        - Reset software counters.
+ phystatus            - Display status of all PHY interfaces.
+ ucd                  - Display UCD information for all upstream channels.
+ usinfo               - Display detailed information on all upstream channels.
+ equadump             - Display equalization coefficient information.
+ qos                  - go to qos Menu.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+cm> qos
+qos> help
+Console Commands for this level:
+ classifiers          - Display upstream and downstream classifiers.
+ serviceflow          - Display information on all service flows.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+qos> exit
+cm> exit
+MAIN> logger
+logger> help
+Console Commands for this level:
+ component            - Enable or Disable logging for a component, or display logging status of all components.
+ module               - Enable or Disable logging for a component's module, or display logging status of all its modules.
+ severity             - Enable or Disable severity level, or display status of all severity levels.
+ timestamp            - Enable or Disable display of timestamp for logs.
+ dmesg                - Display system console logs generated during bootup.
+ extlog               - Configure IP address for external log server.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+logger> exit
+MAIN> exit
+Error: Command not found.
+MAIN> system
+system> help
+Console Commands for this level:
+ version              - Display active firmware version, build date, unit serial number and other system information.
+ dir                  - Display list of firmware images.
+ date                 - Display system date and time.
+ network              - Display detailed information for IPV4 networking.
+ nvram                - Display content of NVRAM database files.
+ ping                 - Send ICMP packets to specified destination (ping <destip>).
+ reboot               - Reboot the CM.
+ help                 - Display menu commands.
+ shortcuts            - Display key shortcuts help.
+ exit                 - Exit this sub-menu, go to previous menu.
+system> exit
+MAIN> exit
+Error: Command not found.
+MAIN> quit
+CLI Bye Bye
+
+# 真机取值样例（cm> status，无同轴信号时）
+cm> status
+The CM status is NOT_SYNCHRONIZED

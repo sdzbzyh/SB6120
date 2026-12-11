@@ -21,6 +21,14 @@
 #                                  (pcd starts the Motorola UI on :80 *after* rcS
 #                                   and respawns it, so we must disable the rule
 #                                   rather than race it; found on hardware)
+#   /www/{climenu-*.htm,natfeat.htm,cmdmenu.htm}   CLI 菜单树（中文，31 菜单 598 条）、
+#                                  原生功能清单、SSH 模式下的 DOCSIS 菜单说明
+#   /etc/init.d/{telnetd,ssh,ethauto,scanstop,climap,logcap}
+#                                 2323 telnet / 22 dropbear / 网口自动 DHCP / 静默扫描 /
+#                                  菜单采集 / 日志上限
+#   /usr/sbin/dropbear             两处字符串就地改写（tools/patch_dropbear.py）：
+#                                  "Smx573Bcf"->"sb6120"、"/usr/sbin/cli"->"/bin/sh"
+#   --lite                         再把 BPI*/SNMPAGENT/QOSDSXSM 五条 pcd 规则关掉并摘依赖
 #
 # Requirements: tools/build-mksquashfs.sh already built (see docs/tools.md §, its
 # path in $MKSQUASHFS), python3, and SB6120.bin in the repo root.
