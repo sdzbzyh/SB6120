@@ -321,6 +321,11 @@ def main():
             stdin = open(sys.argv[sys.argv.index("--stdin-file") + 1], "rb").read()
         e = Emu(elf, verbose=verbose, flash=flash)
         rc, out = e.run(["sbflash", "www", q, method, str(len(stdin))], stdin=stdin)
+        if "cmd=recv" in q or "cmd=flash" in q:
+            for name, lo in (("env1", 0x20000), ("env2", 0x30000)):
+                at = bytes(e.flash).find(b"ACTIMAGE=", lo, lo + 0x10000)
+                print("%s ACTIMAGE: %r" % (name, bytes(e.flash[at:at + 12]) if at > 0
+                                           else "not found"))
     elif cmd == "check":
         num = a[2]
         e = Emu(elf, verbose=verbose, flash=flash)

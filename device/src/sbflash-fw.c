@@ -1313,6 +1313,8 @@ static int do_www(const char *qs, const char *method, const char *clen)
         /* 流式写：请求体就是镜像，直接进 flash（不落 /var，不占内存） */
         int num, act_part = find_mtd("env1"), act = -1, i;
         char nm[16];
+        qs_value(qs, "slot", slot, sizeof(slot));
+        qs_value(qs, "part", part, sizeof(part));
         if (!slot[0]) { hdr("text/plain", 0); oputs("ok=0\nerror=missing slot\n"); oflush(); return 0; }
         if (!streq(slot, "1") && !streq(slot, "2")) {
             hdr("text/plain", 0); oputs("ok=0\nerror=bad slot\n"); oflush(); return 0;
@@ -1334,8 +1336,12 @@ static int do_www(const char *qs, const char *method, const char *clen)
         nm[0] = 'U'; nm[1] = 'B'; nm[2] = 'F'; nm[3] = 'I'; nm[4] = slot[0]; nm[5] = 0;
         num = find_mtd(nm);
         if (num < 0) { hdr("text/plain", 0); oputs("ok=0\nerror=no such partition\n"); oflush(); return 0; }
-        hdr("text/plain", 0);
-        if (do_recv(num, atoi_(clen), 1) != 0) { oputs("ok=0\nerror=recv failed\n"); oflush(); return 0; }
+        /* 先收完整个 body 再吐响应：浏览器一旦看到早响应就可能中断上传 */
+        {
+            int rc = do_recv(num, atoi_(clen), 1);
+            hdr("text/plain", 0);
+            if (rc != 0) { oputs("ok=0\nerror=recv failed\n"); oflush(); return 0; }
+        }
         if (do_envmod("ACTIMAGE", slot, 0) != 0) { oputs("ok=0\nerror=env failed\n"); oflush(); return 0; }
         oputs("ok=1\n");
         oflush();
