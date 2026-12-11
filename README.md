@@ -7,6 +7,7 @@ Motorola SURFboard **SB6120**（TI **TNETC4830ZDWG** / Puma 5 / TI Avalanche，A
 
 | 文档 | 内容 |
 |---|---|
+| **[docs/项目现状.md](docs/项目现状.md)** | **先看这个**：完成到哪、哪些只在模拟器验过、竣工前建议做的三件事、从零重建的 5 条命令、真机上炸过的 7 个坑 |
 | **[analysis/SB6120-研究报告.md](analysis/SB6120-研究报告.md)** | 总报告：平台确认、flash 分区、UBFI 封装、内核、SquashFS 3.1 解包、`/nvram`、可行性与四条实操路线 |
 | **[docs/hardware.md](docs/hardware.md)** | **硬件资料汇编**：BOM、串口/SPI flash 引脚与测试点、JTAG、地址空间、**内存升级（→64/128 MB）**、**Flash 升级（→16/32 MB，含 U-Boot 支持的型号表）**、外设能力边界、官方/社区资料索引 |
 | **[docs/webui-port.md](docs/webui-port.md)** | 把 `uboot-qsdk12.5-build`（uBootKit）的 Web 救援界面搬到本机的可行性：U-Boot 内不可行、Linux 侧用 `ti_webserver` + CGI 完全可行，含接口对照表与工作量 |
