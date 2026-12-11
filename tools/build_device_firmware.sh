@@ -312,6 +312,11 @@ if os.environ.get("LITE") == "1":
     print("   natfeat.htm: %d 行标记为 关" % hit)
 PY
 
+# 可复现构建：把整棵树的时间戳钉死，否则每次构建 mtime 不同 -> squashfs 哈希不同。
+# （r28 及以前的产物都是"当时的时间戳"，重新构建哈希必然不同；从 r29 起可复现。）
+FIXED_TS=${SOURCE_DATE_EPOCH:-1600000000}
+find "$RFS" -exec touch -h -d "@$FIXED_TS" {} + 2>/dev/null || true
+
 echo "== 3/5 squashfs"
 python3 tools/build_rootfs_sqfs.py "$RFS" "$WORK/rfs.sqfs" --mksquashfs "$MKSQUASHFS"
 
