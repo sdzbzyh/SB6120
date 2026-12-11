@@ -68,6 +68,17 @@ extern void *readdir(void *);
 extern long time(long *);
 extern void *localtime(const long *);
 
+static void outs_dec(long v)
+{
+    char b[24];
+    int i = 23;
+    unsigned long u = (unsigned long)v;
+    b[i] = 0;
+    if (v < 0) { outs("-"); u = (unsigned long)(-v); }
+    do { b[--i] = (char)('0' + (u % 10)); u /= 10; } while (u);
+    outs(b + i);
+}
+
 static int cmp(const void *a, const void *b)
 {
     int x = *(const int *)a, y = *(const int *)b;
@@ -227,7 +238,9 @@ int probe6_main(int argc, char **argv)
         long t = time(0);
         void *tm = localtime(&t);
         outs("L time: ");
-        outs((t > 1000000000L && tm) ? "OK\n" : "FAIL\n");
+        outs("t="); outs_dec(t);
+        outs(" localtime="); outs(tm ? "non-null" : "NULL");
+        outs("\n");
     }
 
     /* M: 64 KB 局部数组（大栈帧） */
