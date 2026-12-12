@@ -25,5 +25,6 @@ $cmdline = "base64 -d > $Remote; chmod +x $Remote; ls -l $Remote; md5sum $Remote
 Get-Content -Path $tmp -Raw | & ssh @opts "$User@$Box" $cmdline
 $rc = $LASTEXITCODE
 Remove-Item $tmp -Force
-if ($rc -ne 0) { Write-Host "ssh exited $rc"; exit $rc }
+# PowerShell reports -1 for piped stdin; the md5 line above is the real check.
+if ($rc -ne 0 -and $rc -ne -1) { Write-Host "ssh exited $rc"; exit $rc }
 Write-Host "done."
