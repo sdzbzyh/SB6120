@@ -1,0 +1,92 @@
+{
+    "id":  "0002",
+    "note":  "只读侦察：/etc 能不能写、分区表、rcS 钩子、dropbear 为什么占着进程却不监听",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T13:49:51",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "mount",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "rootfs on / type rootfs (rw)\n/dev/root on / type squashfs (ro)\nproc on /proc type proc (rw)\nramfs on /var type ramfs (rw)\nsysfs on /sys type sysfs (rw)\ntmpfs on /dev type tmpfs (rw)\ndevpts on /dev/pts type devpts (rw)\n/dev/mtdblock7 on /nvram type jffs2 (rw)\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -ld /etc /etc/init.d /www2 /var/tmp /nvram",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "drwxr-xr-x    8         0 /nvram\ndrwxr-xr-x    2         0 /var/tmp\ndrwxr-xr-x    3        39 /www2\ndrwxr-xr-x    2       142 /etc/init.d\ndrwxr-xr-x    6       506 /etc\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "df",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Filesystem           1024-blocks    Used Available Use% Mounted on\nrootfs                    2816      2816         0 100% /\n/dev/root                 2816      2816         0 100% /\ntmpfs                    15052       232     14820   2% /dev\n/dev/mtdblock7             320       220       100  69% /nvram\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/mtd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "dev:    size   erasesize  name\nmtd0: 00020000 00010000 \"U-Boot\"\nmtd1: 00010000 00010000 \"env1\"\nmtd2: 00010000 00010000 \"env2\"\nmtd3: 003b0000 00010000 \"UBFI1\"\nmtd4: 003b0000 00010000 \"UBFI2\"\nmtd5: 000bdf44 00010000 \"Kernel\"\nmtd6: 002c0000 00010000 \"RootFileSystem\"\nmtd7: 00050000 00010000 \"nvram\"\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "tail -n 50 /etc/init.d/rcS",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "else\nif [ -x /etc/init.d/logcap ]; then\n    /etc/init.d/logcap \u0026\nfi\nif [ -x /etc/init.d/ethauto ]; then\n    /etc/init.d/ethauto auto \u0026\nfi\nbs ethauto-started\nif [ -x /etc/init.d/telnetd ]; then\n    /etc/init.d/telnetd start \u003e/dev/null 2\u003e\u00261\nfi\nif [ -x /etc/init.d/ssh ]; then\n    /etc/init.d/ssh start \u003e/dev/null 2\u003e\u00261\nfi\nif [ -x /etc/init.d/wwwflash ]; then\n    /etc/init.d/wwwflash start \u003e/dev/null 2\u003e\u00261\nfi\nif [ -x /etc/init.d/sshnew ]; then\n    /etc/init.d/sshnew start \u003e/dev/null 2\u003e\u00261\nfi\nbs sshnew-started\nif [ -x /etc/init.d/ntp ]; then\n    /etc/init.d/ntp \u003e/dev/null 2\u003e\u00261 \u0026\nfi\nif [ ! -c /dev/i2c-0 ]; then\n    I2CM=$(while read a b; do [ \"$b\" = i2c ] \u0026\u0026 echo \"$a\"; done \u003c /proc/devices)\n    [ -n \"$I2CM\" ] \u0026\u0026 mknod /dev/i2c-0 c $I2CM 0 2\u003e/dev/null\n    [ -c /dev/i2c-0 ] || mknod /dev/i2c-0 c 10 89 2\u003e/dev/null\nfi\nfi\nif [ -c /dev/null ] || mknod /dev/null c 1 3 2\u003e/dev/null; then\n    echo null-ok \u003e /var/tmp/boot-null 2\u003e/dev/null\n    exec \u003e/dev/null 2\u003e\u00261\nelse\n    echo null-MISSING \u003e /var/tmp/boot-null 2\u003e/dev/null\nfi\n( for w in 1 2 3 4 5 6 7 8; do\n    sleep 30\n    echo \"$(date +%s) $(grep -a \u0027^0:\u0027 /proc/tty/driver/serial | cut -d\u0027 \u0027 -f8,9)\" \u003e\u003e /var/tmp/txlog\n  done ) \u003e/dev/null 2\u003e\u00261 \u0026\nbs block-done\n\n# If startup is disabled, run the watchdog manually\nif [ -z $startup_file ]; then\n    exec watchdog_rt -t 15 /dev/watchdog\nelse\n    # Run the startup file\n    exec $startup_file\nfi\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /etc/init.d/",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rwxr-xr-x    1      2018 wwwflash\n-rwxr-xr-x    1      3322 websrv\n-rwxr-xr-x    1      1176 telnetd\n-rwxr-xr-x    1      2801 sshnew\n-rwxr-xr-x    1       439 sshd.sh\n-rwxr-xr-x    1      2926 ssh\n-rwxr-xr-x    1      1221 scanstop\n-rwxr-xr-x    1      5532 rcS\n-rwxr-xr-x    1       956 ntp\n-rwxr-xr-x    1       871 logcap\n-rwxr-xr-x    1     12674 ethauto\n-rwxr-xr-x    1      3052 climap\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "head -n 40 /etc/scripts/dsdk.pcd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "############################################################################\n##+----------------------------------------------------------------------+##\n##|                                ####                                  |##\n##|                                ####                                  |##\n##|                                ######o###                            |##\n##|                          ########_///_####                           |##\n##|                           ##### /_//_/ ####                          |##\n##|                            ## ## (__/ ####                           |##\n##|                                #########                             |##\n##|                                 ####                                 |##\n##|                                  ###                                 |##\n##|                                                                      |##\n##|     Copyright (c) 2006 - 2008    Texas Instruments Incorporated      |##\n##|                        ALL RIGHTS RESERVED                           |##\n##|                                                                      |##\n##| Permission is hereby granted to licensees of Texas Instruments       |##\n##| Incorporated (TI) products to use this computer program for the sole |##\n##| purpose of implementing a licensee product based on TI products.     |##\n##| No other rights to reproduce, use, or disseminate this computer      |##\n##| program, whether in part or in whole, are granted.                   |##\n##|                                                                      |##\n##| TI makes no representation or warranties with respect to the         |##\n##| performance of this computer program, and specifically disclaims     |##\n##| any responsibility for any damages, special or consequential,        |##\n##| connected with the use of this program.                              |##\n##|                                                                      |##\n##+----------------------------------------------------------------------+##\n############################################################################\n\n############################################################################\n\n# DSDK 1.2 rules file \n\n############################################################################\n\nINCLUDE = /etc/scripts/system.pcd\nINCLUDE = /etc/scripts/docsis.pcd\nINCLUDE = /etc/scripts/vfe.pcd\n# INCLUDE = /etc/scripts/vendor.pcd\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /usr/sbin/dropbear /usr/sbin/dropbear-new /usr/bin/dropbearkey-new /etc/rsa_key.priv /nvram/dropbear",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ls -l /usr/sbin/dropbear /usr/sbin/dropbear-new /usr/bin/dropbearkey-new /etc/\nrsa_key.priv /nvram/dropbear\n-rw-------    1       427 /etc/rsa_key.priv\n-rwxr-xr-x    1    157220 /usr/bin/dropbearkey-new\n-rwxr-xr-x    1    331364 /usr/sbin/dropbear-new\n-rwxr-xr-x    1     96524 /usr/sbin/dropbear\n\n/nvram/dropbear:\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/290/status | head -n 6; ls -l /proc/290/exe",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Name:   dropbear\nState:  S (sleeping)\nSleepAVG:       0%\nTgid:   290\nPid:    290\nPPid:   1\nlrwxrwxrwx    1         0 /proc/290/exe -\u003e /usr/sbin/dropbear\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sl  local_address rem_address   st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode                                                     \n   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2696 1 817f1040 300 0 0 2 -1                              \n   1: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 689 1 817f1580 300 0 0 2 -1                               \n   2: 00000000:0913 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 668 1 817f1ac0 300 0 0 2 -1                               \n   3: C0A803C8:0913 C0A80387:0A9A 01 00000017:00000000 01:00000017 00000000     0        0 61386 3 81109ac0 24 4 7 2 100                             \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/cpuinfo | head -n 24",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Processor       : ARMv6-compatible processor rev 4 (v6b)\nBogoMIPS        : 399.76\nFeatures        : swp half thumb fastmult edsp java \nCPU implementer : 0x41\nCPU architecture: 6TEJ\nCPU variant     : 0x0\nCPU part        : 0xb76\nCPU revision    : 4\nCache type      : write-back\nCache clean     : cp15 c7 ops\nCache lockdown  : format C\nCache format    : Harvard\nI size          : 32768\nI assoc         : 4\nI line length   : 32\nI sets          : 256\nD size          : 16384\nD assoc         : 4\nD line length   : 32\nD sets          : 128\n\nHardware        : puma5\nRevision        : 0001\nSerial          : 0000000000000000\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free; cat /var/tmp/ethmode 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        28772         1332            0         1604\n Swap:            0            0            0\nTotal:        30104        28772         1332\nmode=server ip=192.168.100.1 pool=192.168.100.10-192.168.100.50 if=lan0 peer=dhcp-client\n# echo"
+                  }
+              ]
+}
