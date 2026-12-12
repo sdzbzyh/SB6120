@@ -1,0 +1,59 @@
+# SB6120 recovery.scr —— 原厂 PSPU-Boot 里唯一能"下达命令"的入口
+#
+# 原理：env 里的 bootcmd 一开头就是
+#   if itest.b ${FORCE_RECOVERY} == 1; then
+#       echo *** FORCE_RECOVERY=1, trying TFTP recovery.scr ...
+#       if tftpboot 0x80000100 recovery.scr; then
+#           setenv FORCE_RECOVERY 0; saveenv; autoscr 0x80000100;
+#       fi
+#   fi
+# 也就是说：只要 env 里 FORCE_RECOVERY=1，开机时 U-Boot 会先从
+# 192.168.100.2（serverip）用 TFTP 取这个文件并执行 —— 不需要按任何键，
+# 因为 PSPU-Boot 的启动流程压根没有等待按键这一环。
+#
+# 这个脚本能用的命令都是这份 U-Boot 命令表里真实存在的：
+#   tftpboot / autoscr / bootm / md / mw / cp.b / erase / protect
+#   setenv / saveenv / printenv / itest / run / echo / sleep / reset / bdinfo
+#
+# 改完必须重新打包成 U-Boot 镜像头（不能直接把 .txt 丢给 TFTP）：
+#   ./tools/mkscript.py tools/recovery.txt -o <tftp根>/recovery.scr
+#
+# 脚本跑完后 autoscr 返回，bootcmd 继续往下走 while 循环正常开机 ——
+# 所以这里做任何事都不会挡住启动。
+
+echo
+echo ================================================
+echo   SB6120 recovery.scr（TFTP 通道）
+echo ================================================
+echo   ACTIMAGE=$ACTIMAGE   FORCE_RECOVERY=$FORCE_RECOVERY
+echo   bootdelay=$bootdelay  ipaddr=$ipaddr  serverip=$serverip
+echo
+bdinfo
+echo
+echo --- 当前 env ---
+printenv
+echo
+echo --- 脚本结束，继续正常开机（3 秒后放行） ---
+sleep 3
+
+# ---- 下面这些是常用动作，需要时取消注释（一次只开一条） ----
+#
+# 1) 把 ACTIMAGE 强制切到备用槽并立刻生效：
+# setenv ACTIMAGE 2 && saveenv
+# reset
+#
+# 2) 从 TFTP 重刷 UBFI1（env 里现成的命令，慎用）：
+# run update1
+#
+# 3) 从 TFTP 重刷 UBFI2：
+# run update2
+#
+# 4) 重刷 U-Boot 本身（把 u-boot.bin 放到 TFTP 根目录；**这一步改的是 0x0-0x20000，
+#    刷坏了只能上编程器**）：
+# run update_uboot
+#
+# 5) 看某块内存（md 的地址是内存，不是 flash）：
+# md 0x80000000 0x20
+#
+# 6) 把 env 恢复成"什么都不做"：
+# setenv FORCE_RECOVERY 0 && saveenv
