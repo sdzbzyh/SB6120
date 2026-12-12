@@ -1,0 +1,50 @@
+{
+    "id":  "0022",
+    "note":  "reboot acceptance #3: sys_setup.sh with DNS + scan keep-halt",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:40:37",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/uptime; echo ---; cat /proc/sys/kernel/printk; cat /etc/resolv.conf",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "83.95 55.89\n---\n3       4       1       7\nnameserver 192.168.3.1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep -v grep | grep -e sb-net -e \u0027init.d/cli\u0027 -e logcap -e ethauto -e udhcpd; echo PS-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ps | grep -v grep | grep -e sb-net -e \u0027init.d/cli\u0027 -e logcap -e ethauto -e udh\ncpd; echo PS-DONE\n  139 root       524 S    /bin/sh /nvram/0/sb-net.sh \n  212 root       520 S    /bin/sh /etc/init.d/logcap \nPS-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "grep -c keep-halt /var/log/scanstop.log; tail -n 3 /var/log/scanstop.log",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "1\nCLI Bye Bye\n---- done ----\nThu Jan  1 00:00:43 UTC 1970 keep-halt\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig lan0 | head -n 2; echo ---; cat /proc/net/route | head -n 4",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "lan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n---\nIface   Destination     Gateway         Flags   RefCnt  Use     Metric  Mask            MTU     Window  IRTT                                                       \nlan0    C0A86400        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    C0A80300        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    00000000        C0A80301        0003    0       0       0       00000000        0       0       0                                                                               \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /var/log/messages; free",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rw-rw-rw-    1         0 /var/log/messages\n              total         used         free       shared      buffers\n  Mem:        30104        29028         1076            0         1444\n Swap:            0            0            0\nTotal:        30104        29028         1076\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "nslookup github.com 2\u003e\u00261 | head -n 4",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "nslookup: can\u0027t resolve \u0027(null)\u0027\n\nName:      github.com\nAddress 1: 198.18.1.120\n# echo"
+                  }
+              ]
+}
