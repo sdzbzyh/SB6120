@@ -1,0 +1,78 @@
+{
+    "id":  "0003",
+    "note":  "找持久化钩子：rcS 的 startup_file、/nvram 键树、tcp6（22 到底在哪里听）",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T13:56:08",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "grep -n startup_file /etc/init.d/rcS",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "127:        startup_file=`nvread 0.0.1 str`; \\\n130:    startup_file=\n199:if [ -z $startup_file ]; then\n203:    exec $startup_file\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "head -n 70 /etc/init.d/rcS",
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "#! /bin/sh\n\n# rcS           Call all S??* scripts in /etc/rcS.d in\n#               numerical/alphabetical order.\n\n# Version:      @(#)/etc/init.d/rcS  2.76  19-Apr-1999  miquels@cistron.nl\n\ntrap \"\" SIGHUP\n\nPATH=/sbin:/bin:/usr/sbin:/usr/bin\nrunlevel=S\nprevlevel=N\numask 022\nexport PATH runlevel prevlevel\n\n#       Trap CTRL-C \u0026c only in this shell so we can interrupt subprocesses.\n\ntrap \":\" INT QUIT TSTP\n\nmount -n /proc\nmount /var\nmount /sys\nmount /dev\nmkdir /dev/pts\nmount /dev/pts\n\n(cd /; tar xf var.tar)\n\n# setup local interface\n/sbin/ifconfig lo 127.0.0.1\n\n# If using hotplug, need to use udev\nif test -f /proc/sys/kernel/hotplug\nthen \n    echo \"/sbin/udev\" \u003e /proc/sys/kernel/hotplug\nfi\n\n# If hwclock program is present, sync the system time with RTC time\nif test -f /sbin/hwclock\nthen\n    udevstart \n    /sbin/hwclock -s\nfi\n\nudevstart\n\n# Mount the NVRAM partition\n# Get the mtdblock\n#   /proc/mtd line is : \"mtdnnnn: ... dev\"\n#   grep nvram /proc/mtd --\u003e gets the line with nvram\n#   cut -f1 -d: --\u003e gets 1st field with delimiter : --\u003e mtdnnnn \n#   cut -c4- --\u003e from char 4 till end of line --\u003e mtdblock number\nnvrammtd=`grep nvram /proc/mtd | cut -f1 -d: | cut -c4- `\nif [ ! -z $nvrammtd ]; then\n    mount -t jffs2 /dev/mtdblock$nvrammtd /nvram\nfi\n\n# Setup hostname\necho \"DOCSIS 3.0 Cable Modem\" \u003e /proc/sys/kernel/hostname\n\necho -e \"\\n\\n========================================================\"\necho \"TI DSDK release 1.0.6.14\"\necho \"Build date: Thursday, March 06 2014, 15:26:38\"\necho \"Copyright (c) 2006 - 2010 Texas Instruments Incorporated\"\necho -e \"========================================================\\n\\n\"\n\nif test -f /nvram/0/sys_setup.sh\nthen\n    # Start alternative system start up\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp6",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sl  local_address                         remote_address                        st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode\n   0: 00000000000000000000000000000000:0050 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2698 1 805a6620 300 0 0 2 -1\n   1: 00000000000000000000000000000000:0050 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2697 1 817f3600 300 0 0 2 -1\n   2: 00000000000000000000000000000000:0016 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 680 1 817f3040 300 0 0 2 -1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -R /nvram 2\u003e\u00261 | head -n 80",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "ls: invalid option -- R\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) multi-call binary\n\nUsage: ls [-1AaCdilnsxk] [FILE]...\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /etc/scripts/",
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "-rw-r--r--    1         0 vfe.pcd\n-rw-r--r--    1      3575 system.pcd\n-rwxr-xr-x    1        58 sys_startup_ErEn.sh\n-rwxr-xr-x    1        58 sys_startup_ErDis.sh\n-rwxr-xr-x    1       125 sys_startup.sh\n-rwxr-xr-x    1       763 sys_check.sh\n-rwxr-xr-x    1       264 start_cli.sh\n-rw-r--r--    1      2517 dsdk.pcd\n-rw-r--r--    1     37538 docsis.pcd\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sed -n \u002740,140p\u0027 /etc/scripts/dsdk.pcd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/cmdline",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "root=/dev/mtdblock6 mtdparts=spansion:0x20000(U-Boot)ro,0x10000(env1),0x10000(env2),0x3b0000@0x40000(UBFI1),0x3b0000@0x3f0000(UBFI2),0xbdf44@0x3f1cbc(Kernel)ro,0x2c0000(RootFileSystem)ro,0x50000@0x7b0000(nvram) console=ttyS0,115200n8 ethaddr0=00.50.f1.10.00.01 usbhostaddr= boardtype= clock_25_mhz=\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/290/cmdline",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/usr/sbin/dropbear-r/etc/rsa_key.priv-p22-P/var/run/dropbear.pid# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /var/run /var/tmp | head -n 40",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/var/tmp:\n-rw-r--r--    1         0 gateways\n-rw-r--r--    1        82 shadow\n-rw-r--r--    1         0 resolv.conf\n-rw-r--r--    1        50 passwd\n-rw-r--r--    1        20 hosts\n-rw-r--r--    1       190 udhcpd.conf\n-rw-r--r--    1        14 group\n-rw-r--r--    1         0 icc_handle\n-rw-r--r--    1         8 boot-null\n-rw-r--r--    1        15 init_once_params\n-r--------    1         4 app_run\n-rw-r--r--    1       729 sm_trace\n-rw-r--r--    1      2158 ethauto.log\nsrwxr-xr-x    1         0 dispatcher_ctrl\nsrwxr-xr-x    1         0 cm_snmp_ctrl\nsrwxr-xr-x    1         0 cm_evmgr_ctrl\n-rw-r--r--    1       142 txlog\n-rwxr-xr-x    1       929 udhcpc.script\n-rw-r--r--    1         0 udhcpd.leases\n-rw-r--r--    1        89 ethmode\n\n/var/run:\n-rw-r--r--    1         5 webconsole.pid\n-rw-r--r--    1         4 dropbear.pid\n-rw-r--r--    1         4 wwwflash.pid\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /nvram/reboot_reason.txt 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# echo"
+                  }
+              ]
+}
