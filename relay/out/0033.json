@@ -1,0 +1,36 @@
+{
+    "id":  "0033",
+    "note":  "r56 验证：先刷 r56，再跑本批。全部走 HTTP（8080 /cgi-bin/api），不需要 telnet/pty",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T23:34:19",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.14\nepoch=1797089658\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=74 ç§\nmem=30104 kB æ» / 1788 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=ZWNobyAiPT0gdXB0aW1lIjsgY2F0IC9wcm9jL3VwdGltZQplY2hvICI9PSBpbml0IjsgbHMgLWwgL3Byb2MvMS9leGU7IGhlYWQgLWMgOTAgL3Byb2MvMS9jbWRsaW5lOyBlY2hvCmVjaG8gIj09IGxpbmtzIjsgbHMgLWwgL3NiaW4vaW5pdCAvYmluL3NoIC9iaW4vYnVzeWJveAplY2hvICI9PSBkZXYiOyBscyAtbCAvZGV2L3R0eSAvZGV2L3plcm8gL2Rldi9wdG14IC9kZXYvY29uc29sZSAvZGV2L251bGwKZWNobyAiPT0gcHRzIjsgbHMgL2Rldi9wdHMgfCBoZWFkIC02CmVjaG8gIj09IHBzIjsgcHMgfCBoZWFkIC0yMgplY2hvICI9PSBwb3J0cyI7IG5ldHN0YXQgLWx0biAyPi9kZXYvbnVsbCB8IGhlYWQgLTE4CmVjaG8gIj09IG5ldCI7IGlmY29uZmlnIGxhbjAgMj4vZGV2L251bGwgfCBoZWFkIC01CmVjaG8gIj09IGJvb3Rsb2ciOyB0YWlsIC02IC9udnJhbS9ib290bG9nLnR4dCAyPi9kZXYvbnVsbAplY2hvICI9PSBib290bnVsbCI7IGNhdCAvdmFyL3RtcC9ib290LW51bGwgMj4vZGV2L251bGwKZWNobyAiPT0gZG1lc2ciOyBkbWVzZyB8IHRhaWwgLTEyCg==",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "HTTP failed: 服务器提交了协议冲突. Section=ResponseHeader Detail=CR 后面必须是 LF"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=dmesg",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "HTTP failed: 服务器提交了协议冲突. Section=ResponseHeader Detail=CR 后面必须是 LF"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=L3Vzci9zYmluL2JiY2hlY2sgMj4mMSB8IHRhaWwgLTQwCg==",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "HTTP failed: 服务器提交了协议冲突. Section=ResponseHeader Detail=CR 后面必须是 LF"
+                  }
+              ]
+}
