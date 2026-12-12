@@ -25,7 +25,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v6"
+$VERSION = "2026-12-09 v7"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -55,8 +55,13 @@ function Get-Listing($path) {
     catch { Say ("  [api] list ${path} failed: " + $_.Exception.Message); return @() }
 }
 
+# raw.githubusercontent.com is behind a CDN with a few minutes of caching, so a
+# freshly pushed index.json can come back stale. Every raw URL carries a unique
+# query string to bust it (GitHub ignores unknown query parameters on raw).
+$BUST = "?nocache=" + [int](Get-Date).Ticks
+
 function Get-Raw($path) {
-    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/${path}"
+    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/${path}${BUST}"
     return (Invoke-WebRequest -Uri $uri -UseBasicParsing -Headers @{ "User-Agent" = "sb6120-relay" }).Content
 }
 
@@ -161,9 +166,9 @@ function Get-InboxList {
 }
 
 function Test-Done($id) {
-    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/relay/out/${id}.json"
+    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/relay/out/${id}.json${BUST}"
     try {
-        Invoke-WebRequest -Uri $uri -UseBasicParsing -Method Head -TimeoutSec 15 -Headers @{ "User-Agent" = "sb6120-relay" } | Out-Null
+        Invoke-WebRequest -Uri $uri -UseBasicParsing -Method Get -TimeoutSec 15 -Headers @{ "User-Agent" = "sb6120-relay" } | Out-Null
         return $true
     } catch { return $false }
 }
