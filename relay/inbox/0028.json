@@ -1,0 +1,41 @@
+{
+  "id": "0028",
+  "note": "L1: persistent /var/bb + PATH prefix, with /nvram/bboff kill switch",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/bb-links.sh <<'BBEOF'\n#!/bin/sh\n# /nvram/0/bb-links.sh -- build /var/bb out of busybox-musl applets.\n# /var is ramfs, so this has to run on every boot.\n#\n# Only applets verified to RUN on this armv6b CPU belong here:\n#   ok : ls cat head tail wc sort md5sum base64 du df\n# Not here, on purpose:\n#   awk       -> Illegal instruction on this CPU (proven on the box)\n#   tar       -> \"unrecognized option: c\" (stripped build)\n#   ifconfig  -> \"no support for status display\"\n#   grep sed find -> they work, but factory scripts parse their output;\n#                    they move over only after this first batch has settled\n#   ps killall route sh mount -> never: sb-net.sh / ethauto depend on them\nmkdir -p /var/bb 2>/dev/null\nfor a in ls cat head tail wc sort md5sum base64 du df; do\n    ln -sf /bin/busybox-musl /var/bb/$a 2>/dev/null\ndone\nexit 0\nBBEOF\nsh -n /nvram/0/bb-links.sh && echo LINKS-OK; wc -c /nvram/0/bb-links.sh",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/sh /nvram/0/bb-links.sh; ls /var/bb; echo BUILT-$?",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/sys_setup.sh <<'SBEOF'\n#!/bin/sh\n# /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n# Must replicate the original default block, otherwise the box falls back to\n# verbose kernel printing and IPv6 autoconfiguration.\necho 5 > /proc/sys/kernel/printk\necho 0 > /proc/sys/net/ipv6/conf/default/autoconf\necho 0 > /proc/sys/net/ipv6/conf/default/dad_transmits\necho 0 > /proc/sys/net/ipv6/conf/default/accept_ra\necho 0 > /proc/sys/net/ipv6/conf/default/accept_redirects\necho 0 > /proc/sys/net/ipv6/conf/default/router_solicitations\nif test -f /usr/sbin/iccctl; then\n    /usr/sbin/iccctl start\nfi\n\n# DNS: /etc/resolv.conf is a symlink to /var/tmp/resolv.conf on ramfs.\necho \"nameserver 192.168.3.1\" > /var/tmp/resolv.conf 2>/dev/null\n\n# Fixed address on the home LAN; inert unless /nvram/ethauto.static exists.\nif test -r /nvram/0/sb-net.sh; then\n    /bin/sh /nvram/0/sb-net.sh &\nfi\n\n# L1: busybox-musl applets in front of PATH.\n# Kill switch: touch /nvram/bboff and reboot -> factory PATH comes back.\nif test -f /nvram/bboff; then\n    rm -rf /var/bb 2>/dev/null\nelif test -r /nvram/0/bb-links.sh; then\n    /bin/sh /nvram/0/bb-links.sh\n    PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin\n    export PATH\nfi\n\n# Keep the DOCSIS downstream scan halted: scanstop only fires once at boot and\n# the DSDK starts a fresh sweep later. scan 0 is safe to repeat (ref stays 21).\nif test -x /usr/sbin/cli; then\n    (\n        sleep 40\n        while :; do\n            { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli >/dev/null 2>&1\n            echo \"$(date) keep-halt\" >> /var/log/scanstop.log 2>/dev/null\n            sleep 60\n        done\n    ) >/dev/null 2>&1 &\nfi\nSBEOF\nsh -n /nvram/0/sys_setup.sh && echo SETUP-OK; wc -c /nvram/0/sys_setup.sh",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "export PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin; which ls; which ps; which ifconfig; ls / | head -n 3; echo PATH-TEST-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | head -n 3; echo PS-TEST-DONE",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/sh /nvram/0/sb-net.sh once; echo SBNET-RC-$?",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "free; df -k /nvram",
+      "timeout": 15
+    }
+  ]
+}
