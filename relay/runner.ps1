@@ -49,7 +49,7 @@ function Resolve-Box($want) {
 function Get-Listing($path) {
     $uri = "https://api.github.com/repos/${Repo}/contents/${path}?ref=${Branch}"
     try { return @(Invoke-RestMethod -Uri $uri -Headers @{ "User-Agent" = "sb6120-relay" }) }
-    catch { return @() }
+    catch { Say ("  [api] list ${path} failed: " + $_.Exception.Message); return @() }
 }
 
 function Get-Raw($path) {
@@ -132,30 +132,56 @@ function Invoke-Step($step) {
     return @{ rc = 1; out = "REFUSED: unknown via=$via (only telnet/http/local)" }
 }
 
+# ---------------------------------------------------------------- inbox / done
+# Reading never touches api.github.com: a static index.json lists the job files,
+# and "already done" is decided by whether relay/out/<id>.json exists on raw.
+# (raw.githubusercontent.com is the same host the script itself was downloaded
+# from, so if the script runs at all, this works.)
+function Get-InboxList {
+    try {
+        $raw = Get-Raw "relay/inbox/index.json"
+        $arr = @($raw | ConvertFrom-Json)
+        if ($arr.Count -gt 0) { return @($arr) }
+    } catch { Say ("  [raw] index.json failed: " + $_.Exception.Message) }
+    $out = @()
+    foreach ($f in (Get-Listing "relay/inbox")) {
+        if ($f.name -like "*.json" -and $f.name -ne "index.json") { $out += $f.name }
+    }
+    return $out
+}
+
+function Test-Done($id) {
+    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/relay/out/${id}.json"
+    try {
+        Invoke-WebRequest -Uri $uri -UseBasicParsing -Method Head -TimeoutSec 15 -Headers @{ "User-Agent" = "sb6120-relay" } | Out-Null
+        return $true
+    } catch { return $false }
+}
+
 # ---------------------------------------------------------------- main
 $BoxIP = Resolve-Box $BoxIP
 Say "box: $BoxIP"
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$inbox = Get-Listing "relay/inbox"
-if (-not $inbox -or $inbox.Count -eq 0) { Say "cannot list relay/inbox (network or branch name)"; exit 1 }
+$names = @(Get-InboxList | Where-Object { $_ -like "*.json" -and $_ -ne "index.json" })
+if ($names.Count -eq 0) { Say "cannot read relay/inbox/index.json (network or branch name)"; exit 1 }
+Say ("inbox: " + ($names -join ", "))
 
 $done = @{}
-foreach ($f in (Get-Listing "relay/out")) {
-    $done[[IO.Path]::GetFileNameWithoutExtension($f.name)] = $true
-}
 foreach ($f in (Get-ChildItem $OutDir -Filter *.json -ErrorAction SilentlyContinue)) {
     $done[$f.BaseName] = $true
 }
+foreach ($n in $names) {
+    $b = [IO.Path]::GetFileNameWithoutExtension($n)
+    if (-not $done.ContainsKey($b) -and (Test-Done $b)) { $done[$b] = $true }
+}
 
-$todo = @($inbox | Where-Object {
-    $_.name -like "*.json" -and -not $done.ContainsKey([IO.Path]::GetFileNameWithoutExtension($_.name))
-})
+$todo = @($names | Where-Object { -not $done.ContainsKey([IO.Path]::GetFileNameWithoutExtension($_)) })
 if ($todo.Count -eq 0) { Say "nothing to do"; exit 0 }
 
-foreach ($item in $todo) {
-    $job = Get-Raw "relay/inbox/$($item.name)" | ConvertFrom-Json
+foreach ($name in $todo) {
+    $job = Get-Raw "relay/inbox/$name" | ConvertFrom-Json
     Say ""
     Say ("===== {0}  {1} =====" -f $job.id, $job.note)
     $i = 0
