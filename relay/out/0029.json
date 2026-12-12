@@ -1,0 +1,36 @@
+{
+    "id":  "0029",
+    "note":  "bb-links.sh also removes stale links; confirm grep/sed stay factory",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:51:23",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat \u003e /nvram/0/bb-links.sh \u003c\u003c\u0027BBEOF\u0027\n#!/bin/sh\n# /nvram/0/bb-links.sh -- build /var/bb out of busybox-musl applets.\n# /var is ramfs, so this has to run on every boot.\n#\n# Only applets verified to RUN on this armv6b CPU belong here:\n#   ok : ls cat head tail wc sort md5sum base64 du df\n# Not here, on purpose:\n#   awk       -\u003e Illegal instruction on this CPU (proven on the box)\n#   tar       -\u003e \"unrecognized option: c\" (stripped build)\n#   ifconfig  -\u003e \"no support for status display\"\n#   grep sed find -\u003e they work, but factory scripts parse their output;\n#                    they move over only after this first batch has settled\n#   ps killall route sh mount -\u003e never: sb-net.sh / ethauto depend on them\nrm -rf /var/bb 2\u003e/dev/null\nmkdir -p /var/bb 2\u003e/dev/null\nfor a in ls cat head tail wc sort md5sum base64 du df; do\n    ln -sf /bin/busybox-musl /var/bb/$a 2\u003e/dev/null\ndone\nexit 0\nBBEOF\nsh -n /nvram/0/bb-links.sh \u0026\u0026 echo LINKS-OK",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "# cat \u003e /nvram/0/bb-links.sh \u003c\u003c\u0027BBEOF\u0027\n\u003e #!/bin/sh\n\u003e # /nvram/0/bb-links.sh -- build /var/bb out of busybox-musl applets.\n\u003e # /var is ramfs, so this has to run on every boot.\n\u003e #\n\u003e # Only applets verified to RUN on this armv6b CPU belong here:\n\u003e #   ok : ls cat head tail wc sort md5sum base64 du df\n\u003e # Not here, on purpose:\n\u003e #   awk       -\u003e Illegal instruction on this CPU (proven on the box)\n\u003e #   tar       -\u003e \"unrecognized option: c\" (stripped build)\n\u003e #   ifconfig  -\u003e \"no support for status display\"\n\u003e #   grep sed find -\u003e they work, but factory scripts parse their output;\n\u003e #                    they move over only after this first batch has settled\n\u003e #   ps killall route sh mount -\u003e never: sb-net.sh / ethauto depend on them\n\u003e rm -rf /var/bb 2\u003e/dev/null\n\u003e mkdir -p /var/bb 2\u003e/dev/null\n\u003e for a in ls cat head tail wc sort md5sum base64 du df; do\n\u003e     ln -sf /bin/busybox-musl /var/bb/$a 2\u003e/dev/null\n\u003e done\n\u003e exit 0\n\u003e BBEOF\n# sh -n /nvram/0/bb-links.sh \u0026\u0026 echo LINKS-OK\nLINKS-OK\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/bin/sh /nvram/0/bb-links.sh; ls /var/bb; echo REBUILD-$?",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "ls      cat     head    tail    wc      sort    md5sum  base64  du      df\nREBUILD-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "export PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin; which grep; which sed; ls / | head -n 2; echo CLEAN-PATH-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# export PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin; which grep; which sed; ls /\n | head -n 2; echo CLEAN-PATH-DONE\n/bin/grep\n/bin/sed\nwww2\nwww\nCLEAN-PATH-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "df -k /nvram; free",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Filesystem           1024-blocks    Used Available Use% Mounted on\n/dev/mtdblock7             320       252        68  79% /nvram\n              total         used         free       shared      buffers\n  Mem:        30104        28576         1528            0         1208\n Swap:            0            0            0\nTotal:        30104        28576         1528\n# echo"
+                  }
+              ]
+}
