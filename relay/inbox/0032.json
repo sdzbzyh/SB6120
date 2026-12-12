@@ -1,0 +1,81 @@
+{
+  "id": "0032",
+  "note": "r55 实机验证：busybox 1.37 init 接管（inittab/SCTTY/job-control）+ DSDK 仍正常 + 服务/内存/端口",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ls -l /proc/1/exe /sbin/init /bin/sh /bin/busybox",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "head -c 120 /proc/1/cmdline; echo; echo PID1-CMDLINE-END",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime; sleep 15; cat /proc/uptime; echo UPTIME-END",
+      "timeout": 30
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /var/log/boot-stamp | head -20",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /nvram/bootlog.txt | tail -10",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "tty; head -c 90 /proc/self/stat; echo",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | head -30",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "netstat -ltn 2>/dev/null | head -25",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "head -3 /proc/meminfo; df / /var /nvram 2>/dev/null | head -6",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "wget -q -O /dev/null http://127.0.0.1:8080/; echo WEBSRV8080-RC-$?; wget -q -O /dev/null http://127.0.0.1/; echo WWW80-RC-$?",
+      "timeout": 30
+    },
+    {
+      "via": "telnet",
+      "cmd": "/etc/init.d/ethauto status; ifconfig lan0 | head -6",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/busybox-musl 2>&1 | head -3; /bin/busybox 2>&1 | head -3",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/cmdline",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /var/tmp/boot-null 2>/dev/null; tail -5 /var/log/websrv.log 2>/dev/null",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/usr/sbin/bbcheck 2>&1 | tail -45",
+      "timeout": 120
+    }
+  ]
+}
