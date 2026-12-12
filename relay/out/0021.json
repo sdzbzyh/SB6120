@@ -1,0 +1,36 @@
+{
+    "id":  "0021",
+    "note":  "persist: DNS + scan keep-halt loop in sys_setup.sh, and start the loop now",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:37:58",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat \u003e /nvram/0/sys_setup.sh \u003c\u003c\u0027SBEOF\u0027\n#!/bin/sh\n# /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n# Must replicate the original default block, otherwise the box falls back to\n# verbose kernel printing and IPv6 autoconfiguration.\necho 5 \u003e /proc/sys/kernel/printk\necho 0 \u003e /proc/sys/net/ipv6/conf/default/autoconf\necho 0 \u003e /proc/sys/net/ipv6/conf/default/dad_transmits\necho 0 \u003e /proc/sys/net/ipv6/conf/default/accept_ra\necho 0 \u003e /proc/sys/net/ipv6/conf/default/accept_redirects\necho 0 \u003e /proc/sys/net/ipv6/conf/default/router_solicitations\nif test -f /usr/sbin/iccctl; then\n    /usr/sbin/iccctl start\nfi\n\n# DNS: /etc/resolv.conf is a symlink to /var/tmp/resolv.conf on ramfs, so it\n# has to be written on every boot.\necho \"nameserver 192.168.3.1\" \u003e /var/tmp/resolv.conf 2\u003e/dev/null\n\n# Fixed address on the home LAN. sb-net.sh does nothing unless\n# /nvram/ethauto.static exists. Separate process so a bug cannot hurt rcS.\nif test -r /nvram/0/sb-net.sh; then\n    /bin/sh /nvram/0/sb-net.sh \u0026\nfi\n\n# Keep the DOCSIS downstream scan halted. scanstop fires once at boot only, and\n# the DSDK starts a fresh sweep later; with no cable signal every sweep writes\n# ~2KB/s to the console forever. Pressing \"scan 0\" repeatedly is safe: /usr/sbin/cli\n# does not leak driver references (measured ref=21 three times in a row).\nif test -x /usr/sbin/cli; then\n    (\n        sleep 40\n        while :; do\n            { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli \u003e/dev/null 2\u003e\u00261\n            echo \"$(date) keep-halt\" \u003e\u003e /var/log/scanstop.log 2\u003e/dev/null\n            sleep 60\n        done\n    ) \u003e/dev/null 2\u003e\u00261 \u0026\nfi\nSBEOF\necho WROTE-RC-$?; wc -c /nvram/0/sys_setup.sh",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "# cat \u003e /nvram/0/sys_setup.sh \u003c\u003c\u0027SBEOF\u0027\n\u003e #!/bin/sh\n\u003e # /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n\u003e # Must replicate the original default block, otherwise the box falls back to\n\u003e # verbose kernel printing and IPv6 autoconfiguration.\n\u003e echo 5 \u003e /proc/sys/kernel/printk\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/autoconf\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/dad_transmits\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/accept_ra\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/accept_redirects\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/router_solicitations\n\u003e if test -f /usr/sbin/iccctl; then\n\u003e     /usr/sbin/iccctl start\n\u003e fi\n\u003e \n\u003e # DNS: /etc/resolv.conf is a symlink to /var/tmp/resolv.conf on ramfs, so it\n\u003e # has to be written on every boot.\n\u003e echo \"nameserver 192.168.3.1\" \u003e /var/tmp/resolv.conf 2\u003e/dev/null\n\u003e \n\u003e # Fixed address on the home LAN. sb-net.sh does nothing unless\n\u003e # /nvram/ethauto.static exists. Separate process so a bug cannot hurt rcS.\n\u003e if test -r /nvram/0/sb-net.sh; then\n\u003e     /bin/sh /nvram/0/sb-net.sh \u0026\n\u003e fi\n\u003e \n\u003e # Keep the DOCSIS downstream scan halted. scanstop fires once at boot only, an\nd\n\u003e # the DSDK starts a fresh sweep later; with no cable signal every sweep writes\n\u003e # ~2KB/s to the console forever. Pressing \"scan 0\" repeatedly is safe: /usr/sb\nin/cli\n\u003e # does not leak driver references (measured ref=21 three times in a row).\n\u003e if test -x /usr/sbin/cli; then\n\u003e     (\n\u003e         sleep 40\n\u003e         while :; do\n\u003e             { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli \u003e/dev/nul\nl 2\u003e\u00261\n\u003e             echo \"$(date) keep-halt\" \u003e\u003e /var/log/scanstop.log 2\u003e/dev/null\n\u003e             sleep 60\n\u003e         done\n\u003e     ) \u003e/dev/null 2\u003e\u00261 \u0026\n\u003e fi\n\u003e SBEOF\n# echo WROTE-RC-$?; wc -c /nvram/0/sys_setup.sh\nWROTE-RC-0\n1584 /nvram/0/sys_setup.sh\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sh -n /nvram/0/sys_setup.sh \u0026\u0026 echo SYNTAX-OK || echo SYNTAX-BAD",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "SYNTAX-OK\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "( sleep 2; while :; do { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli \u003e/dev/null 2\u003e\u00261; echo \"$(date) keep-halt-live\" \u003e\u003e /var/log/scanstop.log 2\u003e/dev/null; sleep 20; done ) \u003e/dev/null 2\u003e\u00261 \u0026 echo LIVE-STARTED",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ( sleep 2; while :; do { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cl\ni \u003e/dev/null 2\u003e\u00261; echo \"$(date) keep-halt-live\" \u003e\u003e /var/log/scanstop.log 2\u003e/dev\n/null; sleep 20; done ) \u003e/dev/null 2\u003e\u00261 \u0026 echo LIVE-STARTED\nLIVE-STARTED\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sleep 50; grep -c keep-halt-live /var/log/scanstop.log; echo ---; tail -n 4 /var/log/scanstop.log; echo ---; free",
+                      "rc":  0,
+                      "sec":  50.3,
+                      "out":  "# sleep 50; grep -c keep-halt-live /var/log/scanstop.log; echo ---; tail -n 4 /v\nar/log/scanstop.log; echo ---; free\n3\n---\n---- done ----\nThu Jan  1 00:46:52 UTC 1970 keep-halt-live\nThu Jan  1 00:47:13 UTC 1970 keep-halt-live\nThu Jan  1 00:47:33 UTC 1970 keep-halt-live\n---\n              total         used         free       shared      buffers\n  Mem:        30104        28576         1528            0          872\n Swap:            0            0            0\nTotal:        30104        28576         1528\n# echo"
+                  }
+              ]
+}
