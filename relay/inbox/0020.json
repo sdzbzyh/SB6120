@@ -1,0 +1,26 @@
+{
+  "id": "0020",
+  "note": "who writes /dev/console; is the scan periodic; does cli leak driver refs",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ls -l /proc/[0-9]*/fd 2>/dev/null | grep -a console | head -n 10; echo CONSOLE-SCAN-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /var/log/messages; sleep 45; ls -l /var/log/messages; echo SIZE-AFTER-45S",
+      "timeout": 70
+    },
+    {
+      "via": "telnet",
+      "cmd": "for i in 1 2 3; do (echo docsis; echo scan 0; echo quit) | /usr/sbin/cli 2>&1 | grep -a 'socDriverOpen\\|Halt'; done; echo REF-TEST-DONE",
+      "timeout": 40
+    },
+    {
+      "via": "telnet",
+      "cmd": "tail -n 8 /var/log/scanstop.log; echo ---; cat /proc/sys/kernel/printk; ps | grep -v grep | grep -e logger -e logcap",
+      "timeout": 15
+    }
+  ]
+}
