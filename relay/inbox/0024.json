@@ -1,0 +1,21 @@
+{
+  "id": "0024",
+  "note": "L1 prep: run each busybox-musl applet with real args (no --help: those read stdin and hang)",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "o=$(timeout 5 /bin/busybox-musl ls / 2>&1 | head -n 1); echo \"ls => [$o]\"; o=$(timeout 5 /bin/busybox-musl cat /etc/hostname 2>&1 | head -n 1); echo \"cat => [$o]\"; o=$(timeout 5 /bin/busybox-musl head -n 1 /etc/passwd 2>&1 | head -n 1); echo \"head => [$o]\"; o=$(timeout 5 /bin/busybox-musl tail -n 1 /etc/passwd 2>&1 | head -n 1); echo \"tail => [$o]\"; o=$(timeout 5 /bin/busybox-musl wc -l /etc/passwd 2>&1 | head -n 1); echo \"wc => [$o]\"; o=$(timeout 5 /bin/busybox-musl sort /etc/passwd 2>&1 | head -n 1); echo \"sort => [$o]\"; o=$(timeout 5 /bin/busybox-musl md5sum /etc/passwd 2>&1 | head -n 1); echo \"md5sum => [$o]\"; o=$(timeout 5 /bin/busybox-musl base64 /etc/passwd 2>&1 | head -n 1); echo \"base64 => [$o]\"; echo PAIRS1-DONE",
+      "timeout": 90
+    },
+    {
+      "via": "telnet",
+      "cmd": "o=$(timeout 5 /bin/busybox-musl sed -e s/a/b/ /etc/hostname 2>&1 | head -n 1); echo \"sed => [$o]\"; o=$(timeout 5 /bin/busybox-musl grep -c root /etc/passwd 2>&1 | head -n 1); echo \"grep => [$o]\"; o=$(timeout 5 /bin/busybox-musl awk 'BEGIN{print \"AWK-OK\"}' 2>&1 | head -n 1); echo \"awk => [$o]\"; o=$(timeout 5 /bin/busybox-musl find /etc -name hostname 2>&1 | head -n 1); echo \"find => [$o]\"; o=$(timeout 5 /bin/busybox-musl du -sk /etc 2>&1 | head -n 1); echo \"du => [$o]\"; o=$(timeout 5 /bin/busybox-musl df -k / 2>&1 | head -n 1); echo \"df => [$o]\"; o=$(timeout 5 /bin/busybox-musl ifconfig lan0 2>&1 | head -n 1); echo \"ifconfig => [$o]\"; o=$(timeout 5 /bin/busybox-musl tar -cf /dev/null /etc/hostname 2>&1 | head -n 1); echo \"tar => [$o]\"; echo PAIRS2-DONE",
+      "timeout": 90
+    },
+    {
+      "via": "telnet",
+      "cmd": "free",
+      "timeout": 10
+    }
+  ]
+}
