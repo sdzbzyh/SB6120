@@ -1,0 +1,50 @@
+{
+    "id":  "0019",
+    "note":  "why the DOCSIS scan came back: where pid 554 writes, and whether scan 0 sticks",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:28:58",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/log/scanstop.log",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "---- Thu Jan  1 00:00:15 UTC 1970 docsis / scan 0 ----\n\n\n\u003e\u003e\u003e\nConsole, CLI version 1.0.0.5\nType \u0027help\u0027 for list of commands\n\nmainMenu\u003e docsis\ndocsis\u003e \u003c6\u003esocDriverOpen: ref 10\nscan 0\nHalt scan \u003c---- True\ndocsis\u003e quit\nCLI Bye Bye\n---- done ----\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /proc/554/fd 2\u003e\u00261 | head -n 8; echo ---; cat /proc/554/cmdline 2\u003e\u00261 | tr \u0027\\0\u0027 \u0027 \u0027; echo; grep -i ppid /proc/554/status 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ls -l /proc/554/fd 2\u003e\u00261 | head -n 8; echo ---; cat /proc/554/cmdline 2\u003e\u00261 | tr\n \u0027\\0\u0027 \u0027 \u0027; echo; grep -i ppid /proc/554/status 2\u003e\u00261\nlrwx------    1        64 6 -\u003e /dev/DOCINT0\nlrwx------    1        64 5 -\u003e /dev/soc_if_driver\nlrwx------    1        64 4 -\u003e /dev/mem\nlr-x------    1        64 3 -\u003e /var/pcd_except\nl-wx------    1        64 2 -\u003e /dev/null\nl-wx------    1        64 1 -\u003e /dev/null\nlr-x------    1        64 0 -\u003e /dev/null\n---\n/usr/sbin/downstream_manager 1 5 \nPPid:   335\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep -v grep | grep -e dsdk -e pcd -e 554 -e cli | head -n 10",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "335 root      1120 S    /usr/sbin/pcd -f /etc/scripts/dsdk.pcd -v -t 20 -d -e\n  376 root     35544 S    /usr/sbin/hal_event_mbox \n  554 root     36668 S    /usr/sbin/downstream_manager 1 5 \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "wc -l /var/log/messages; sleep 5; wc -l /var/log/messages; sleep 5; wc -l /var/log/messages",
+                      "rc":  0,
+                      "sec":  10.6,
+                      "out":  "# wc -l /var/log/messages; sleep 5; wc -l /var/log/messages; sleep 5; wc -l /var\n/log/messages\n0 /var/log/messages\n0 /var/log/messages\n0 /var/log/messages\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "(echo docsis; echo scan 0; echo quit) | /usr/sbin/cli 2\u003e\u00261 | tail -n 8; echo CLI-RC-$?",
+                      "rc":  0,
+                      "sec":  1,
+                      "out":  "# (echo docsis; echo scan 0; echo quit) | /usr/sbin/cli 2\u003e\u00261 | tail -n 8; echo C\nLI-RC-$?\nType \u0027help\u0027 for list of commands\n\nmainMenu\u003e docsis\ndocsis\u003e \u003c6\u003esocDriverOpen: ref 21\nscan 0\nHalt scan \u003c---- True\ndocsis\u003e quit\nCLI Bye Bye\nCLI-RC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "wc -l /var/log/messages; sleep 6; wc -l /var/log/messages; echo AFTER-SCAN0",
+                      "rc":  0,
+                      "sec":  6.3,
+                      "out":  "0 /var/log/messages\n0 /var/log/messages\nAFTER-SCAN0\n# echo"
+                  }
+              ]
+}
