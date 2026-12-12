@@ -26,6 +26,10 @@
 #         bbcheck --list        # 只做「谁指向谁」的审计（改指向之后用这个）
 # 退出码：0 = 没有 FAIL；1 = 有 FAIL。
 
+# 2026-12-12：这份文件叫 busybox-musl，argv[0] 不是 `busybox`，直接 `$BB`（无参数）
+# 或 `$BB --list` 会被当成"名叫 busybox-musl 的 applet"，报 applet not found。
+# 要么显式写 `$BB busybox …`，要么给个叫 busybox 的符号链接。下面统一走前者。
+#
 # 三个路径可以用环境变量覆盖 —— 只为在 PC 上拿假二进制跑通流程（真机上不用管）
 BB=${BB:-/bin/busybox-musl}
 STOCK=${STOCK:-/bin/busybox}
@@ -94,9 +98,9 @@ fi
 
 echo "---- 1. 版本与 applet 清单 ----"
 echo -n "原厂： "; $STOCK 2>&1 | cat
-echo -n "自编： "; $BB 2>&1 | cat
+echo -n "自编： "; $BB busybox 2>&1 | cat
 
-$BB --list > applets.txt 2>/dev/null
+$BB busybox --list > applets.txt 2>/dev/null
 NB=$(grep -c . applets.txt)
 [ "$NB" -ge 120 ] && ok "自编 applet 数 = $NB（>= 120）" || bad "自编 applet 数" "只有 $NB"
 

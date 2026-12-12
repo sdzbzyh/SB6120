@@ -1,0 +1,74 @@
+#!/bin/sh
+# /etc/init.d/bblinks -- 重建 /var/bb（我们这份 busybox 的 applet 链接层）。
+#
+# 为什么这个脚本在**镜像里**：
+#   /var 是 ramfs，每次开机都得重建，所以一直由 /nvram/0/bb-links.sh 干这活。
+#   但 nvram 那份是早在 r35 手写上去的固定名单，镜像升级带不动它 ——
+#   于是 r40 里 `tar -c` 明明编进了 /bin/busybox-musl，PATH 里却仍然命中
+#   原厂 1.15.2 的 tar（`tar: invalid option -- c`）。名单必须跟镜像一起走。
+#
+# 策略：
+#   * 先跑 /nvram/0/bb-links.sh（如果它还在）—— 保持既有行为，不推倒重来；
+#   * 再用「我们 busybox 的全部 applet 减去黑名单」补一遍，缺什么补什么；
+#   * 黑名单里的名字**永远不碰**：sh/ash/init 换掉能直接开不了机；
+#     ps/killall/route/mount/umount/ping/top 被原厂脚本按输出格式依赖着
+#     （例如 /etc/init.d 里大量 `ps | grep`、`route -n`）。
+#   * 开机自检：`$BB busybox --list` 不通就**一个链接都不建** ——
+#     PATH 自动落回原厂工具，机器照样能用。这就是 fail-safe。
+#   * 开关：`touch /nvram/bboff` 下次开机不建链接（和 /nvram/bbsafe 一个路子）。
+#
+# 用法：/etc/init.d/bblinks start|status
+BB=/bin/busybox-musl
+DIR=/var/bb
+LOG=/var/log/bblinks.log
+DENY=" sh ash init ps killall route mount umount ping ping6 top wget telnet \
+       ftpget ftpput ntpd chroot poweroff reboot halt "
+
+say() { echo "$1"; echo "$(date) $1" >> "$LOG" 2>/dev/null; }
+
+mkdir -p /var/log 2>/dev/null
+
+case "$1" in
+    status)
+        if [ -d "$DIR" ]; then
+            echo "links=$("$BB" ls "$DIR" 2>/dev/null | "$BB" wc -l)"
+        else
+            echo "links=0 (no $DIR)"
+        fi
+        exit 0
+        ;;
+esac
+
+[ -f /nvram/bboff ] && { say "bboff: skipped"; exit 0; }
+
+# ---- 自检：这份 busybox 能不能跑 ---------------------------------------------
+# 注意：文件名叫 busybox-musl，argv[0] 不是 `busybox`，直接跑会 applet not found，
+# 必须显式走 `busybox` 这个 applet。
+if ! "$BB" busybox true >/dev/null 2>&1; then
+    say "selfcheck FAILED: $BB 跑不起来，一个链接都不建（PATH 落回原厂）"
+    exit 1
+fi
+
+rm -rf "$DIR"
+mkdir -p "$DIR"
+
+# ---- 1) 旧的 nvram 名单先跑（存在就跑，出错也不拦）--------------------------
+if [ -x /nvram/0/bb-links.sh ]; then
+    /nvram/0/bb-links.sh >/dev/null 2>&1
+fi
+
+# ---- 2) 用全部 applet 补全 --------------------------------------------------
+# 注意：原厂 1.15.2 编掉了 $(( ))，这份脚本开机时就是跑在它下面 —— 不许用算术。
+"$BB" busybox --list 2>/dev/null | while read -r a; do
+    [ -n "$a" ] || continue
+    case "$DENY" in
+        *" $a "*) continue ;;
+    esac
+    [ -e "$DIR/$a" ] && continue
+    ln -s "$BB" "$DIR/$a" 2>/dev/null
+done
+
+# 管道里的计数拿不到，直接数一遍（wc 也用我们这份，免得撞上还没建好的链接）
+n=$("$BB" ls "$DIR" 2>/dev/null | "$BB" wc -l)
+say "links=$n (deny: sh/ash/init/ps/killall/route/mount/ping/top/wget/...)"
+exit 0
