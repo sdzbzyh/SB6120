@@ -1,0 +1,41 @@
+{
+  "id": "0007",
+  "note": "activate hook: source support test + write ethauto.static + dry-run sb-net.sh once",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "echo 'echo HOOK-TEST-RAN' > /var/tmp/t.sh; source /var/tmp/t.sh; echo RC-$?; rm -f /var/tmp/t.sh",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /usr/sbin/iccctl /sbin/ifconfig /sbin/route /sbin/udhcpd 2>&1",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "echo \"192.168.3.200 255.255.255.0 192.168.3.1\" > /nvram/ethauto.static; cat /nvram/ethauto.static; ls -l /nvram/ethauto.static",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "sh /nvram/0/sb-net.sh once; echo SB-NET-RC-$?",
+      "timeout": 30
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /var/tmp/sb-net.log 2>&1; echo ---; ifconfig lan0 | head -n 3",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep udhcpd; echo ---; ps | grep ethauto; echo DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "tail -n 4 /nvram/0/sys_setup.sh; echo ---; df /nvram",
+      "timeout": 10
+    }
+  ]
+}
