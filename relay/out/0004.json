@@ -1,0 +1,78 @@
+{
+    "id":  "0004",
+    "note":  "读透 /nvram/0/sys_setup.sh 这条替代启动路径 + nvread/nvset + bindv6only",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T14:01:24",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sed -n \u002795,148p\u0027 /etc/init.d/rcS",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# Run all check scripts in /etc/init.d/scripts.\n# The rcS will monitor the return values of the check scripts,\n# Where 0 is ok, 1 to run CLI and reboot, 2 to reboot only.\nfor curfile in $check_files\ndo\n    $curfile\n\n    # Test return values\n    case $? in\n        \"1\") watchdog_rt -t 15 /dev/watchdog; cli \u0026\u0026 reboot;;\n        \"2\") reboot;;\n    esac\ndone\n\n# cqvds00010743 S\n# cqvds00008113 S \n# boot in test mode instead of application mode if desired\nif test -f /nvram/1/run_moto_dbg\nthen\n  cat /nvram/1/run_moto_dbg\n  /nvram/1/run_moto_dbg \u0026\n  exit\nfi\n# cqvds00008113 E\n# cqvds00010743 E\n\n\n# Start up\nif test -f /usr/sbin/nvread\nthen\n    enable_startup=`nvread 0.0.2 long`   \n    if [ $enable_startup -ne 0 ]; then \\\n        startup_file=`nvread 0.0.1 str`; \\\n    fi\nelse\n    startup_file=\nfi\n\n# ---- SB6120 web console (see device/README.md) ----\nmkdir -p /var/log /var/tmp /var/run 2\u003e/dev/null\nbs() { echo \"$(date +%s) $1\" \u003e\u003e /var/log/boot-stamp 2\u003e/dev/null; echo \"[rcS] $1\" \u003e /dev/console 2\u003e/dev/null; }\nbs block-enter\n[ -f /var/log/messages ] || echo \"\" \u003e /var/log/messages 2\u003e/dev/null\nchmod 666 /var/log/messages 2\u003e/dev/null\nif [ -x /etc/init.d/scanstop ]; then\n    /etc/init.d/scanstop \u0026\nfi\n( sleep 25; echo 3 \u003e /proc/sys/kernel/printk ) \u003e/dev/null 2\u003e\u00261 \u0026\n( while :; do\n    sleep 5\n    /usr/sbin/sbflash tty set 2\u003e\u00261 | grep -a \"echo=OFF\" \u003e\u003e /var/log/ttyraw.log\n  done ) \u003e/dev/null 2\u003e\u00261 \u0026\nif [ -x /etc/init.d/websrv ]; then\n    /etc/init.d/websrv start\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /etc/scripts/sys_startup.sh; echo ---; cat /etc/scripts/sys_check.sh",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "#!/bin/sh\n\necho -n \u0027EMIF Controller and DDR PHY in \u0027 \u0026\u0026 cat /proc/avalanche/ddr_sync_state\n# Start up DOCSIS\nrunall -U 4 $1\n---\n# !/bin/sh\nif [ -f /usr/sbin/nvread ]; then\n        enable_startup=`nvread 0.0.2 long`   \n        if [ -z $enable_startup ]; then \\\n                echo \"Warning: system startup is not initialized, applying default values.\" ;\\\n                if test -f /usr/sbin/setstartup ;\\\n                then \\\n                    /usr/sbin/setstartup --default ;\\\n                    enable_startup=`nvread 0.0.2 long`; \\\n                else \\\n                    echo \"Cannot set default values, missing setstartup utility.\" ;\\\n                fi; \\\n        fi\n        if [ $enable_startup -eq 1 ]; then \\\n                startup_file=`nvread 0.0.1 str`; \\\n                if [ ! -f $startup_file ]; then \\\n                        echo \"Error: unable to find the selected startup file ($startup_file).\"; \\\n                        echo \"Please use CLI to setup the system startup (system-\u003estartup menu).\"; \\\n                        exit 1; \\\n                fi; \\\n        fi\nelse\n        enable_startup=0;\nfi\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "for d in 0 1 3 6; do echo \"== /nvram/$d\"; ls -l /nvram/$d; done",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "== /nvram/0\n-rw-r--r--    1        68 0\n== /nvram/1\n-rwxr-xr-x    1        17 run_docsis\ndrwxr-xr-x    2         0 DownstreamCal\ndrwxr-xr-x    3         0 security\ndrwxr-xr-x    2         0 UpstreamCal\n-rw-r--r--    1      6055 3\n-rw-r--r--    1       535 2\n-rw-r--r--    1      1994 1\n== /nvram/3\n-rw-r--r--    1       856 5\n== /nvram/6\n-rw-r--r--    1        52 3\n-rw-r--r--    1       564 2\n-rw-r--r--    1        68 1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /usr/sbin/nvread /usr/sbin/nvset /bin/nvread /bin/nvset /usr/sbin/dsdknv 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ls -l /usr/sbin/nvread /usr/sbin/nvset /bin/nvread /bin/nvset /usr/sbin/dsdknv\n 2\u003e\u00261\nls: /usr/sbin/nvset: No such file or directory\nls: /bin/nvread: No such file or directory\nls: /bin/nvset: No such file or directory\nls: /usr/sbin/dsdknv: No such file or directory\n-rwxr-xr-x    1      3816 /usr/sbin/nvread\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/sys/net/ipv6/bindv6only",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/tmp/udhcpc.script",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "#!/bin/sh\n# udhcpc ?????????????????? /etc/init.d/ethauto ?????????\ncase \"$1\" in\n  bound|renew)\n      /sbin/ifconfig \"$interface\" \"$ip\" netmask \"$subnet\" up\n      if [ -n \"$router\" ]; then\n          /sbin/route del default 2\u003e/dev/null\n          /sbin/route add default gw \"$router\" 2\u003e/dev/null\n      fi\n      echo \"mode=client ip=$ip mask=$subnet gw=$router if=$interface\" \u003e /var/tmp/ethmode\n      # ?????????????????? 192.168.100.x ????????????????????????????????????\n      # ?????? http://192.168.100.1/ ??????????????????????????????????????????????????????\n      if [ -n \"$ip\" ]; then\n          case \"$ip\" in\n            192.168.100.*) ;;\n            *) /sbin/ifconfig \"$interface\":0 192.168.100.1 netmask 255.255.255.0 2\u003e/dev/null ;;\n          esac\n      fi\n      ;;\n  deconfig)\n      /sbin/ifconfig \"$interface\" 0.0.0.0 2\u003e/dev/null\n      ;;\n  leasefail)\n      echo \"mode=fail ip=-\" \u003e /var/tmp/ethmode\n      ;;\nesac\nexit 0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /etc/scripts/dsdk.pcd",
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "############################################################################\n##+----------------------------------------------------------------------+##\n##|                                ####                                  |##\n##|                                ####                                  |##\n##|                                ######o###                            |##\n##|                          ########_///_####                           |##\n##|                           ##### /_//_/ ####                          |##\n##|                            ## ## (__/ ####                           |##\n##|                                #########                             |##\n##|                                 ####                                 |##\n##|                                  ###                                 |##\n##|                                                                      |##\n##|     Copyright (c) 2006 - 2008    Texas Instruments Incorporated      |##\n##|                        ALL RIGHTS RESERVED                           |##\n##|                                                                      |##\n##| Permission is hereby granted to licensees of Texas Instruments       |##\n##| Incorporated (TI) products to use this computer program for the sole |##\n##| purpose of implementing a licensee product based on TI products.     |##\n##| No other rights to reproduce, use, or disseminate this computer      |##\n##| program, whether in part or in whole, are granted.                   |##\n##|                                                                      |##\n##| TI makes no representation or warranties with respect to the         |##\n##| performance of this computer program, and specifically disclaims     |##\n##| any responsibility for any damages, special or consequential,        |##\n##| connected with the use of this program.                              |##\n##|                                                                      |##\n##+----------------------------------------------------------------------+##\n############################################################################\n\n############################################################################\n\n# DSDK 1.2 rules file \n\n############################################################################\n\nINCLUDE = /etc/scripts/system.pcd\nINCLUDE = /etc/scripts/docsis.pcd\nINCLUDE = /etc/scripts/vfe.pcd\n# INCLUDE = /etc/scripts/vendor.pcd\n\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "head -n 30 /etc/scripts/system.pcd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "#################################################################\n\n# Index of the rule\nRULE = SYSTEM_WATCHDOG\n\n# Condition to start rule, existence of one of the following\nSTART_COND = NONE\n\n# Command with parameters\nCOMMAND = /usr/sbin/watchdog_rt -t 10 /dev/watchdog -n\n\n# Scheduling (priority) of the process\nSCHED = FIFO,99\n\n# Daemon flag - Process must not end\nDAEMON = YES\n\n# Condition to end rule and move to next rule, wait for one of the following:\nEND_COND = NONE\n\n# Timeout for end condition. Fail if timeout expires\nEND_COND_TIMEOUT = -1\n\n# Action upon failure, do one of the following actions upon failure\nFAILURE_ACTION = RESTART\n\n# Active\nACTIVE = YES\n\n#################################################################\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /www2 | head -n 20",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rw-r--r--    1      8168 index.html\ndrwxr-xr-x    2        20 cgi-bin\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/tmp/init_once_params /var/tmp/app_run 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-us_channels 4\n\"1\"\n# echo"
+                  }
+              ]
+}
