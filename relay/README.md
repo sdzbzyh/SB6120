@@ -95,12 +95,33 @@ cat /var/tmp/ethauto.log        # 里面会有 "peer is dhcp server -> client mo
 唯一要留意的是：盒子的 `192.168.100.1` 别名在同一段 L2 上也还在，
 所以 `ping 192.168.100.1` 和 `ping <路由器分配的地址>` 可能都通（Windows 上后者更可靠）。
 
+## 盒子现在的地址（2026-12-09 起）
+
+盒子挂在家庭交换机上，**手工配的固定地址 `192.168.3.200`**（DHCP 被原厂固件拦住，
+换 MAC 也不行，所以改用静态）。`192.168.100.1` 作为别名保留。
+
+`runner.ps1` / `runner.py` 默认 `-BoxIP auto`：先试 `192.168.3.200`，不通再试
+`192.168.100.1`，所以两个地址都不用你记。
+
+⚠️ **重启会退回 server 模式**（r38 镜像里还没有 `staticup`），恢复见文末。
+
 ## 路线 B：Windows，什么都不用装（推荐）
 
 一条命令，先看它要干什么：
 
+**先把这个文件弄到你的 PC 上**（不需要 git）：浏览器打开
+
+```
+https://raw.githubusercontent.com/sdzbzyh/SB6120/arena/8c1fe336-sb6120/relay/runner.ps1
+```
+
+`Ctrl+S` 存成 `runner.ps1`（比如 `C:\sb6120\runner.ps1`）。脚本自己从 GitHub 读 inbox，
+不需要本地仓库。
+
+然后：
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File relay\runner.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File runner.ps1 -DryRun
 ```
 
 确认没问题再去掉 `-DryRun`：
@@ -184,3 +205,20 @@ python3 relay/runner.py --loop 30    # 常驻
 - `bbcheck` 的完整输出、`ps`、`/proc/net/tcp`、`ifconfig -a`；
 - 网页 8080 的结构化状态（`cmd=status|parts|env|check&slot=N`）；
 - 刷写与切换槽之后的效果，都能自动留档。
+
+## 盒子重启之后怎么恢复（r38 镜像）
+
+```sh
+ps | grep ethauto          # 把 /etc/init.d/ethauto 的 PID 全部 kill 掉
+killall udhcpd             # 关键：否则盒子会往你家网络发 192.168.100.x
+ifconfig lan0 192.168.3.200 netmask 255.255.255.0 up
+ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up
+route add default gw 192.168.3.1
+```
+
+刷过 r39 之后就不用这套了：
+
+```sh
+echo "192.168.3.200 255.255.255.0 192.168.3.1" > /nvram/ethauto.static
+/etc/init.d/ethauto staticup
+```

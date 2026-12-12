@@ -13,7 +13,7 @@
 param(
     [string]$Repo    = "sdzbzyh/SB6120",
     [string]$Branch  = "arena/8c1fe336-sb6120",
-    [string]$BoxIP   = "192.168.100.1",
+    [string]$BoxIP   = "auto",
     [int]$TelnetPort = 2323,
     [int]$HttpPort   = 8080,
     [string]$Token   = "",
@@ -27,6 +27,20 @@ $ErrorActionPreference = "Stop"
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
 function Say($m) { Write-Host $m }
+
+# 盒子可能有两个地址：直连时是 192.168.100.1，挂在家庭交换机上时常量地址是
+# 192.168.3.200（ethauto staticup / 手工配的）。默认自动挑第一个能连上 2323 的。
+function Resolve-Box($want) {
+    if ($want -and $want -ne "auto") { return $want }
+    foreach ($c in @("192.168.3.200", "192.168.100.1")) {
+        $t = New-Object Net.Sockets.TcpClient
+        try {
+            $r = $t.BeginConnect($c, $TelnetPort, $null, $null)
+            if ($r.AsyncWaitHandle.WaitOne(1500)) { $t.EndConnect($r); $t.Close(); return $c }
+        } catch { } finally { try { $t.Close() } catch { } }
+    }
+    return "192.168.100.1"
+}
 
 # ---------------------------------------------------------------- GitHub
 function Get-Listing($path) {
@@ -119,6 +133,9 @@ function Invoke-Step($step) {
 
 # ---------------------------------------------------------------- 主流程
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+$BoxIP = Resolve-Box $BoxIP
+Say "盒子地址：$BoxIP"
 
 $inbox = Get-Listing "relay/inbox"
 if (-not $inbox -or $inbox.Count -eq 0) { Say "取不到 relay/inbox 列表（网络或分支名不对）"; exit 1 }

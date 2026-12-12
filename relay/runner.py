@@ -141,10 +141,24 @@ def load_done(outdir):
     return done
 
 
+def resolve_host(want):
+    """盒子可能有两个地址：直连 192.168.100.1 / 挂在家庭交换机上 192.168.3.200。"""
+    if want and want != "auto":
+        return want
+    for c in ("192.168.3.200", "192.168.100.1"):
+        try:
+            s = socket.create_connection((c, 2323), timeout=1.5)
+            s.close()
+            return c
+        except Exception:                                   # noqa: BLE001
+            pass
+    return "192.168.100.1"
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="192.168.100.1")
+    ap.add_argument("--host", default="auto")
     ap.add_argument("--inbox", default=os.path.join("relay", "inbox"))
     ap.add_argument("--outbox", default=os.path.join("relay", "out"))
     ap.add_argument("--once", action="store_true")
@@ -153,6 +167,9 @@ def main():
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--no-push", action="store_true")
     a = ap.parse_args()
+
+    a.host = resolve_host(a.host)
+    print("盒子地址：%s" % a.host)
 
     if not os.path.isdir(a.inbox):
         sys.exit("找不到 %s —— 请在仓库根目录运行" % a.inbox)
