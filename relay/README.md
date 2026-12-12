@@ -34,11 +34,70 @@ Agent 的沙箱**只能出站**到 `github.com` / `api.github.com` / `pypi.org` 
 有人往公开仓库提 PR 改 `relay/inbox/` 是没用的 —— 他改不了你的**分支**；
 就算有人能写，runner 也会先问你。
 
-## 一次性准备（在 PC 上，约 3 分钟）
+## 先回答一个拓扑问题：**别把盒子挂到你家交换机上**
 
+很多人第一反应是"把它接到交换机上，让它也上网"。这条路有三个硬事实挡着：
+
+| 事实 | 依据 |
+| --- | --- |
+| **盒子的 LAN 侧是 DHCP 服务器，不是客户端** | 它给 `192.168.100.10–63` 发地址（池子来自 `/nvram/8/1/dhcpServer.conf`），从不去向你家路由器要地址 |
+| **它的 WAN 侧要 CMTS** | `wan0` 是 DOWN，没有有线电视头端/开户，DOCSIS 永远协商不上，不存在"上游分配地址"这回事 |
+| **挂上去 = 在你的 L2 里多一个网关** | 它会成为一个 NAT 路由器 + 第二个 DHCP 服务器。最坏结果：你家其他设备被它抢走地址，掉进 `192.168.100.x` 的孤岛 |
+
+所以结论是：**不需要动任何网线**。Windows 那台机器本来就同时够得着盒子和互联网，
+中转站直接跑在它上面 —— 见下面的路线 B。
+
+（真要挂共享交换机也不是不行，但必须先把它的 `udhcpd` 停掉，再给静态地址；
+收益为零，风险不为零，不推荐。）
+
+## 三条路线，按省事程度排
+
+| 路线 | 需要什么 | 适合谁 |
+| --- | --- | --- |
+| **B. Windows + PowerShell**（推荐） | 什么都不用装，PowerShell 是系统自带的 | 你现在的情况：不能装 Python/git，但盒子就插在这台机器上 |
+| A. Debian + git + Python | Debian 要有**两个**网络（见下） | 想长期常驻、自动跑 |
+| C. 手工上传 | 无 | 只跑一次 |
+
+**Debian 单网口的问题**：它的唯一网口要么接盒子（`192.168.100.2/24`），
+那样它就没有互联网、够不到 GitHub；要么接你家交换机，那样够不到盒子。
+要同时满足只有两种办法：加一个 USB 网卡（几十块钱，最干净），或者把盒子也挂到
+共享交换机上（就是上面不推荐的那种）。**所以如果只是让 Agent 上去跑命令，
+用 Windows 那台就够了，Debian 可以先不动。**
+
+## 路线 B：Windows，什么都不用装（推荐）
+
+一条命令，先看它要干什么：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File relay\runner.ps1 -DryRun
+```
+
+确认没问题再去掉 `-DryRun`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File relay\runner.ps1
+```
+
+- 它会问你 `执行这些命令？[y/N]`，**每条 job 问一次**；
+- 结果写到本地 `relay-out\0001.json`，并打印出来；
+- **没有 `-Token` 时不会推送**：你把这个文件拖进 GitHub 网页的 `relay/out/` 就行
+  （你之前传 `SB6120_r36.bin` 用的就是那个"Add files via upload"，同一套动作）。
+
+想让它自动推回去、连拖拽都省掉，就给它一个**只对这个仓库有写权限**的 fine-grained PAT：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File relay\runner.ps1 -Token ghp_xxx
+```
+
+> 注意：`runner.ps1` 是在沙箱里写的，**没在真 PowerShell 上跑过**（这边没有 Windows）。
+> 第一次请务必先 `-DryRun`，报错把原文发我。
+
+## 路线 A：Debian / git + Python（想常驻时用）
+
+前提：这台 Debian 要能**同时**够到盒子和互联网（见上面的"单网口"说明）。
 仓库里 `firmware/` 有 400 MB，所以**不要整仓 clone**，用稀疏检出只拿 `relay/`：
 
-```bat
+```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/sdzbzyh/SB6120.git sb6120
 cd sb6120
 git sparse-checkout set relay
@@ -46,18 +105,13 @@ git fetch origin arena/8c1fe336-sb6120
 git checkout -B work arena/8c1fe336-sb6120
 ```
 
-> 第一次 `git push` 会要求登录 GitHub（浏览器弹窗或 PAT）—— 那是你自己的账号，
-> 不需要交给 Agent。
+然后：
 
-## 用法
-
-```bat
-python relay\runner.py --once
+```sh
+python3 relay/runner.py --dry-run    # 先看
+python3 relay/runner.py --once       # 跑一轮
+python3 relay/runner.py --loop 30    # 常驻
 ```
-
-它做四件事：`git pull` → 找出 inbox 里还没执行过的命令 → 逐条问你 → 结果推到 `relay-out`。
-
-常用参数：
 
 | 参数 | 作用 |
 | --- | --- |
