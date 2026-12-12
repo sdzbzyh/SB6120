@@ -1,0 +1,41 @@
+{
+  "id": "0011",
+  "note": "reboot acceptance #2: fixed sb-net daemon should own lan0 on the home LAN",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime; date",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0 | head -n 2",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep -e udhcpd -e ethauto -e sb-net; echo PS-DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /var/tmp/sb-net.log 2>&1 | tail -n 8",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "free; echo ---; cat /proc/net/route",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/net/tcp | head -n 5",
+      "timeout": 10
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 10
+    }
+  ]
+}
