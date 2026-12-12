@@ -1,0 +1,57 @@
+{
+    "id":  "0015",
+    "note":  "fix DNS / DNS-less fetch, and test dropbear-new",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:14:18",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /etc/resolv.conf; echo ---; cat /var/tmp/resolv.conf; echo ---; mount | head -n 14",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# ls -l /etc/resolv.conf; echo ---; cat /var/tmp/resolv.conf; echo ---; mount | \nhead -n 14\nlrwxrwxrwx    1        22 /etc/resolv.conf -\u003e ../var/tmp/resolv.conf\n---\n---\nrootfs on / type rootfs (rw)\n/dev/root on / type squashfs (ro)\nproc on /proc type proc (rw)\nramfs on /var type ramfs (rw)\nsysfs on /sys type sysfs (rw)\ntmpfs on /dev type tmpfs (rw)\ndevpts on /dev/pts type devpts (rw)\n/dev/mtdblock7 on /nvram type jffs2 (rw)\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "echo nameserver 192.168.3.1 \u003e /etc/resolv.conf 2\u003e\u00261; echo W-RC-$?; cat /etc/resolv.conf",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# echo nameserver 192.168.3.1 \u003e /etc/resolv.conf 2\u003e\u00261; echo W-RC-$?; cat /etc/re\nsolv.conf\nW-RC-0\nnameserver 192.168.3.1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "wget -q -O /var/tmp/t.json http://raw.githubusercontent.com/sdzbzyh/SB6120/arena/8c1fe336-sb6120/relay/inbox/0014.json 2\u003e\u00261; echo WGET-RC-$?; wc -c /var/tmp/t.json 2\u003e\u00261; head -c 80 /var/tmp/t.json 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  30.4,
+                      "out":  "# wget -q -O /var/tmp/t.json http://raw.githubusercontent.com/sdzbzyh/SB6120/are\nna/8c1fe336-sb6120/relay/inbox/0014.json 2\u003e\u00261; echo WGET-RC-$?; wc -c /var/tmp/t\n.json 2\u003e\u00261; head -c 80 /var/tmp/t.json 2\u003e\u00261"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/bin/busybox-musl nc --help 2\u003e\u00261 | head -n 3; echo ---; /bin/busybox-musl --list 2\u003e\u00261 | wc -l",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# /bin/busybox-musl nc --help 2\u003e\u00261 | head -n 3; echo ---; /bin/busybox-musl --li\nst 2\u003e\u00261 | wc -l\n---\n1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/usr/sbin/dropbear-new -V 2\u003e\u00261 | head -n 3; echo NEWV-RC-$?",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "Dropbear v2026.95\nNEWV-RC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /etc/rsa_key.priv /etc/dropbear_* 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "ls: /etc/dropbear_*: No such file or directory\n-rw-------    1       427 /etc/rsa_key.priv\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free; echo ---; ls -l /var/tmp | head -n 10",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        28816         1288            0         1288\n Swap:            0            0            0\nTotal:        30104        28816         1288\n---\n-rw-r--r--    1         0 gateways\n-rw-r--r--    1        82 shadow\n-rw-r--r--    1        23 resolv.conf\n-rw-r--r--    1        50 passwd\n-rw-r--r--    1        20 hosts\n-rw-r--r--    1      6763 udhcpd.conf\n-rw-r--r--    1        14 group\n-rw-r--r--    1         0 icc_handle\n-rw-r--r--    1         8 boot-null\n-rw-r--r--    1        15 init_once_params\n# echo"
+                  }
+              ]
+}
