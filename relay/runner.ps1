@@ -25,6 +25,9 @@ param(
     [switch]$NoPush
 )
 
+$VERSION = "2026-12-09 v4"
+Write-Host ("runner " + $VERSION)
+
 $ErrorActionPreference = "Stop"
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
