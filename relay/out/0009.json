@@ -1,0 +1,64 @@
+{
+    "id":  "0009",
+    "note":  "fix: 2.6.18 has no /proc/PID/comm -\u003e kill by cmdline; rewrite sb-net.sh and verify the fight stops",
+    "host":  "192.168.100.1",
+    "at":  "2026-12-12T15:43:36",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /proc/1/comm; echo COMM-RC-$?",
+                      "rc":  0,
+                      "sec":  1.1,
+                      "out":  "ls: /proc/1/comm: No such file or directory\nCOMM-RC-1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat \u003e /nvram/0/sb-net.sh \u003c\u003c\u0027SBEOF\u0027\n#!/bin/sh\n# /nvram/0/sb-net.sh -- put the fixed upstream address on lan0 at boot.\n# Only acts when /nvram/ethauto.static exists; delete that file to revert fully.\n#   sh /nvram/0/sb-net.sh once   -\u003e do it once (for testing)\n#   sh /nvram/0/sb-net.sh        -\u003e stay resident, re-check every 10s\n#\n# NOTE: this kernel is 2.6.18 and has NO /proc/PID/comm (added in 2.6.32/2.6.33).\n# Identifying processes by comm silently matches nothing, so everything here\n# goes through cmdline.\nCFG=/nvram/ethauto.static\nLOG=/var/tmp/sb-net.log\nmkdir -p /var/tmp 2\u003e/dev/null\n\nlog() { echo \"$(date) $*\" \u003e\u003e \"$LOG\" 2\u003e/dev/null; }\n\ncmdline_of() { cat \"$1/cmdline\" 2\u003e/dev/null | tr \u0027\\0\u0027 \u0027 \u0027 | sed \u0027s/ *$//\u0027; }\n\nkill_dhcp() {\n    for d in /proc/[0-9]*; do\n        P=${d#/proc/}\n        C=$(cmdline_of \"$d\")\n        case \"$C\" in\n            udhcpd|udhcpd\\ *|*/udhcpd\\ *) kill \"$P\" 2\u003e/dev/null ;;\n            udhcpc|udhcpc\\ *|*/udhcpc\\ *) kill \"$P\" 2\u003e/dev/null ;;\n            *init.d/ethauto*) kill \"$P\" 2\u003e/dev/null ;;\n        esac\n    done\n}\n\napply() {\n    [ -r \"$CFG\" ] || return 1\n    IP=; MASK=; GW=\n    read IP MASK GW \u003c \"$CFG\"\n    [ -z \"$IP\" ] \u0026\u0026 return 1\n    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do\n        [ -d /sys/class/net/lan0 ] \u0026\u0026 break\n        sleep 1\n    done\n    if /sbin/ifconfig lan0 2\u003e/dev/null | grep -qa \"inet addr:$IP\"; then\n        return 0\n    fi\n    /sbin/ifconfig lan0 \"$IP\" netmask \"$MASK\" up 2\u003e/dev/null\n    /sbin/ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up 2\u003e/dev/null\n    if [ -n \"$GW\" ]; then\n        /sbin/route del default 2\u003e/dev/null\n        /sbin/route add default gw \"$GW\" 2\u003e/dev/null\n    fi\n    log \"applied $IP/$MASK gw ${GW:-none}\"\n    return 0\n}\n\ncase \"$1\" in\n    once) kill_dhcp; sleep 1; kill_dhcp; apply; exit 0 ;;\nesac\n\n[ -r \"$CFG\" ] || exit 0\nsleep 40\nwhile :; do\n    kill_dhcp\n    apply\n    sleep 10\ndone\nSBEOF\necho WROTE-$?",
+                      "rc":  0,
+                      "sec":  7.6,
+                      "out":  "# cat \u003e /nvram/0/sb-net.sh \u003c\u003c\u0027SBEOF\u0027\n\u003e #!/bin/sh\n\u003e # /nvram/0/sb-net.sh -- put the fixed upstream address on lan0 at boot.\n\u003e # Only acts when /nvram/ethauto.static exists; delete that file to revert full\ny.\n\u003e #   sh /nvram/0/sb-net.sh once   -\u003e do it once (for testing)\n\u003e #   sh /nvram/0/sb-net.sh        -\u003e stay resident, re-check every 10s\n\u003e #\n\u003e # NOTE: this kernel is 2.6.18 and has NO /proc/PID/comm (added in 2.6.32/2.6.3\n3).\n\u003e # Identifying processes by comm silently matches nothing, so everything here\n\u003e # goes through cmdline.\n\u003e CFG=/nvram/ethauto.static\n\u003e LOG=/var/tmp/sb-net.log\n\u003e mkdir -p /var/tmp 2\u003e/dev/null\n\u003e \n\u003e log() { echo \"$(date) $*\" \u003e\u003e \"$LOG\" 2\u003e/dev/null; }\n\u003e \n\u003e cmdline_of() { cat \"$1/cmdline\" 2\u003e/dev/null | tr \u0027\\0\u0027 \u0027 \u0027 | sed \u0027s/ *$//\u0027; }\n\u003e \n\u003e kill_dhcp() {\n\u003e     for d in /proc/[0-9]*; do\n\u003e         P=${d#/proc/}\n\u003e         C=$(cmdline_of \"$d\")\n\u003e         case \"$C\" in\n\u003e             udhcpd|udhcpd\\ *|*/udhcpd\\ *) kill \"$P\" 2\u003e/dev/null ;;\n\u003e             udhcpc|udhcpc\\ *|*/udhcpc\\ *) kill \"$P\" 2\u003e/dev/null ;;\n\u003e             *init.d/ethauto*) kill \"$P\" 2\u003e/dev/null ;;\n\u003e         esac\n\u003e     done\n\u003e }\n\u003e \n\u003e apply() {\n\u003e     [ -r \"$CFG\" ] || return 1\n\u003e     IP=; MASK=; GW=\n\u003e     read IP MASK GW \u003c \"$CFG\"\n\u003e     [ -z \"$IP\" ] \u0026\u0026 return 1\n\u003e     for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25\n 26 27 28 29 30; do\n\u003e         [ -d /sys/class/net/lan0 ] \u0026\u0026 break\n\u003e         sleep 1\n\u003e     done\n\u003e     if /sbin/ifconfig lan0 2\u003e/dev/null | grep -qa \"inet addr:$IP\"; then\n\u003e         return 0\n\u003e     fi\n\u003e     /sbin/ifconfig lan0 \"$IP\" netmask \"$MASK\" up 2\u003e/dev/null\n\u003e     /sbin/ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up 2\u003e/dev/null\n\u003e     if [ -n \"$GW\" ]; then\n\u003e         /sbin/route del default 2\u003e/dev/null\n\u003e         /sbin/route add default gw \"$GW\" 2\u003e/dev/null\n\u003e     fi\n\u003e     log \"applied $IP/$MASK gw ${GW:-none}\"\n\u003e     return 0\n\u003e }\n\u003e \n\u003e case \"$1\" in\n\u003e     once) kill_dhcp; sleep 1; kill_dhcp; apply; exit 0 ;;\n\u003e esac\n\u003e \n\u003e [ -r \"$CFG\" ] || exit 0\n\u003e sleep 40\n\u003e while :; do\n\u003e     kill_dhcp\n\u003e     apply\n\u003e     sleep 10\n\u003e done\n\u003e SBEOF\n# echo WROTE-$?\nWROTE-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sh -n /nvram/0/sb-net.sh \u0026\u0026 echo SYNTAX-OK || echo SYNTAX-BAD",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "SYNTAX-OK\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "kill 139; sleep 1; ps | grep sb-net; echo KILLED-OLD",
+                      "rc":  0,
+                      "sec":  1.4,
+                      "out":  "9431 root       516 S    grep sb-net \nKILLED-OLD\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sh /nvram/0/sb-net.sh once; echo ONCE-RC-$?",
+                      "rc":  0,
+                      "sec":  40.4,
+                      "out":  ""
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep -e udhcpd -e ethauto; echo PS-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "461 root       592 S    udhcpd \n 5205 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5209 root       544 S    /bin/sh /etc/init.d/ethauto auto \n 5412 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5639 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5930 root       596 S    /sbin/udhcpd /var/tmp/udhcpd.conf \n 6191 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 6407 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 6636 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 6866 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 7125 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 7374 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 7608 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 7872 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 8120 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 8360 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 8600 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 8841 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 9088 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 9337 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 9591 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 9721 root       516 R    grep -e udhcpd -e ethauto \nPS-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0; echo ---; cat /proc/net/route",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0; echo ---; cat /proc/net/\nroute\nlan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet6 addr: fe80::222:10ff:fe42:7989/64 Scope:Link\n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n---\nlan0:0    Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.100.1  Bcast:192.168.100.255  Mask:255.255.255.0\n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n\n---\nIface   Destination     Gateway         Flags   RefCnt  Use     Metric  Mask            MTU     Window  IRTT                                                       \nlan0    C0A86400        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    00000000        C0A80301        0003    0       0       0       00000000        0       0       0                                                                               \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "tail -n 5 /var/tmp/sb-net.log",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Thu Jan  1 00:06:05 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:06:27 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:06:53 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:07:18 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:07:47 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\n# echo"
+                  }
+              ]
+}
