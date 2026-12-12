@@ -1,0 +1,43 @@
+{
+    "id":  "0016",
+    "note":  "start our modern dropbear on 2222; check wget/DNS reality",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:17:04",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ping -c 1 -W 3 raw.githubusercontent.com 2\u003e\u00261 | head -n 3",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "timeout 10 wget -T 8 -O /var/tmp/x http://raw.githubusercontent.com/sdzbzyh/SB6120/arena/8c1fe336-sb6120/relay/inbox/0016.json 2\u003e\u00261 | head -n 5; echo RC-$?; ls -l /var/tmp/x 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  8.4,
+                      "out":  "# timeout 10 wget -T 8 -O /var/tmp/x http://raw.githubusercontent.com/sdzbzyh/SB\n6120/arena/8c1fe336-sb6120/relay/inbox/0016.json 2\u003e\u00261 | head -n 5; echo RC-$?; l\ns -l /var/tmp/x 2\u003e\u00261\nConnecting to raw.githubusercontent.com (198.18.3.97:80)\nwget: download timed out\nRC-0\nls: /var/tmp/x: No such file or directory\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /usr/sbin/dropbearkey /usr/bin/dropbearkey 2\u003e\u00261; echo ---; /usr/sbin/dropbearkey -t ed25519 -f /nvram/0/dbhost 2\u003e\u00261 | head -n 5; ls -l /nvram/0/dbhost 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ls -l /usr/sbin/dropbearkey /usr/bin/dropbearkey 2\u003e\u00261; echo ---; /usr/sbin/dro\npbearkey -t ed25519 -f /nvram/0/dbhost 2\u003e\u00261 | head -n 5; ls -l /nvram/0/dbhost 2\n\u003e\u00261\nls: /usr/sbin/dropbearkey: No such file or directory\nls: /usr/bin/dropbearkey: No such file or directory\n---\n/bin/sh: /usr/sbin/dropbearkey: not found\nls: /nvram/0/dbhost: No such file or directory\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "K=/nvram/0/dbhost; [ -f $K ] || K=/etc/rsa_key.priv; echo KEY=$K; /usr/sbin/dropbear-new -r $K -p 2222 -P /var/run/db2.pid 2\u003e\u00261 | head -n 5; echo DBRC-$?; sleep 2; grep \u0027:08AE\u0027 /proc/net/tcp; ps | grep dropbear | grep -v grep",
+                      "rc":  0,
+                      "sec":  2.5,
+                      "out":  "# K=/nvram/0/dbhost; [ -f $K ] || K=/etc/rsa_key.priv; echo KEY=$K; /usr/sbin/dr\nopbear-new -r $K -p 2222 -P /var/run/db2.pid 2\u003e\u00261 | head -n 5; echo DBRC-$?; sle\nep 2; grep \u0027:08AE\u0027 /proc/net/tcp; ps | grep dropbear | grep -v grep\nKEY=/etc/rsa_key.priv\nDBRC-0\n  300 root       688 S    /usr/sbin/dropbear -r /etc/rsa_key.priv -p 22 -P /var\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp | head -n 6; echo ---; free",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sl  local_address rem_address   st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode                                                     \n   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2735 1 817d5040 300 0 0 2 -1                              \n   1: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 695 1 817d5580 300 0 0 2 -1                               \n   2: 00000000:0913 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 674 1 817d5ac0 300 0 0 2 -1                               \n   3: C0A803C8:0913 C0A80387:15A3 01 00000033:00000000 01:00000016 00000000     0        0 49110 3 8043fac0 24 4 7 2 100                             \n---\n              total         used         free       shared      buffers\n  Mem:        30104        28728         1376            0         1288\n Swap:            0            0            0\nTotal:        30104        28728         1376\n# echo"
+                  }
+              ]
+}
