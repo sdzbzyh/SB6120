@@ -461,6 +461,22 @@ if os.path.exists(p):
     else:
         print("   fstab: 无需修改")
 
+# --- r53: 1.37 的 ash **没有 `source` 内建**（CONFIG_ASH_BASH_COMPAT 没开）--------
+# 真机 r52 日志：`/etc/init.d/rcS: line 77: source: not found`。
+# 而 rcS 第 76-77 行正是 `if test -f /nvram/0/sys_setup.sh; then source ...`：
+# source 失败 → 这一支什么也没干；可是 else 分支（原厂默认启动，pcd/docsis 那一堆）
+# 也不会再跑 —— 等于整个 DSDK 栈被静默跳过。换成 POSIX 的 `. `，语义完全一样。
+for _rel in ("/etc/init.d/rcS", "/etc/scripts/sys_startup_ErDis.sh",
+             "/etc/scripts/sys_startup_ErEn.sh"):
+    _p = rfs + _rel
+    if not os.path.exists(_p):
+        continue
+    _s = open(_p, "rb").read()
+    _s2 = _s.replace(b"source /", b". /")
+    if _s2 != _s:
+        open(_p, "wb").write(_s2)
+        print("   %s: source -> ." % _rel)
+
 # --- inittab: 串口刷屏与串口 shell -----------------------------------------
 # 原厂:  tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console
 #        之后 rcS 会 exec sys_startup.sh -> pcd -> 所有 DSDK 守护进程,
