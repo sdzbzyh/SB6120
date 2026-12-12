@@ -1,0 +1,16 @@
+{
+  "id": "0004",
+  "note": "读透 /nvram/0/sys_setup.sh 这条替代启动路径 + nvread/nvset + bindv6only",
+  "steps": [
+    {"via": "telnet", "cmd": "sed -n '95,148p' /etc/init.d/rcS", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /etc/scripts/sys_startup.sh; echo ---; cat /etc/scripts/sys_check.sh", "timeout": 10},
+    {"via": "telnet", "cmd": "for d in 0 1 3 6; do echo \"== /nvram/$d\"; ls -l /nvram/$d; done", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /usr/sbin/nvread /usr/sbin/nvset /bin/nvread /bin/nvset /usr/sbin/dsdknv 2>&1", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/sys/net/ipv6/bindv6only", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /var/tmp/udhcpc.script", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /etc/scripts/dsdk.pcd", "timeout": 10},
+    {"via": "telnet", "cmd": "head -n 30 /etc/scripts/system.pcd", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /www2 | head -n 20", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /var/tmp/init_once_params /var/tmp/app_run 2>&1", "timeout": 10}
+  ]
+}
