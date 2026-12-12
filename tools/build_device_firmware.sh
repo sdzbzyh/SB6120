@@ -298,6 +298,29 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # /proc/207/fd/4 -> /dev/console，207 就是 logger。先把这个文件建出来。
          b"[ -f /var/log/messages ] || echo \"\" > /var/log/messages 2>/dev/null\n"
          b"chmod 666 /var/log/messages 2>/dev/null\n"
+         # --- r51 bootguard ---------------------------------------------------
+         # 位置很关键：必须在 udevstart（rcS 第 68 行）跑完、nvram 已挂载之后。
+         # r50 把它放在挂载块里，那时 /dev 刚挂上 tmpfs、里面空空的，于是每次开机都
+         # 误判"启动失败"去翻 ACTIMAGE —— 那是 r50 真机刷屏的直接原因。
+         # 注意：下面全是 python 的 bytes 字面量，只能用单引号包、里面写双引号，
+         # 不能用 " —— 那会在生成的 rcS 里留下反斜杠，`[ "$cur" = "1" ]` 就废了。
+         b'if [ ! -c /dev/null ] || [ ! -w /var/log ]; then\n'
+         b'    bg=$(cat /nvram/bootguard.n 2>/dev/null); bg=${bg:-0}\n'
+         b'    echo "!!! bootguard: boot incomplete (null/mtdblock1/var-log), bg=$bg" > /dev/console 2>/dev/null\n'
+         b'    if [ "$bg" -lt 2 ]; then\n'
+         b'        echo $((bg+1)) > /nvram/bootguard.n 2>/dev/null\n'
+         b'        cur=$(/usr/sbin/sbflash envget 2>/dev/null | grep ACTIMAGE | cut -d= -f2)\n'
+         b'        if [ "$cur" = "1" ]; then nxt=2; else nxt=1; fi\n'
+         b'        if /usr/sbin/sbflash envset ACTIMAGE $nxt > /dev/null 2>&1; then\n'
+         b'            echo "!!! bootguard: ACTIMAGE $cur -> $nxt, rebooting" > /dev/console 2>/dev/null\n'
+         b'            sync; reboot\n'
+         b'        fi\n'
+         b'    else\n'
+         b'        echo "!!! bootguard: already flipped twice, staying put" > /dev/console 2>/dev/null\n'
+         b'    fi\n'
+         b'else\n'
+         b'    rm -f /nvram/bootguard.n 2>/dev/null\n'
+         b'fi\n'
          # =====================================================================
          # r37：以下三组**无条件**执行 —— 它们不是"功能"，是"能看见、能打字、
          # 能打开网页"的前提。r36 把它们一起关进了 SBSAFE 里，结果一开安全模式
@@ -431,40 +454,21 @@ else:
         (b"\nmount /var\n",     b"\nmount -t ramfs ramfs /var\n"),
         (b"\nmount /sys\n",     b"\nmount -t sysfs sysfs /sys\n"),
         (b"\nmount /dev\n",     b"\nmount -t tmpfs tmpfs /dev\n"),
-        (b"\nmount /dev/pts\n", b"\nmount -t devpts devpts /dev/pts\n"
-                                   # r48 兜底：/dev 里连 null 都没有的话，后面每一条
-                                   # `cmd 2>/dev/null` 都会失败，整条启动链就废了。
-                                   b"if [ ! -c /dev/null ]; then mknod /dev/null c 1 3; chmod 666 /dev/null; fi\n"),
+        (b"\nmount /dev/pts\n",
+         # r51：tmpfs 一挂上，镜像里那几个 dev/*.dev 描述文件就不算数了（/dev 是空的）。
+         # 控制台、/dev/null、串口必须**立刻**造出来 —— 否则 init 想 respawn /dev/tts/0 时
+         # 会发现设备不存在，于是 "can't open /dev/tts/0" 无限刷屏（r50 真机现场）。
+         b"\nmkdir -p /dev/tts /dev/pts\n"
+         b"mknod /dev/console c 5 1 2>/dev/null\n"
+         b"mknod /dev/null c 1 3 2>/dev/null; chmod 666 /dev/null 2>/dev/null\n"
+         b"mknod /dev/tts/0 c 4 64 2>/dev/null\n"
+         b"mknod /dev/tts/1 c 4 65 2>/dev/null\n"
+         b"mount -t devpts devpts /dev/pts\n"),
     ]
     for old, new in MOUNTS:
         if old not in s:
             raise SystemExit("rcS mount fix: %r not found" % old)
         s = s.replace(old, new, 1)
-    # r50 保命闸：挂载之后 /dev/null 还是不行、或者 /var 不可写 = 这次启动已经废了
-    # （r47-lite 就是这么死的：/dev 没挂上 -> 没有 /dev/null -> 连 init 起的 shell 都活不了）。
-    # 与其让机器半死，不如把 ACTIMAGE 翻到另一个槽再重启。正常启动走不到这里。
-    GUARD = (b"\n# r50 bootguard\n"
-             b'if [ ! -c /dev/null ] || [ ! -w /var ]; then\n'
-             b'    echo \"!!! bootguard: /dev/null or /var unusable, switching slot\" > /dev/console 2>/dev/null\n'
-             b'    cur=$(/usr/sbin/sbflash envget 2>/dev/null | grep ACTIMAGE | cut -d= -f2)\n'
-             b'    if [ \"$cur\" = \"1\" ]; then nxt=2; else nxt=1; fi\n'
-             b'    echo \"!!! bootguard: ACTIMAGE $cur -> $nxt\" > /dev/console 2>/dev/null\n'
-             b'    mount -t tmpfs tmpfs /dev 2>/dev/null\n'
-             b'    [ -c /dev/null ] || mknod /dev/null c 1 3\n'
-             b'    i=0\n'
-             b'    while [ $i -lt 8 ]; do\n'
-             b'        [ -e /dev/mtd$i ] || mknod /dev/mtd$i c 90 $((i+i))\n'
-             b'        [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n'
-             b'        i=$((i+1))\n'
-             b'    done\n'
-             b'    if /usr/sbin/sbflash envset ACTIMAGE $nxt > /dev/null 2>&1; then\n'
-             b'        echo \"!!! bootguard: now ACTIMAGE=$nxt, rebooting\" > /dev/console 2>/dev/null\n'
-             b'        sync; reboot\n'
-             b'    fi\n'
-             b'fi\n')
-    if b"# r50 bootguard" not in s:
-        s = s.replace(b"mount -t devpts devpts /dev/pts\n",
-                      b"mount -t devpts devpts /dev/pts\n" + GUARD, 1)
     open(p, "wb").write(s)
     print("   rcS: 5 个挂载点改成显式 -t（不再吃 fstab）")
 
