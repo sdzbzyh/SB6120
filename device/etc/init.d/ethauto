@@ -13,8 +13,35 @@
 #
 # 说明：设备上的 sh 没有算术展开（$(( )) 被裁掉），所以这里一律用
 # 固定列表循环；udhcpc/udhcpd 是 /sbin 下的独立二进制，不是 busybox 小程序。
+#
+# ============================================================================
+# r36 的关键修正：这台机器的物理网口不是 eth0
+# ============================================================================
+# 真机 r35 上查出来的（串口日志 + ARP 表）：
+#
+#   # ls /sys/class/net/br0/brif/         ->  eth0  lbr0
+#   # cat /proc/net/arp
+#     192.168.100.10  ...  3C:97:0E:D4:E1:0E   *   lan0     <-- 注意是 lan0
+#
+# eth0 是 br0 的一个端口，网线上的帧由内核交给 **lan0** 的 IP 栈处理。
+# 把 192.168.100.1 配在 eth0 上，等于配在一块收不到包的网卡上：
+#
+#   eth0: RX 3668 包 / TX 226 包（冻结，一个字节都不发）
+#   Udp : InDatagrams 224  NoPorts 0  OutDatagrams 0
+#
+# NoPorts 一直是 0 说明连"没人监听"的包都没有 —— 请求根本没进 IP 栈。
+# 把地址挪到 lan0、udhcpd 绑到 lan0 之后，PC 立刻拿到 192.168.100.10：
+#
+#   info, interface: lan0, start : c0a8640a end : c0a86432
+#   info, sending OFFER of 192.168.100.10 / info, sending ACK to 192.168.100.10
+#
+# 所以 r36 起：
+#   1) LAN 设备按 lan0 -> br0 -> eth0 的顺序挑（lan0 是 DSDK 后建的，会等）；
+#   2) eth0 上不再留任何 IPv4 地址；
+#   3) r28~r35 里的 clear_lan0 是错的（当时以为 lan0 后面没接东西），已删除；
+#   4) 后台每 10 秒巡一次：DSDK 后补上来的 lan0 会自动迁过去，地址被冲掉会自动补。
 
-IF=eth0
+TARGETS_LAN="lan0 br0 eth0"      # 优先级顺序，第一个存在的就是 LAN
 STATE=/var/tmp/ethmode
 CONF=/var/tmp/udhcpd.conf
 LEASES=/var/tmp/udhcpd.leases
@@ -27,17 +54,57 @@ POOL_END=192.168.100.50
 MYIP=192.168.100.1
 NETMASK=255.255.255.0
 
-set_state() { echo "$1" > "$STATE" 2>/dev/null; }
+LAN=eth0                 # 运行时确定；eth0 只是"还没等到 lan0"时的临时答案
+MODE=auto
 
-# DOCSIS 栈会给 lan0 也配上 192.168.100.1（eRouter 的 LAN 口），和 eth0 同网段。
-# 路由表里谁先谁被匹配：如果 lan0 那条在前，回包全从 lan0 发出去（那块网卡后面
-# 什么也没接），现象就是「有 IP、ping 通、但 TCP/DHCP 全超时」。r28 真机上踩到过。
-clear_lan0() {
-    /sbin/ifconfig lan0 0.0.0.0 2>/dev/null
-    /sbin/route del -net 192.168.100.0 netmask 255.255.255.0 dev lan0 2>/dev/null
+set_state() { echo "$1" > "$STATE" 2>/dev/null; }
+log() { echo "$(date) $*" >> "$LOG" 2>/dev/null; }
+
+# ---------------------------------------------------------------- 设备选择 ---
+# 只认 /sys 里真实存在的设备；lan0 是 pcd 建出来的，rcS 早期还不存在。
+pick_lan() {
+    for d in $TARGETS_LAN; do
+        if [ -d "/sys/class/net/$d" ]; then
+            LAN=$d
+            return 0
+        fi
+    done
+    LAN=eth0
+    return 1
+}
+
+# 等 lan0/br0 出现，最多 45 秒（pcd 大约 30~40 秒后才建桥）
+wait_lan() {
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45; do
+        for d in lan0 br0; do
+            if [ -d "/sys/class/net/$d" ]; then
+                LAN=$d
+                return 0
+            fi
+        done
+        sleep 1
+    done
+    LAN=eth0
+    return 1
+}
+
+# 除 $LAN 之外的那两个网口，把地址清干净（它们都不是网线出口）
+clear_others() {
+    for d in $TARGETS_LAN; do
+        [ "$d" = "$LAN" ] && continue
+        /sbin/ifconfig "$d" 0.0.0.0 2>/dev/null
+    done
+    [ "$LAN" != "eth0" ] && /sbin/ifconfig eth0 0.0.0.0 2>/dev/null
     return 0
 }
 
+# ------------------------------------------------------------------ DHCP ----
+# 按进程真实身份杀，不再按"配置文件名"杀：
+#   /sbin/udhcpd /var/tmp/udhcpd.conf   （我们自己起的）
+#   udhcpd                              （daemon 化之后 argv 只剩进程名，
+#                                         /etc/udhcpd.conf 是指向 /var/tmp/udhcpd.conf
+#                                         的符号链接，所以它读的是同一份配置）
+# 旧版本只按配置路径匹配，第二种永远杀不掉 —— 真机上抓到过两个 udhcpd 并存。
 stop_dhcp() {
     for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
         if [ -f "$p" ]; then
@@ -45,24 +112,27 @@ stop_dhcp() {
             rm -f "$p"
         fi
     done
-    # udhcpd 会自己 fork，$! 记的是个马上退出的父进程；直接扫 /proc
     for d in /proc/[0-9]*; do
-        grep -qa "$CONF" "$d/cmdline" 2>/dev/null && kill "${d#/proc/}" 2>/dev/null
+        c=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
+        case "$c" in
+            udhcpd*|*/sbin/udhcpd*|*/sbin/udhcpc*) kill "${d#/proc/}" 2>/dev/null ;;
+        esac
     done
-    # udhcpc 自己也可能留下默认路由，切模式前清掉
-    /sbin/route del default gw 0.0.0.0 dev "$IF" 2>/dev/null
+    sleep 1
+    for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do rm -f "$p" 2>/dev/null; done
+    return 0
 }
 
 wait_link() {
-    # 等网口真的起来（rcS 很早，网卡可能还没被 udev 建出来）
+    # 等网口真的起来（rcS 很早，网卡可能还没被建出来）
     for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-        [ -d "/sys/class/net/$IF" ] && {
-            /sbin/ifconfig "$IF" up 2>/dev/null
+        [ -d "/sys/class/net/$LAN" ] && {
+            /sbin/ifconfig "$LAN" up 2>/dev/null
             return 0
         }
         sleep 1
     done
-    /sbin/ifconfig "$IF" up 2>/dev/null
+    /sbin/ifconfig "$LAN" up 2>/dev/null
     return 1
 }
 
@@ -100,15 +170,23 @@ EOF
     chmod 755 "$SETUP"
 }
 
+apply_ip() {
+    /sbin/ifconfig "$LAN" "$MYIP" netmask "$NETMASK" up 2>/dev/null
+    return 0
+}
+
 do_client() {
     stop_dhcp
     wait_link
     write_setup
     rm -f "$STATE"
-    echo "$(date) probe: udhcpc" >> "$LOG"
+    log "probe: udhcpc on $LAN"
     # -n: 没有立即租约就失败退出（这就是"对端不是服务器"的判据）
     # -q: 拿到租约就退出，方便同步判断
-    /sbin/udhcpc -n -q -f -i "$IF" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+    # 注意：这台 udhcpc 0.9.7 的选项里**没有 -t/-T**（strings 里只有 -b -c -H -f -i
+    # -n -p -q -r -s -v -x），加 -t 会让它打 usage 直接退出 -> 永远判成"没有服务器"。
+    # 所以探测仍然要等满约 14 秒，这个代价换的是判断正确。
+    /sbin/udhcpc -n -q -f -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
     if [ -f "$STATE" ]; then
         case "$(cat "$STATE")" in
           mode=client*) return 0 ;;
@@ -118,21 +196,20 @@ do_client() {
 }
 
 do_client_daemon() {
-    # 侦测成功后转成常驻客户端，负责续租
-    clear_lan0
-    /sbin/udhcpc -n -i "$IF" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+    clear_others
+    /sbin/udhcpc -n -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
     return 0
 }
 
 do_server() {
     stop_dhcp
     wait_link
-    /sbin/ifconfig "$IF" "$MYIP" netmask "$NETMASK" up 2>/dev/null
-    clear_lan0
+    apply_ip
+    clear_others
     cat > "$CONF" <<EOF
 start $POOL_START
 end $POOL_END
-interface $IF
+interface $LAN
 lease_file $LEASES
 option subnet $NETMASK
 option router $MYIP
@@ -140,53 +217,114 @@ option dns $MYIP
 option lease 864000
 EOF
     [ -f "$LEASES" ] || : > "$LEASES"
-    echo "$(date) start: udhcpd $POOL_START-$POOL_END" >> "$LOG"
+    log "start: udhcpd on $LAN $POOL_START-$POOL_END"
     # 这台 udhcpd 0.9.7 不认 -f（会报 "unable to open config file: -f"），直接给配置文件
     /sbin/udhcpd "$CONF" >> "$LOG" 2>&1 &
     sleep 1
     if grep -qa "$CONF" /proc/[0-9]*/cmdline 2>/dev/null; then
-        echo "$(date) udhcpd ok" >> "$LOG"
+        log "udhcpd ok"
     else
-        echo "$(date) udhcpd FAILED to stay up (see above)" >> "$LOG"
+        log "udhcpd FAILED to stay up (see above)"
     fi
-    set_state "mode=server ip=$MYIP pool=$POOL_START-$POOL_END peer=dhcp-client"
+    set_state "mode=server ip=$MYIP pool=$POOL_START-$POOL_END if=$LAN peer=dhcp-client"
     return 0
 }
 
 do_static() {
     stop_dhcp
     wait_link
-    /sbin/ifconfig "$IF" "$MYIP" netmask "$NETMASK" up 2>/dev/null
-    clear_lan0
-    set_state "mode=static ip=$MYIP peer=unknown"
+    apply_ip
+    clear_others
+    set_state "mode=static ip=$MYIP if=$LAN peer=unknown"
     return 0
+}
+
+# ------------------------------------------------------------- 后台自愈 ---- 
+# 每 10 秒：
+#   1) 更好的设备出现了（lan0 比 eth0 好）就迁过去；
+#   2) server/static 模式下地址被 DSDK 冲掉了就补回去。
+# 这条是为了兜住"rcS 比 pcd 早跑"这个固有的竞态：ethauto 在 00:00:21 就把
+# 地址配好了，而 br0/lan0 是 pcd 在 00:00:35 左右才建的。
+watch_loop() {
+    while :; do
+        sleep 10
+        for d in lan0 br0; do
+            # 只在"更好"的设备出现时迁移，否则 lan0 和 br0 会互相抢、每 10 秒抖一次
+            # 优先级：lan0 > br0 > eth0
+            if [ -d "/sys/class/net/$d" ] && [ "$LAN" != "$d" ]; then
+                case "$LAN:$d" in
+                  eth0:lan0|eth0:br0|br0:lan0)
+                      LAN=$d
+                      log "migrate: LAN -> $LAN"
+                      case "$MODE" in
+                        client)
+                            stop_dhcp; clear_others; write_setup
+                            /sbin/udhcpc -n -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+                            ;;
+                        server) do_server ;;
+                        *)      do_static ;;
+                      esac
+                      break
+                      ;;
+                esac
+            fi
+        done
+        case "$MODE" in
+          server|static)
+              if ! /sbin/ifconfig "$LAN" 2>/dev/null | grep -qa "inet addr:$MYIP"; then
+                  log "re-assert ip on $LAN"
+                  wait_link
+                  apply_ip
+                  clear_others
+                  [ "$MODE" = "server" ] && do_server
+              fi
+              ;;
+        esac
+    done
 }
 
 case "$1" in
   client)
+      MODE=client
+      wait_lan
       if do_client; then
+          log "peer is dhcp server -> client mode on $LAN"
           do_client_daemon
       else
-          echo "$(date) no dhcp server -> server mode" >> "$LOG"
+          log "peer is not dhcp server -> server mode on $LAN"
+          MODE=server
           do_server
       fi
+      watch_loop &
       ;;
-  server) do_server ;;
-  static) do_static ;;
+  server)
+      MODE=server
+      pick_lan
+      do_server
+      ;;
+  static)
+      MODE=static
+      pick_lan
+      do_static
+      ;;
   status)
       if [ -f "$STATE" ]; then cat "$STATE"; else echo "mode=unknown ip=- peer=-"; fi
       ;;
   auto|"")
-      # lan0 的地址是 DOCSIS 栈（pcd）后期才配上的，可能晚于本脚本；30 秒巡一次，
-      # 只要它又冒出来就再清掉，保证回程只走 eth0。
-      ( while :; do sleep 30; clear_lan0; done ) >/dev/null 2>&1 &
+      MODE=auto
+      # 先尽快给一个能用（pcd 还没建桥时只能先配 eth0），
+      # 桥一出现 watch_loop 会自动迁到 lan0。
+      pick_lan
       if do_client; then
-          echo "$(date) peer is dhcp server -> client mode" >> "$LOG"
+          log "peer is dhcp server -> client mode on $LAN"
+          MODE=client
           do_client_daemon
       else
-          echo "$(date) peer is not dhcp server -> server mode" >> "$LOG"
+          log "peer is not dhcp server -> server mode on $LAN"
+          MODE=server
           do_server
       fi
+      watch_loop &
       ;;
   *)
       echo "usage: $0 auto|client|server|static|status"

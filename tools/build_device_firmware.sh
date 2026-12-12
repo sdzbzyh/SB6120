@@ -269,6 +269,21 @@ mark = b"# If startup is disabled, run the watchdog manually"
 # /dev/console 写一行 [rcS] N: xxx；真正的静音放在我们这一块的末尾。
 block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"mkdir -p /var/log /var/tmp /var/run 2>/dev/null\n"
+         # --- r36: 开机时间线 ----------------------------------------------------
+         # r35 出事时，串口只有"websrv: started"一行，之后的顺序、耗时全靠猜。
+         # bs 每次往 /var/log/boot-stamp 追加 "epoch 标签"，并且**显式**写
+         # /dev/console（后面的静音是 exec >/dev/null，显式重定向不受影响），
+         # 所以串口上会看到一条完整的 [rcS] 时间线。
+         b"bs() { echo \"$(date +%s) $1\" >> /var/log/boot-stamp 2>/dev/null;"
+         b" echo \"[rcS] $1\" > /dev/console 2>/dev/null; }\n"
+         b"bs block-enter\n"
+         # --- r36: 逃生开关 ------------------------------------------------------
+         # 串口能进 shell 时 `touch /nvram/sbsafe`（jffs2，重启不丢），下次开机
+         # 我们的所有服务一个都不插，完全走原厂路径；`rm /nvram/sbsafe` 退出。
+         # 这条是为"网络起不来、远端全失联"准备的最后一道保险。
+         b"if [ -f /nvram/sbsafe ]; then\n"
+         b"  echo '[SBSAFE] /nvram/sbsafe exists -> custom services skipped' > /dev/console 2>/dev/null\n"
+         b"else\n"
          # TI logger 以 --output=/var/log/messages 启动；这个文件原来根本不存在，
          # 于是它退化成往自己 open 的 /dev/console（fd 4）狂写 —— 真机 fd 扫描抓到了
          # /proc/207/fd/4 -> /dev/console，207 就是 logger。先把这个文件建出来。
@@ -277,6 +292,7 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"if [ -x /etc/init.d/websrv ]; then\n"
          b"    /etc/init.d/websrv start\n"
          b"    /etc/init.d/websrv watch &\n"
+         b"bs websrv-started\n"
          b"fi\n"
          b"if [ -x /etc/init.d/logcap ]; then\n"
          b"    /etc/init.d/logcap &\n"
@@ -291,6 +307,7 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 后台跑，不阻塞启动；结果写 /var/tmp/ethmode，网页「系统」页可看/可重测。
          b"if [ -x /etc/init.d/ethauto ]; then\n"
          b"    /etc/init.d/ethauto auto &\n"
+         b"bs ethauto-started\n"
          b"fi\n"
          # 远程终端：2323 端口的 telnetd（真机验证过 pty 正常）。
          # 只监听 LAN，密码就是 root 没密码 —— 这是给局域网折腾用的。
@@ -311,6 +328,7 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 只谈 ssh-rsa + diffie-hellman-group1-sha1，现代 ssh 客户端默认全禁。
          b"if [ -x /etc/init.d/sshnew ]; then\n"
          b"    /etc/init.d/sshnew start >/dev/null 2>&1\n"
+         b"bs sshnew-started\n"
          b"fi\n"
          # 可选 NTP 对时：没有 RTC，开机就是 1970；只有 /nvram/ntpserver 存在才动作。
          b"if [ -x /etc/init.d/ntp ]; then\n"
@@ -353,7 +371,10 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"( for w in 1 2 3 4 5 6 7 8; do\n"
          b"    sleep 30\n"
          b"    echo \"$(date +%s) $(grep -a '^0:' /proc/tty/driver/serial | cut -d' ' -f8,9)\" >> /var/tmp/txlog\n"
-         b"  done ) >/dev/null 2>&1 &\n\n")
+         b"  done ) >/dev/null 2>&1 &\n"
+         # --- r36: 关闭 SBSAFE 的 if/else ----------------------------------------
+         b"bs block-done\n"
+         b"fi\n\n")
 
 if b"SB6120 web console" not in s:
     i = s.find(mark)
