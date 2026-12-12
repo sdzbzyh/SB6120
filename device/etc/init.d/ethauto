@@ -9,6 +9,7 @@
 #   ethauto client  强制客户端（失败则回落到服务器）
 #   ethauto server  强制作服务器
 #   ethauto static  固定 192.168.100.1，不起任何 DHCP
+#   ethauto staticup 用 /nvram/ethauto.static 里的固定上游地址（不依赖 DHCP，也不发地址）
 #   ethauto status  打印 /var/tmp/ethmode
 #
 # 说明：设备上的 sh 没有算术展开（$(( )) 被裁掉），所以这里一律用
@@ -300,6 +301,36 @@ EOF
     return 0
 }
 
+# ---------------------------------------------------------------- 固定上游地址 --
+# r39：DHCP 客户端在这台机器上被平台层拦住了（换源 MAC 也拿不到租约，
+# 但静态地址 + ping 网关完全正常）。所以给一条不依赖 DHCP 的路：
+# 把上游地址写死，然后照常用。
+# 配置文件：/nvram/ethauto.static，一行 —— "IP 掩码 网关"
+#   echo "192.168.3.200 255.255.255.0 192.168.3.1" > /nvram/ethauto.static
+# 这一模式**不起任何 DHCP 服务**，所以不会给家里的网络发错地址。
+do_staticup() {
+    SU_IP=; SU_MASK=; SU_GW=
+    if [ -r /nvram/ethauto.static ]; then
+        read SU_IP SU_MASK SU_GW < /nvram/ethauto.static
+    fi
+    if [ -z "$SU_IP" ] || [ -z "$SU_MASK" ]; then
+        echo "缺少 /nvram/ethauto.static（内容：IP 掩码 网关，例如 192.168.3.200 255.255.255.0 192.168.3.1）"
+        return 1
+    fi
+    stop_dhcp
+    wait_link
+    /sbin/ifconfig "$LAN" "$SU_IP" netmask "$SU_MASK" up 2>/dev/null
+    # 保留 192.168.100.1，老地址不至于失联
+    /sbin/ifconfig "$LAN":0 "$MYIP" netmask 255.255.255.0 up 2>/dev/null
+    if [ -n "$SU_GW" ]; then
+        /sbin/route del default 2>/dev/null
+        /sbin/route add default gw "$SU_GW" 2>/dev/null
+    fi
+    set_state "mode=staticup ip=$SU_IP mask=$SU_MASK gw=$SU_GW if=$LAN alias=$MYIP"
+    log "static-up: $SU_IP/$SU_MASK gw ${SU_GW:-无} on $LAN"
+    return 0
+}
+
 do_static() {
     stop_dhcp
     wait_link
@@ -340,6 +371,12 @@ watch_loop() {
             fi
         done
         case "$MODE" in
+          staticup)
+              if ! /sbin/ifconfig "$LAN" 2>/dev/null | grep -qa "inet addr:$SU_IP"; then
+                  log "re-assert staticup ip on $LAN"
+                  do_staticup
+              fi
+              ;;
           server|static)
               if ! /sbin/ifconfig "$LAN" 2>/dev/null | grep -qa "inet addr:$MYIP"; then
                   log "re-assert ip on $LAN"
@@ -373,6 +410,13 @@ case "$1" in
       MODE=server
       pick_lan
       do_server
+      ;;
+  staticup)
+      takeover
+      MODE=staticup
+      pick_lan
+      do_staticup || exit 1
+      watch_loop &
       ;;
   static)
       takeover
@@ -432,7 +476,7 @@ case "$1" in
       watch_loop &
       ;;
   *)
-      echo "usage: $0 auto|client|server|static|status"
+      echo "usage: $0 auto|client|server|static|staticup|status"
       exit 1
       ;;
 esac
