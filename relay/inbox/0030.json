@@ -1,0 +1,31 @@
+{
+  "id": "0030",
+  "note": "reboot acceptance #4: L1 (PATH prefix) survives, control layer untouched",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime; echo ---; echo $PATH; echo ---; which ls; which ps; which ifconfig",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls /var/bb; echo ---; cat /etc/passwd",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ifconfig lan0 | head -n 2; echo ---; ps | grep -v grep | grep -e sb-net -e ethauto -e udhcpd; echo PS-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "grep -c keep-halt /var/log/scanstop.log; ls -l /var/log/messages; free",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/sh /nvram/0/sb-net.sh once; echo SBNET-RC-$?; df -k /nvram",
+      "timeout": 25
+    }
+  ]
+}

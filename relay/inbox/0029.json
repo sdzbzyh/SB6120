@@ -1,0 +1,26 @@
+{
+  "id": "0029",
+  "note": "bb-links.sh also removes stale links; confirm grep/sed stay factory",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/bb-links.sh <<'BBEOF'\n#!/bin/sh\n# /nvram/0/bb-links.sh -- build /var/bb out of busybox-musl applets.\n# /var is ramfs, so this has to run on every boot.\n#\n# Only applets verified to RUN on this armv6b CPU belong here:\n#   ok : ls cat head tail wc sort md5sum base64 du df\n# Not here, on purpose:\n#   awk       -> Illegal instruction on this CPU (proven on the box)\n#   tar       -> \"unrecognized option: c\" (stripped build)\n#   ifconfig  -> \"no support for status display\"\n#   grep sed find -> they work, but factory scripts parse their output;\n#                    they move over only after this first batch has settled\n#   ps killall route sh mount -> never: sb-net.sh / ethauto depend on them\nrm -rf /var/bb 2>/dev/null\nmkdir -p /var/bb 2>/dev/null\nfor a in ls cat head tail wc sort md5sum base64 du df; do\n    ln -sf /bin/busybox-musl /var/bb/$a 2>/dev/null\ndone\nexit 0\nBBEOF\nsh -n /nvram/0/bb-links.sh && echo LINKS-OK",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/sh /nvram/0/bb-links.sh; ls /var/bb; echo REBUILD-$?",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "export PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin; which grep; which sed; ls / | head -n 2; echo CLEAN-PATH-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "df -k /nvram; free",
+      "timeout": 15
+    }
+  ]
+}
