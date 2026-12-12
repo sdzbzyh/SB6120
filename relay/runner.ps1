@@ -20,12 +20,13 @@ param(
     [int]$HttpPort   = 8080,
     [string]$Token   = "",
     [string]$OutDir  = "relay-out",
+    [string]$Jobs    = "",
     [switch]$Yes,
     [switch]$DryRun,
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v9"
+$VERSION = "2026-12-09 v10"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -168,15 +169,31 @@ function Invoke-Step($step) {
 # and "already done" is decided by whether relay/out/<id>.json exists on raw.
 # (raw.githubusercontent.com is the same host the script itself was downloaded
 # from, so if the script runs at all, this works.)
-function Get-InboxList {
+function Test-RawExists($path) {
+    $hdr = @{ "User-Agent" = "sb6120-relay" }
+    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/${path}${BUST}"
     try {
-        $raw = Get-File "relay/inbox/index.json"
-        $arr = @($raw | ConvertFrom-Json)
-        if ($arr.Count -gt 0) { return @($arr) }
-    } catch { Say ("  [raw] index.json failed: " + $_.Exception.Message) }
+        Invoke-WebRequest -Uri $uri -UseBasicParsing -Headers $hdr -TimeoutSec 10 | Out-Null
+        return $true
+    } catch { return $false }
+}
+
+# No index.json dependency any more: a stale index held up two rounds when the
+# API was unreachable. Just probe 0001..0030 on raw, or use -Jobs "0005,0006".
+function Get-InboxList {
     $out = @()
-    foreach ($f in (Get-Listing "relay/inbox")) {
-        if ($f.name -like "*.json" -and $f.name -ne "index.json") { $out += $f.name }
+    if ($Jobs) {
+        foreach ($j in ($Jobs -split ",")) {
+            $n = $j.Trim()
+            if ($n -eq "") { continue }
+            if ($n -notmatch "\.json$") { $n = "$n.json" }
+            $out += $n
+        }
+        return $out
+    }
+    for ($i = 1; $i -le 30; $i++) {
+        $n = "{0:D4}.json" -f $i
+        if (Test-RawExists "relay/inbox/$n") { $out += $n }
     }
     return $out
 }
