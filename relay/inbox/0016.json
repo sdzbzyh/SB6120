@@ -1,0 +1,31 @@
+{
+  "id": "0016",
+  "note": "start our modern dropbear on 2222; check wget/DNS reality",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ping -c 1 -W 3 raw.githubusercontent.com 2>&1 | head -n 3",
+      "timeout": 12
+    },
+    {
+      "via": "telnet",
+      "cmd": "timeout 10 wget -T 8 -O /var/tmp/x http://raw.githubusercontent.com/sdzbzyh/SB6120/arena/8c1fe336-sb6120/relay/inbox/0016.json 2>&1 | head -n 5; echo RC-$?; ls -l /var/tmp/x 2>&1",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /usr/sbin/dropbearkey /usr/bin/dropbearkey 2>&1; echo ---; /usr/sbin/dropbearkey -t ed25519 -f /nvram/0/dbhost 2>&1 | head -n 5; ls -l /nvram/0/dbhost 2>&1",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "K=/nvram/0/dbhost; [ -f $K ] || K=/etc/rsa_key.priv; echo KEY=$K; /usr/sbin/dropbear-new -r $K -p 2222 -P /var/run/db2.pid 2>&1 | head -n 5; echo DBRC-$?; sleep 2; grep ':08AE' /proc/net/tcp; ps | grep dropbear | grep -v grep",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/net/tcp | head -n 6; echo ---; free",
+      "timeout": 10
+    }
+  ]
+}
