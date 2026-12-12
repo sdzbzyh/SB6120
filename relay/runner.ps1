@@ -25,7 +25,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v7"
+$VERSION = "2026-12-09 v8"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -58,7 +58,7 @@ function Get-Listing($path) {
 # raw.githubusercontent.com is behind a CDN with a few minutes of caching, so a
 # freshly pushed index.json can come back stale. Every raw URL carries a unique
 # query string to bust it (GitHub ignores unknown query parameters on raw).
-$BUST = "?nocache=" + [int](Get-Date).Ticks
+$BUST = "?nocache=" + ([int64](Get-Date).Ticks).ToString()
 
 function Get-Raw($path) {
     $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/${path}${BUST}"
