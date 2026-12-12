@@ -1,0 +1,29 @@
+{
+    "id":  "0023",
+    "note":  "L1 prep: which busybox-musl applets actually run on armv6b",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:43:01",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "for a in ls cat head tail wc sort md5sum base64; do r=$(/bin/busybox-musl $a --help 2\u003e\u00261 | head -n 1); echo \"$a :: $r\"; done; echo GROUP-A-DONE",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# for a in ls cat head tail wc sort md5sum base64; do r=$(/bin/busybox-musl $a -\n-help 2\u003e\u00261 | head -n 1); echo \"$a :: $r\"; done; echo GROUP-A-DONE\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "for a in tar gzip wget nc ps ifconfig mount sed; do r=$(/bin/busybox-musl $a --help 2\u003e\u00261 | head -n 1); echo \"$a :: $r\"; done; echo GROUP-B-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# for a in tar gzip wget nc ps ifconfig mount sed; do r=$(/bin/busybox-musl $a -\n-help 2\u003e\u00261 | head -n 1); echo \"$a :: $r\"; done; echo GROUP-B-DONE\ntar :: \ngzip :: \nwget :: \nnc :: \nps :: \nifconfig :: \nmount :: \nsed :: \nGROUP-B-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free; echo ---; ls -l /bin/busybox-musl /bin/busybox",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        28760         1344            0         1308\n Swap:            0            0            0\nTotal:        30104        28760         1344\n---\n-rwxr-xr-x    1    145648 /bin/busybox\n-rwxr-xr-x    1    589396 /bin/busybox-musl\n# echo"
+                  }
+              ]
+}
