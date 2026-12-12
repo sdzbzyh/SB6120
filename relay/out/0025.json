@@ -1,0 +1,57 @@
+{
+    "id":  "0025",
+    "note":  "L1 prep: one short probe per applet (previous bulk steps silently died)",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:45:53",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "killall -9 timeout wc 2\u003e/dev/null; ln -sf /bin/busybox-musl /var/tmp/bb; /var/tmp/bb --list 2\u003e\u00261 | wc -l; /var/tmp/bb --list 2\u003e\u00261 | tr \u0027\\n\u0027 \u0027 \u0027 | cut -c1-500",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# killall -9 timeout wc 2\u003e/dev/null; ln -sf /bin/busybox-musl /var/tmp/bb; /var/\ntmp/bb --list 2\u003e\u00261 | wc -l; /var/tmp/bb --list 2\u003e\u00261 | tr \u0027\\n\u0027 \u0027 \u0027 | cut -c1-500\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/var/tmp/bb ls / ; echo LS-RC-$?",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/bin/sh: /var/tmp/bb: not found\nLS-RC-127\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/var/tmp/bb cat /etc/passwd | head -n 1; echo CAT-RC-$?",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/bin/sh: /var/tmp/bb: not found\nCAT-RC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/var/tmp/bb head -n 1 /etc/passwd; /var/tmp/bb tail -n 1 /etc/passwd; /var/tmp/bb wc -l /etc/passwd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# /var/tmp/bb head -n 1 /etc/passwd; /var/tmp/bb tail -n 1 /etc/passwd; /var/tmp\n/bb wc -l /etc/passwd\n/bin/sh: /var/tmp/bb: not found\n/bin/sh: /var/tmp/bb: not found\n/bin/sh: /var/tmp/bb: not found\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/var/tmp/bb sort /etc/passwd; echo SORT-RC-$?; /var/tmp/bb md5sum /etc/passwd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/bin/sh: /var/tmp/bb: not found\nSORT-RC-127\n/bin/sh: /var/tmp/bb: not found\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/var/tmp/bb awk \u0027BEGIN{print 1}\u0027 ; echo AWK-ALONE-RC-$?; /var/tmp/bb sed -n 1p /etc/passwd; echo SED-RC-$?",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# /var/tmp/bb awk \u0027BEGIN{print 1}\u0027 ; echo AWK-ALONE-RC-$?; /var/tmp/bb sed -n 1p\n /etc/passwd; echo SED-RC-$?\n/bin/sh: /var/tmp/bb: not found\nAWK-ALONE-RC-127\n/bin/sh: /var/tmp/bb: not found\nSED-RC-127\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/var/tmp/bb free; echo ---; ls -l /var/tmp/bb",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/bin/sh: /var/tmp/bb: not found\n---\nls: /var/tmp/bb: No such file or directory\n# echo"
+                  }
+              ]
+}
