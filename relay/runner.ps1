@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v10"
+$VERSION = "2026-12-09 v11"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -86,7 +86,7 @@ function Put-Result($name, $json) {
     if (-not $Token) { return $false }
     $path = "relay/out/$name"
     $api  = "https://api.github.com/repos/${Repo}/contents/${path}"
-    $hdr  = @{ "User-Agent" = "sb6120-relay"; Authorization = "token $Token" }
+    $hdr  = @{ "User-Agent" = "sb6120-relay"; Authorization = "Bearer $Token" }
     $sha  = $null
     try { $sha = (Invoke-RestMethod -Uri "${api}?ref=${Branch}" -Headers $hdr).sha } catch { }
     $body = @{
@@ -203,6 +203,12 @@ function Test-Done($id) {
 }
 
 # ---------------------------------------------------------------- main
+# A token may sit next to this script as token.txt, so it only has to be pasted once.
+if (-not $Token -and (Test-Path "token.txt")) {
+    $Token = (Get-Content "token.txt" -Raw).Trim()
+}
+if ($Token) { Say ("token: loaded (" + $Token.Length + " chars)") } else { Say "token: none (results stay local)" }
+
 $BoxIP = Resolve-Box $BoxIP
 Say "box: $BoxIP"
 

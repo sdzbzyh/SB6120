@@ -109,7 +109,30 @@ cat /var/tmp/ethauto.log        # 里面会有 "peer is dhcp server -> client mo
 
 ⚠️ **重启会退回 server 模式**（r38 镜像里还没有 `staticup`），恢复见文末。
 
-## 路线 B：Windows，什么都不用装（推荐）
+## 让 Windows 版也自动回传（D 方案）
+
+`api.github.com` 实测可达（`STATUS=200`），所以只要给一个 token，结果就会自动推回仓库。
+
+**只需做一次**：
+
+1. 打开 https://github.com/settings/tokens?type=beta （fine-grained token）
+2. Repository access → **Only select repositories** → `sdzbzyh/SB6120`
+3. Permissions → Repository permissions → **Contents: Read and write**（其它都给 No access）
+4. 生成后复制那串 `github_pat_...`
+
+把这串存成 `runner.ps1` 旁边的 **`token.txt`**（纯文本，单行）。之后：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runner.ps1
+```
+
+脚本会自己读 `token.txt`，跑完任务就 `PUT` 到 `relay/out/`，**你不需要再手动上传**。
+第一行会打印 `token: loaded (NN chars)` 表示读到了。
+
+> ⚠️ `token.txt` 就是密码，别提交进仓库、别贴到聊天里。它只该躺在你自己电脑上。
+> 想撤销随时在 GitHub 上删掉那个 token。
+
+## 路线 B：Windows，什么都不用装（手工上传）
 
 一条命令，先看它要干什么：
 
