@@ -53,7 +53,10 @@ else
     echo "== 仓库里没有对应的 .sha256，本次未校验（自己心里有数）"
 fi
 
+SZ=$("$BB" wc -c < "$W/body" 2>/dev/null)
 "$BB" cp "$W/body" "$DST" || exit 1
 "$BB" chmod +x "$DST" 2>/dev/null
-echo "== 已落地 $DST  $("$BB" stat -c %s "$DST" 2>/dev/null) 字节"
+# 注意：这里不要在 echo 的双引号里再嵌 $(... "引号" ...)，busybox ash 会解析成空 —— 
+# 先取到变量里再打印（r45 第一版就是"已落地 xxx  字节"，字节数是空的）。
+echo "== 已落地 $DST  $SZ 字节"
 exit 0
