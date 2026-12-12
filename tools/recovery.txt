@@ -1,15 +1,19 @@
 # SB6120 recovery.scr —— 原厂 PSPU-Boot 里唯一能"下达命令"的入口
 #
-# 原理：env 里的 bootcmd 一开头就是
+# 注意：下面这段**不是原厂行为**，是我们自己用 tools/patch_bootcmd_hook.py 写进 env 的
+# （原版 bootcmd 保留在 bootcmd_normal；开关由网页 /cgi-bin/sbdiag?recover-on 拨）。
+#
+# 原理：打过钩子的 env 里，bootcmd 一开头是
 #   if itest.b ${FORCE_RECOVERY} == 1; then
 #       echo *** FORCE_RECOVERY=1, trying TFTP recovery.scr ...
 #       if tftpboot 0x80000100 recovery.scr; then
 #           setenv FORCE_RECOVERY 0; saveenv; autoscr 0x80000100;
 #       fi
 #   fi
-# 也就是说：只要 env 里 FORCE_RECOVERY=1，开机时 U-Boot 会先从
+# 也就是说：只要 env 里 FORCE_RECOVERY=1（网页开关置 1，或 setenv），开机时 U-Boot 会先从
 # 192.168.100.2（serverip）用 TFTP 取这个文件并执行 —— 不需要按任何键，
-# 因为 PSPU-Boot 的启动流程压根没有等待按键这一环。
+# 因为 PSPU-Boot 的启动流程压根没有等待按键这一环（厂商把交互 shell 裁掉了，
+# 见 docs/u-boot-分析.md）。
 #
 # 这个脚本能用的命令都是这份 U-Boot 命令表里真实存在的：
 #   tftpboot / autoscr / bootm / md / mw / cp.b / erase / protect
