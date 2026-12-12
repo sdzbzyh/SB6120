@@ -1,0 +1,36 @@
+{
+    "id":  "0020",
+    "note":  "who writes /dev/console; is the scan periodic; does cli leak driver refs",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:34:08",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /proc/[0-9]*/fd 2\u003e/dev/null | grep -a console | head -n 10; echo CONSOLE-SCAN-DONE",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "# ls -l /proc/[0-9]*/fd 2\u003e/dev/null | grep -a console | head -n 10; echo CONSOLE\n-SCAN-DONE\nl-wx------    1        64 2 -\u003e /dev/console\nl-wx------    1        64 1 -\u003e /dev/console\nl-wx------    1        64 2 -\u003e /dev/console\nl-wx------    1        64 1 -\u003e /dev/console\nl-wx------    1        64 2 -\u003e /dev/console\nl-wx------    1        64 1 -\u003e /dev/console\nl-wx------    1        64 2 -\u003e /dev/console\nl-wx------    1        64 1 -\u003e /dev/console\nl-wx------    1        64 2 -\u003e /dev/console\nl-wx------    1        64 1 -\u003e /dev/console\nCONSOLE-SCAN-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /var/log/messages; sleep 45; ls -l /var/log/messages; echo SIZE-AFTER-45S",
+                      "rc":  0,
+                      "sec":  45.3,
+                      "out":  "# ls -l /var/log/messages; sleep 45; ls -l /var/log/messages; echo SIZE-AFTER-45\nS\n-rw-rw-rw-    1         0 /var/log/messages\n-rw-rw-rw-    1         0 /var/log/messages\nSIZE-AFTER-45S\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "for i in 1 2 3; do (echo docsis; echo scan 0; echo quit) | /usr/sbin/cli 2\u003e\u00261 | grep -a \u0027socDriverOpen\\|Halt\u0027; done; echo REF-TEST-DONE",
+                      "rc":  0,
+                      "sec":  2.2,
+                      "out":  "# for i in 1 2 3; do (echo docsis; echo scan 0; echo quit) | /usr/sbin/cli 2\u003e\u00261 \n| grep -a \u0027socDriverOpen\\|Halt\u0027; done; echo REF-TEST-DONE\ndocsis\u003e \u003c6\u003esocDriverOpen: ref 21\nHalt scan \u003c---- True\ndocsis\u003e \u003c6\u003esocDriverOpen: ref 21\nHalt scan \u003c---- True\ndocsis\u003e \u003c6\u003esocDriverOpen: ref 21\nHalt scan \u003c---- True\nREF-TEST-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "tail -n 8 /var/log/scanstop.log; echo ---; cat /proc/sys/kernel/printk; ps | grep -v grep | grep -e logger -e logcap",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# tail -n 8 /var/log/scanstop.log; echo ---; cat /proc/sys/kernel/printk; ps | g\nrep -v grep | grep -e logger -e logcap\n\nmainMenu\u003e docsis\ndocsis\u003e \u003c6\u003esocDriverOpen: ref 10\nscan 0\nHalt scan \u003c---- True\ndocsis\u003e quit\nCLI Bye Bye\n---- done ----\n---\n3       4       1       7\n  209 root       520 S    /bin/sh /etc/init.d/logcap \n  338 root      1080 S N  /usr/sbin/logger --no-fork --output=/var/log/messages\n# echo"
+                  }
+              ]
+}
