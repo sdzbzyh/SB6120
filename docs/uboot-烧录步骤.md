@@ -209,6 +209,8 @@ ACTIMAGE=1
 | 从 TFTP 刷 1 号槽（最常用） | `run update1;` |
 | 切回原厂槽 2（回滚） | `setenv ACTIMAGE 2; saveenv; reset;` |
 | 切回槽 1 | `setenv ACTIMAGE 1; saveenv; reset;` |
+| **切回槽 1（本仓库现成）** | `firmware/recovery-slot1.scr`（`setenv ACTIMAGE 1; saveenv; reset`） |
+| **切到槽 2（本仓库现成）** | `firmware/recovery-slot2.scr`（`setenv ACTIMAGE 2; saveenv; reset`） |
 | 撤销这个钩子（恢复原厂 bootcmd） | `setenv bootcmd ${bootcmd_normal}; saveenv;`（或直接用 `firmware/recovery-revert.scr`） |
 | 看当前环境 | `printenv;` |
 

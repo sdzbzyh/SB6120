@@ -1,0 +1,9 @@
+echo;
+echo *** recovery: switching back to slot 1 (ACTIMAGE=1) ***;
+echo ACTIMAGE before = ${ACTIMAGE};
+setenv ACTIMAGE 1;
+saveenv;
+echo ACTIMAGE after = ${ACTIMAGE};
+echo *** rebooting into slot 1 in 2s ***;
+sleep 2;
+reset;
