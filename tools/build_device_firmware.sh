@@ -271,7 +271,7 @@ echo "   目录数：原厂 $(find "$WORK/factory_tree" -type d | wc -l) / 新�
 
 echo "== 2/5 rcS + docsis.pcd"
 python3 - "$RFS" <<'PY'
-import io, re, sys
+import io, os, re, sys
 rfs = sys.argv[1]
 
 # --- rcS: start the console and its supervisor before the final exec --------
@@ -408,6 +408,51 @@ if b"SB6120 web console" not in s:
     print("   rcS: websrv start/watch inserted")
 else:
     print("   rcS: already patched")
+
+# --- r48: 1.36 的 mount 会把 fstab 里的 `defaults` 原样丢给内核 ------------------
+# r47-lite 真机事故（2026-12-12）：rcS 的 `mount /dev` 走 /etc/fstab，
+# 1.36 的 mount 把选项字段 "defaults" 一字不改地交给内核，而内核的 tmpfs 解析器
+# 不认识它 —— 串口上那两行就是证据：
+#     tmpfs: No value for mount option 'defaults'
+#     mount: mounting tmpfs on /dev failed: Invalid argument
+# 原厂 1.15.2 的 mount 会把 defaults 当 no-op 吃掉（所以这行 fstab 十几年没出过事）。
+# /dev 没挂上 -> /dev/null 不存在 -> 所有 `cmd 2>/dev/null` 全部失败 ->
+# bblinks 自检 FAILED、登录 shell 起不来、sbflash 连 /dev/mtdblock 都没有。
+# 修法两处一起做：rcS 的五个挂载点改成显式 -t（不再依赖 /etc/fstab 语义），
+# 并把 fstab 里 tmpfs/devpts 两行的选项换成内核真认的。
+p = rfs + "/etc/init.d/rcS"
+s = open(p, "rb").read()
+if b"# r48: explicit mounts" in s:
+    print("   rcS: mounts already explicit")
+else:
+    MOUNTS = [
+        (b"\nmount -n /proc\n", b"\n# r48: explicit mounts (no /etc/fstab)\nmount -t proc proc /proc\n"),
+        (b"\nmount /var\n",     b"\nmount -t ramfs ramfs /var\n"),
+        (b"\nmount /sys\n",     b"\nmount -t sysfs sysfs /sys\n"),
+        (b"\nmount /dev\n",     b"\nmount -t tmpfs tmpfs /dev\n"),
+        (b"\nmount /dev/pts\n", b"\nmount -t devpts devpts /dev/pts\n"
+                                   # r48 兜底：/dev 里连 null 都没有的话，后面每一条
+                                   # `cmd 2>/dev/null` 都会失败，整条启动链就废了。
+                                   b"if [ ! -c /dev/null ]; then mknod /dev/null c 1 3; chmod 666 /dev/null; fi\n"),
+    ]
+    for old, new in MOUNTS:
+        if old not in s:
+            raise SystemExit("rcS mount fix: %r not found" % old)
+        s = s.replace(old, new, 1)
+    open(p, "wb").write(s)
+    print("   rcS: 5 个挂载点改成显式 -t（不再吃 fstab）")
+
+p = rfs + "/etc/fstab"
+if os.path.exists(p):
+    s = open(p, "rb").read()
+    # 用正则，不靠空格数量（原厂 fstab 的列宽不统一，第一次就是这里没匹配上）
+    s2 = re.sub(br"(?m)^(tmpfs\s+/dev\s+tmpfs\s+)defaults", br"\1mode=0755", s)
+    s2 = re.sub(br"(?m)^(devpts\s+/dev/pts\s+devpts\s+)defaults", br"\1mode=0620", s2)
+    if s2 != s:
+        open(p, "wb").write(s2)
+        print("   fstab: tmpfs/devpts 的 defaults -> mode=…")
+    else:
+        print("   fstab: 无需修改")
 
 # --- inittab: 串口刷屏与串口 shell -----------------------------------------
 # 原厂:  tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console
