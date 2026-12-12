@@ -79,7 +79,8 @@ export LITE BB_REPOINT
 
 cd "$REPO"
 [ -x "$MKSQUASHFS" ] || { echo "missing mksquashfs: $MKSQUASHFS (run tools/build-mksquashfs.sh)" >&2; exit 1; }
-[ -f SB6120.bin ] || { echo "missing SB6120.bin" >&2; exit 1; }
+BASE=${BASE:-SB6120.bin}   # 默认出厂 dump；给真机 dump 时 BASE=SB6120_r47.bin
+[ -f "$BASE" ] || { echo "missing $BASE" >&2; exit 1; }
 
 RFS="$WORK/rfs"
 rm -rf "$WORK/rfs" "$WORK/rfs.sqfs"
@@ -439,6 +440,31 @@ else:
         if old not in s:
             raise SystemExit("rcS mount fix: %r not found" % old)
         s = s.replace(old, new, 1)
+    # r50 保命闸：挂载之后 /dev/null 还是不行、或者 /var 不可写 = 这次启动已经废了
+    # （r47-lite 就是这么死的：/dev 没挂上 -> 没有 /dev/null -> 连 init 起的 shell 都活不了）。
+    # 与其让机器半死，不如把 ACTIMAGE 翻到另一个槽再重启。正常启动走不到这里。
+    GUARD = (b"\n# r50 bootguard\n"
+             b'if [ ! -c /dev/null ] || [ ! -w /var ]; then\n'
+             b'    echo \"!!! bootguard: /dev/null or /var unusable, switching slot\" > /dev/console 2>/dev/null\n'
+             b'    cur=$(/usr/sbin/sbflash envget 2>/dev/null | grep ACTIMAGE | cut -d= -f2)\n'
+             b'    if [ \"$cur\" = \"1\" ]; then nxt=2; else nxt=1; fi\n'
+             b'    echo \"!!! bootguard: ACTIMAGE $cur -> $nxt\" > /dev/console 2>/dev/null\n'
+             b'    mount -t tmpfs tmpfs /dev 2>/dev/null\n'
+             b'    [ -c /dev/null ] || mknod /dev/null c 1 3\n'
+             b'    i=0\n'
+             b'    while [ $i -lt 8 ]; do\n'
+             b'        [ -e /dev/mtd$i ] || mknod /dev/mtd$i c 90 $((i+i))\n'
+             b'        [ -e /dev/mtdblock$i ] || mknod /dev/mtdblock$i b 31 $i\n'
+             b'        i=$((i+1))\n'
+             b'    done\n'
+             b'    if /usr/sbin/sbflash envset ACTIMAGE $nxt > /dev/null 2>&1; then\n'
+             b'        echo \"!!! bootguard: now ACTIMAGE=$nxt, rebooting\" > /dev/console 2>/dev/null\n'
+             b'        sync; reboot\n'
+             b'    fi\n'
+             b'fi\n')
+    if b"# r50 bootguard" not in s:
+        s = s.replace(b"mount -t devpts devpts /dev/pts\n",
+                      b"mount -t devpts devpts /dev/pts\n" + GUARD, 1)
     open(p, "wb").write(s)
     print("   rcS: 5 个挂载点改成显式 -t（不再吃 fstab）")
 
@@ -572,7 +598,7 @@ python3 tools/build_rootfs_sqfs.py "$RFS" "$WORK/rfs.sqfs" --mksquashfs "$MKSQUA
 
 echo "== 4/5 image (UBFI + full flash) + bootcmd hook"
 python3 tools/make_image.py \
-    --base SB6120.bin \
+    --base "$BASE" \
     --rootfs-sqfs "$WORK/rfs.sqfs" \
     --script extracted/ubfi1/script.txt \
     --zImage extracted/ubfi1/zImage \
