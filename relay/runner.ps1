@@ -25,7 +25,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v4"
+$VERSION = "2026-12-09 v5"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -167,7 +167,15 @@ Say "box: $BoxIP"
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$names = @(Get-InboxList | Where-Object { $_ -like "*.json" -and $_ -ne "index.json" })
+# Flatten defensively: ConvertFrom-Json may hand back a nested array, and then
+# "$names -join" prints System.Object[] and Get-Raw gets the wrong path.
+$names = @()
+foreach ($x in @(Get-InboxList)) {
+    foreach ($y in @($x)) {
+        $n = "$y"
+        if ($n -like "*.json" -and $n -ne "index.json") { $names += $n }
+    }
+}
 if ($names.Count -eq 0) { Say "cannot read relay/inbox/index.json (network or branch name)"; exit 1 }
 Say ("inbox: " + ($names -join ", "))
 
