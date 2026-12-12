@@ -1,0 +1,46 @@
+{
+  "id": "0014",
+  "note": "outbound internet test (wget from raw.githubusercontent) + transfer toolbox + dropbear startup",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ping -c 2 -W 2 192.168.3.1 2>&1 | tail -n 3",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ping -c 2 -W 3 8.8.8.8 2>&1 | tail -n 4; echo PING-INET-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /etc/resolv.conf 2>&1; echo ---; nslookup github.com 2>&1 | head -n 6",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "busybox --list 2>/dev/null | grep -e base64 -e wget -e tftp -e '^nc$' -e ftpget -e hexdump; echo GREP-DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/busybox-musl sh -c 'echo MUSL-OK' 2>&1; echo MUSL-RC-$?",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "wget -q -O /var/tmp/t.txt http://raw.githubusercontent.com/sdzbzyh/SB6120/arena/8c1fe336-sb6120/relay/inbox/0014.json 2>&1; echo WGET-RC-$?; ls -l /var/tmp/t.txt 2>&1; head -n 2 /var/tmp/t.txt 2>&1",
+      "timeout": 30
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /etc/shadow 2>&1 | head -n 4; echo ---; cat /var/run/dropbear.pid 2>&1; ps | grep -i drop; echo PS-D",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /etc/init.d/sshd.sh 2>&1 | head -n 25; echo ===; cat /etc/init.d/ssh 2>&1 | head -n 25",
+      "timeout": 10
+    }
+  ]
+}
