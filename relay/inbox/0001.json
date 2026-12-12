@@ -1,0 +1,17 @@
+{
+  "id": "0001",
+  "note": "基线快照（只读，不写 flash、不改 env）",
+  "steps": [
+    {"via": "local",  "cmd": "ipconfig", "timeout": 10},
+    {"via": "telnet", "cmd": "uname -a; cat /proc/version; date", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /bin/sh /bin/ash /sbin/init /bin/busybox /bin/busybox-musl /usr/bin/wget", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /etc/bb-takeover", "timeout": 10},
+    {"via": "telnet", "cmd": "ifconfig -a", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/net/tcp", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /nvram", "timeout": 10},
+    {"via": "http",   "cmd": "cmd=status", "timeout": 10},
+    {"via": "http",   "cmd": "cmd=check&slot=1", "timeout": 15},
+    {"via": "http",   "cmd": "cmd=check&slot=2", "timeout": 15},
+    {"via": "telnet", "cmd": "ps", "timeout": 15}
+  ]
+}
