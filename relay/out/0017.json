@@ -1,0 +1,36 @@
+{
+    "id":  "0017",
+    "note":  "why dropbear-new exits; find dropbearkey anywhere",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:20:09",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "timeout 3 /usr/sbin/dropbear-new -E -F -r /etc/rsa_key.priv -p 2222 2\u003e\u00261 | head -n 20; echo RC-$?",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# timeout 3 /usr/sbin/dropbear-new -E -F -r /etc/rsa_key.priv -p 2222 2\u003e\u00261 | hea\nd -n 20; echo RC-$?\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "timeout 3 /usr/sbin/dropbear-new -E -F -p 2222 2\u003e\u00261 | head -n 20; echo RC2-$?",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Illegal instruction\nRC2-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "for d in /bin /sbin /usr/bin /usr/sbin /usr/libexec; do ls $d 2\u003e/dev/null | grep -i -e drop -e scp -e sftp | sed \"s|^|$d/|\"; done; echo LS-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# for d in /bin /sbin /usr/bin /usr/sbin /usr/libexec; do ls $d 2\u003e/dev/null | gr\nep -i -e drop -e scp -e sftp | sed \"s|^|$d/|\"; done; echo LS-DONE\n/usr/bin/dropbearkey-new\n/usr/sbin/dropbear-new\n/usr/sbin/dropbear\nLS-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /var/log 2\u003e\u00261 | head; tail -n 12 /var/log/messages 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rw-r--r--    1        79 boot-stamp\n-rw-rw-rw-    1    106703 messages\n-rw-r--r--    1      6088 websrv.log\n-rw-r--r--    1         0 dropbear.log\n-rw-r--r--    1       255 ttyraw.log\n-rw-r--r--    1         0 wwwflash.log\n-rw-r--r--    1        50 sshnew.log\n-rw-r--r--    1       242 scanstop.log\n[WARNING] [DOCSIS.CHDB_RX(pid=554)]: Could not find DCID for freq 813000000 (port 1)\n[WARNING] [DOCSIS.DS(pid=554)]: Failed to Find DCID for DS Port 1.\n[INFO] [DOCSIS.DS(pid=554)]: (port 1) Failed to lock on frequency 825000000Hz. reason 5\n[INFO] [DOCSIS.HAL(pid=501)]: HAL_TunerMgrSetFrequency - Tuner_DeviceId=1  freq=993500000 CBW=0\n[INFO] [DOCSIS.DS(pid=554)]: DSM [1] set to idle\n[INFO] [DOCSIS.DS(pid=501)]: Lock portID = 1\n[INFO] [DOCSIS.DS(pid=554)]: DS[1]: Try to lock on primary DS   956000000Hz...\n[WARNING] [DOCSIS.CHDB_RX(pid=554)]: Could not find DCID for freq 825000000 (port 1)\n[WARNING] [DOCSIS.DS(pid=554)]: Failed to Find DCID for DS Port 1.\n[INFO] [DOCSIS.DS(pid=554)]: (port 1) Failed to lock on frequency 956000000Hz. reason 5\n[INFO] [DOCSIS.HAL(pid=501)]: HAL_TunerMgrSetFrequency - Tuner_DeviceId=1  freq=993750000 CBW=0\n[INFO] [DOCSIS.DS(pid=554)]: DSM [1] set to idle\n# echo"
+                  }
+              ]
+}
