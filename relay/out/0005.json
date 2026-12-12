@@ -1,0 +1,78 @@
+{
+    "id":  "0005",
+    "note":  "找开机钩子：nvread 0.0.x 的当前值、setstartup 能不能改、run_docsis 是什么",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T14:07:17",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sed -n \u002755,100p\u0027 /etc/init.d/rcS",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "if [ ! -z $nvrammtd ]; then\n    mount -t jffs2 /dev/mtdblock$nvrammtd /nvram\nfi\n\n# Setup hostname\necho \"DOCSIS 3.0 Cable Modem\" \u003e /proc/sys/kernel/hostname\n\necho -e \"\\n\\n========================================================\"\necho \"TI DSDK release 1.0.6.14\"\necho \"Build date: Thursday, March 06 2014, 15:26:38\"\necho \"Copyright (c) 2006 - 2010 Texas Instruments Incorporated\"\necho -e \"========================================================\\n\\n\"\n\nif test -f /nvram/0/sys_setup.sh\nthen\n    # Start alternative system start up\n    source /nvram/0/sys_setup.sh\nelse \n    # Start default system start up\n    \n    # Disable low priority prints from the Kernel\n    echo 5 \u003e /proc/sys/kernel/printk\n    \n    # Setup IPv6 default parameters\n    echo 0 \u003e /proc/sys/net/ipv6/conf/default/autoconf\n    echo 0 \u003e /proc/sys/net/ipv6/conf/default/dad_transmits\n    echo 0 \u003e /proc/sys/net/ipv6/conf/default/accept_ra\n    echo 0 \u003e /proc/sys/net/ipv6/conf/default/accept_redirects\n    echo 0 \u003e /proc/sys/net/ipv6/conf/default/router_solicitations\n    \n    # Start ICC service\n    if test -f /usr/sbin/iccctl\n    then\n        /usr/sbin/iccctl start\n    fi\nfi\n\n# Validity checks - Automatically find and run all check files\ncheck_files=`ls -1 /etc/scripts/*_check.sh` 2\u003e /dev/null\n\n# Run all check scripts in /etc/init.d/scripts.\n# The rcS will monitor the return values of the check scripts,\n# Where 0 is ok, 1 to run CLI and reboot, 2 to reboot only.\nfor curfile in $check_files\ndo\n    $curfile\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/usr/sbin/nvread 0.0.2 long; echo ---; /usr/sbin/nvread 0.0.1 str; echo ---",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "1\n---\n/etc/scripts/sys_startup.sh\n---\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /usr/sbin/setstartup /usr/sbin/runall /usr/sbin/cli 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rwxr-xr-x    1    300272 /usr/sbin/cli\n-rwxr-xr-x    1      5445 /usr/sbin/runall\n-rwxr-xr-x    1      4240 /usr/sbin/setstartup\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "strings /usr/sbin/setstartup 2\u003e\u00261 | head -n 60",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/lib/ld-uClibc.so.0\nlibticc.so\nprintf\nSTARTUP_SetAutoStart\nmemcpy\nputs\n_init\n__deregister_frame_info\nSTARTUP_RestoreDefaults\nSTARTUP_GetFilename\n_fini\nSTARTUP_SetFilename\nexit\nSTARTUP_GetAutoStart\n__data_start\n_Jv_RegisterClasses\n__register_frame_info\nabort\nlibc.so.0\ngetopt_long\noptarg\nopterr\n__uClibc_main\n__exidx_start\n__exidx_end\n_edata\n__bss_start\n__bss_start__\n__bss_end__\n__end__\ndJ8#\nBI7\"p\nFh0     !\nFi1     H\nUsage: %s [options]\nOptions:\n-f FILE, --filename=FILE        Setup startup script filename.\n-s, --show                      Display current settings.\n-e, --enable                    Enable auto-start.\n-d, --disable                   Disable auto-start.\n-t, --default                   Restore to default.\n-h, --help                      Print this message and exit.\nAction Failed\ntedshf:\nCurrent Startup Settings\n========================\nEnabled\nDisabled\nAutomatic startup: %s\nCurrent startup script filename: %s\ndefault\nhelp\nenable\ndisable\nshow\nfilename\n\u0027aeabi\n.shstrtab\n.interp\n.hash\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /nvram/1/run_docsis; echo; ls -l /nvram/1/run_docsis",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "runall -U 4 -D 4\n\n-rwxr-xr-x    1        17 /nvram/1/run_docsis\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "od -c /nvram/0/0 | head -n 12",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "0000000  \\0  \\0  \\0   q   ? 200  \\0  \\0  \\0  \\0  \\0   D  \\0  \\0  \\0  \\0\n0000020  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0  \\0 001  \\0 034\n0000040   /   e   t   c   /   s   c   r   i   p   t   s   /   s   y   s\n0000060   _   s   t   a   r   t   u   p   .   s   h  \\0  \\0 002  \\0 004\n0000100  \\0  \\0  \\0 001\n0000104\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /etc/scripts/sys_startup_ErEn.sh; echo ---; cat /etc/scripts/sys_startup_ErDis.sh",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# cat /etc/scripts/sys_startup_ErEn.sh; echo ---; cat /etc/scripts/sys_startup_E\nrDis.sh\n#!/bin/sh\n\nsource /etc/scripts/sys_startup.sh \"-E ER_3\"\n\n---\n#!/bin/sh\n\nsource /etc/scripts/sys_startup.sh \"-E ER_1\"\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "grep -n \u0027run_moto_dbg\\|sys_setup\\|setstartup\\|runall\\|check_files\u0027 /etc/init.d/rcS",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# grep -n \u0027run_moto_dbg\\|sys_setup\\|setstartup\\|runall\\|check_files\u0027 /etc/init.d\n/rcS\n68:if test -f /nvram/0/sys_setup.sh\n71:    source /nvram/0/sys_setup.sh\n93:check_files=`ls -1 /etc/scripts/*_check.sh` 2\u003e /dev/null\n98:for curfile in $check_files\n112:if test -f /nvram/1/run_moto_dbg\n114:  cat /nvram/1/run_moto_dbg\n115:  /nvram/1/run_moto_dbg \u0026\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /nvram/0 /nvram/1",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "/nvram/1:\n-rwxr-xr-x    1        17 run_docsis\ndrwxr-xr-x    2         0 DownstreamCal\ndrwxr-xr-x    3         0 security\ndrwxr-xr-x    2         0 UpstreamCal\n-rw-r--r--    1      6055 3\n-rw-r--r--    1       535 2\n-rw-r--r--    1      1994 1\n\n/nvram/0:\n-rw-r--r--    1        68 0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp6",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sl  local_address                         remote_address                        st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode\n   0: 00000000000000000000000000000000:0050 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2698 1 805a6620 300 0 0 2 -1\n   1: 00000000000000000000000000000000:0050 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2697 1 817f3600 300 0 0 2 -1\n   2: 00000000000000000000000000000000:0016 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 680 1 817f3040 300 0 0 2 -1\n# echo"
+                  }
+              ]
+}
