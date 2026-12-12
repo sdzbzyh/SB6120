@@ -1,0 +1,7 @@
+echo;
+echo *** recovery: flashing slot 2 from TFTP file puma5_ubfi, then booting it ***;
+run update2;
+setenv ACTIMAGE 2;
+saveenv;
+echo *** slot 2 written, ACTIMAGE=2, resetting ***;
+reset;
