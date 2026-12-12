@@ -1,0 +1,16 @@
+{
+  "id": "0005",
+  "note": "找开机钩子：nvread 0.0.x 的当前值、setstartup 能不能改、run_docsis 是什么",
+  "steps": [
+    {"via": "telnet", "cmd": "sed -n '55,100p' /etc/init.d/rcS", "timeout": 10},
+    {"via": "telnet", "cmd": "/usr/sbin/nvread 0.0.2 long; echo ---; /usr/sbin/nvread 0.0.1 str; echo ---", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /usr/sbin/setstartup /usr/sbin/runall /usr/sbin/cli 2>&1", "timeout": 10},
+    {"via": "telnet", "cmd": "strings /usr/sbin/setstartup 2>&1 | head -n 60", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /nvram/1/run_docsis; echo; ls -l /nvram/1/run_docsis", "timeout": 10},
+    {"via": "telnet", "cmd": "od -c /nvram/0/0 | head -n 12", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /etc/scripts/sys_startup_ErEn.sh; echo ---; cat /etc/scripts/sys_startup_ErDis.sh", "timeout": 10},
+    {"via": "telnet", "cmd": "grep -n 'run_moto_dbg\\|sys_setup\\|setstartup\\|runall\\|check_files' /etc/init.d/rcS", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /nvram/0 /nvram/1", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/net/tcp6", "timeout": 10}
+  ]
+}
