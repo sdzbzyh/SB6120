@@ -1,0 +1,41 @@
+{
+  "id": "0015",
+  "note": "fix DNS / DNS-less fetch, and test dropbear-new",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ls -l /etc/resolv.conf; echo ---; cat /var/tmp/resolv.conf; echo ---; mount | head -n 14",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "echo nameserver 192.168.3.1 > /etc/resolv.conf 2>&1; echo W-RC-$?; cat /etc/resolv.conf",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "wget -q -O /var/tmp/t.json http://raw.githubusercontent.com/sdzbzyh/SB6120/arena/8c1fe336-sb6120/relay/inbox/0014.json 2>&1; echo WGET-RC-$?; wc -c /var/tmp/t.json 2>&1; head -c 80 /var/tmp/t.json 2>&1",
+      "timeout": 30
+    },
+    {
+      "via": "telnet",
+      "cmd": "/bin/busybox-musl nc --help 2>&1 | head -n 3; echo ---; /bin/busybox-musl --list 2>&1 | wc -l",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "/usr/sbin/dropbear-new -V 2>&1 | head -n 3; echo NEWV-RC-$?",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /etc/rsa_key.priv /etc/dropbear_* 2>&1",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "free; echo ---; ls -l /var/tmp | head -n 10",
+      "timeout": 10
+    }
+  ]
+}
