@@ -73,7 +73,16 @@ PY
     done < "$OUT/_list"
 }
 RT=$(pick libcompiler_rt.a); ZIGC=$(pick libzigc.a)
-for v in RT ZIGC; do eval "x=\$$v"; [ -n "$x" ] || { echo "error: 找不到 $v" >&2; exit 1; }; done
+# NO_RT=1：不链接 zig 缓存里那份「按 ARMv7 预编译」的 compiler_rt。
+# 实测：成品里唯一残留的 1 个 movw/movt 和 5 个 sdiv，正是它被拉进来才有的
+# （我们自编的那份排在前面，只有缺符号时 ld 才会去翻它）。
+[ "$NO_RT" = "1" ] && RT=""
+[ -n "$RT" ] && for v in RT; do eval "x=\$$v"; [ -n "$x" ] || { echo "error: 找不到 $v" >&2; exit 1; }; done
+[ -n "$ZIGC" ] || { echo "error: 找不到 ZIGC" >&2; exit 1; }
+
+# STRICT=1：链接时不加 --unresolved-symbols=ignore-all（用来验证"真的不缺符号"）
+IGN="--unresolved-symbols=ignore-all"
+[ "$STRICT" = "1" ] && IGN=""
 
 # --- 0.1b 自己编一份 compiler_rt（坑 5） ------------------------------------
 # zig 缓存里的 libcompiler_rt.a 是**按 ARMv7 预编译**的成品：软浮点函数
@@ -90,6 +99,15 @@ if [ ! -f "$CRT" ]; then
     "$ZIG" build-lib -target $TARGET -mcpu=arm926ej_s -O ReleaseSmall -fPIC \
         --name compiler_rt "$ZLIB/compiler_rt.zig" -femit-bin="$CRT"
 fi
+# --- 0.1c __sync_* 补齐（坑 6） --------------------------------------------
+# 自编 compiler_rt 的 atomics 模块会引用 30 个 __sync_*（libgcc 才提供）。
+# 以前靠 --unresolved-symbols=ignore-all 把它们当 0 糊过去；现在给真实现
+# （单核单线程，非原子就够），于是可以把 ignore-all 彻底去掉。
+SHIM="$OUT/sync_shims.o"
+if [ ! -f "$SHIM" ] || [ "$HERE/../src/armv6_sync.c" -nt "$SHIM" ]; then
+    "$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os -c "$HERE/../src/armv6_sync.c" -o "$SHIM"
+fi
+
 echo "== 运行时库"; echo "  compiler_rt: $RT"; echo "  compiler_rt(自编): $CRT"; echo "  libzigc:     $ZIGC"
 
 # --- 0.2 从源码编 musl（armeb / static / -mcpu=arm926ej_s）
@@ -122,6 +140,7 @@ ZIG=$ZIG
 MUSL=$MUSL_PREFIX
 RT=$RT
 CRT=$CRT
+SHIM=$SHIM
 ZIGC=$ZIGC
 # 把 GCC 专有参数滤掉：busybox 的 cc-option 探测有时会误判"zig 也支持"
 # （-fno-guess-branch-probability / -finline-limit=0 / -falign-*=…），
@@ -150,11 +169,11 @@ done
 [ -n "\$out" ] || { echo "cc.sh: no -o" >&2; exit 1; }
 [ "\$reloc" = 1 ] && exec "\$ZIG" ld.lld -r -o "\$out" \$objs
 # --strip-all：本仓库留二进制不留符号表，省 ~1 MB（宿主 strip 不认 ARM 大端）
-# --unresolved-symbols=ignore-all：自编的那份 compiler_rt 是单个大对象，会连带
-# 引入它自己的 __sync_* 引用（busybox 单线程，走不到那些原子路径）。
-exec "\$ZIG" ld.lld -static --gc-sections --strip-all --unresolved-symbols=ignore-all \\
+# --unresolved-symbols=ignore-all：现在只是兜底（strip 掉后仍缺符号时不至于链接失败）。
+# __sync_* 已经有真实现（$SHIM），所以正常情况下一个未定义符号都不该有。
+exec "\$ZIG" ld.lld -static --gc-sections --strip-all $IGN \\
      -o "\$out" "\$MUSL/lib/crt1.o" \\
-     --start-group \$objs "\$MUSL/lib/libc.a" "\$CRT" "\$RT" "\$ZIGC" --end-group -e _start
+     --start-group \$objs "\$MUSL/lib/libc.a" "\$CRT" "\$SHIM" "\$RT" "\$ZIGC" --end-group -e _start
 EOF
 chmod +x "$OUT/cc.sh"
 

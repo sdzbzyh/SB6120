@@ -107,6 +107,8 @@ cp device/etc/init.d/websrv     "$RFS/etc/init.d/websrv"
 cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
 # r41: /var/bb 的链接层改由镜像里的脚本建（nvram 那份名单太老，`tar -c` 就是被它挡住的）
 cp device/etc/init.d/bblinks    "$RFS/etc/init.d/bblinks"
+# r41: DNS —— /etc/resolv.conf 是 -> /var/tmp/resolv.conf 的软链，DSDK 会往里写 198.18.*
+cp device/etc/init.d/dnsfix     "$RFS/etc/init.d/dnsfix"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
@@ -228,7 +230,7 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh" \
-          "$RFS/etc/init.d/bblinks"
+          "$RFS/etc/init.d/bblinks" "$RFS/etc/init.d/dnsfix"
 chmod 755 "$RFS/usr/sbin/dropbear-new" "$RFS/usr/bin/dropbearkey-new" \
           "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget" \
           "$RFS/usr/sbin/bbcheck"
@@ -317,6 +319,10 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"    /etc/init.d/bblinks start\n"
          b"fi\n"
          b"bs bblinks-done\n"
+         b"if [ -x /etc/init.d/dnsfix ]; then\n"
+         b"    /etc/init.d/dnsfix >/dev/null 2>&1 &\n"
+         b"fi\n"
+         b"bs dnsfix-started\n"
          # =====================================================================
          # r37：可选服务才受 SBSAFE 管，而且 **只影响这一次开机**。
          # 串口能进 shell 时 `touch /nvram/sbsafe`（jffs2，重启不丢），下次开机

@@ -1,0 +1,93 @@
+#!/bin/sh
+# /etc/init.d/dnsfix -- 把 DNS 从"坏的"改成"对的"。
+#
+# 背景（真机现象）：这台机器不跑 DOCSIS 时，DSDK 会在 /var/tmp/resolv.conf 里写
+# 一个 **198.18.x.x** 的"DNS 拦截器"（198.18.0.0/15 是 benchmark 段，Puma5 用它做
+# DNS 代理/劫持）。没有 CMTS 上游时那个地址什么也不回，于是所有域名解析都失败。
+# /etc/resolv.conf 是指向 /var/tmp/resolv.conf 的符号链接 —— 也就是**软的、可写**的。
+#
+# 做法：开机把 /etc/resolv.conf 写成我们自己那份，再守 10 分钟防 DSDK 覆盖回去。
+#
+# 配置：/nvram/dns，一行一个 nameserver，**写 IP 不写域名**（域名要靠 DNS，死循环）。
+#       不写就用默认**网关**；写 off 表示不管。
+#
+#     echo 192.168.3.1 > /nvram/dns
+#     printf '192.168.3.1\n223.5.5.5\n' > /nvram/dns
+#
+# 用法：/etc/init.d/dnsfix [once|watch|status]
+BB=/bin/busybox-musl
+CONF=/nvram/dns
+LOG=/var/log/dnsfix.log
+DEFNS=192.168.3.1
+
+mkdir -p /var/log 2>/dev/null
+say() { echo "$(date) $*" >> "$LOG" 2>/dev/null; }
+
+servers() {
+    if [ -f "$CONF" ]; then
+        "$BB" grep -v '^#' "$CONF" 2>/dev/null | "$BB" grep -v '^[ 	]*$'
+    else
+        echo "$DEFNS"
+    fi
+}
+
+apply() {
+    if [ -f "$CONF" ] && "$BB" grep -q -x 'off' "$CONF" 2>/dev/null; then
+        say "off: 按配置不动 resolv.conf"
+        return 0
+    fi
+    tmp=/var/tmp/resolv.conf.new
+    : > "$tmp"
+    echo "# written by /etc/init.d/dnsfix -- 编辑器别直接用，覆盖后会被重新写" >> "$tmp"
+    servers | while read -r ns; do
+        [ -n "$ns" ] || continue
+        echo "nameserver $ns" >> "$tmp"
+    done
+    # /etc/resolv.conf 是 -> ../var/tmp/resolv.conf 的符号链接，直接写就对了
+    if [ -L /etc/resolv.conf ] || [ -f /etc/resolv.conf ]; then
+        "$BB" cp "$tmp" /etc/resolv.conf 2>/dev/null
+    fi
+    "$BB" rm -f "$tmp"
+    say "applied: $("$BB" grep '^nameserver' /etc/resolv.conf 2>/dev/null | "$BB" tr '\n' ' ')"
+}
+
+bad() {
+    # 当前是不是 198.18.* 那种拦截器地址（或者压根没写）
+    "$BB" grep -q '^nameserver 198\.18\.' /etc/resolv.conf 2>/dev/null && return 0
+    "$BB" grep -q '^nameserver ' /etc/resolv.conf 2>/dev/null || return 0
+    return 1
+}
+
+probe() {
+    "$BB" nslookup pool.ntp.org > /var/log/dnsprobe.log 2>&1 && return 0
+    return 1
+}
+
+case "$1" in
+    status)
+        echo "--- /etc/resolv.conf ---"
+        "$BB" cat /etc/resolv.conf 2>/dev/null
+        echo "--- 解析测试 ---"
+        "$BB" nslookup pool.ntp.org 2>&1 | "$BB" head -n 6
+        exit 0
+        ;;
+    once)
+        apply
+        probe && { echo "dns ok"; exit 0; } || { echo "dns FAIL"; exit 1; }
+        ;;
+esac
+
+apply
+probe && say "probe ok" || say "probe FAIL（DNS 服务器可能不回，先不阻塞开机）"
+
+# 守 10 分钟：DSDK 起来之后经常再写一次 198.18.*，发现就改回来。
+i=""
+while [ ${#i} -lt 10 ]; do
+    sleep 60
+    if bad; then
+        say "被改回 198.18.*，重写"
+        apply
+    fi
+    i="$i."
+done
+exit 0
