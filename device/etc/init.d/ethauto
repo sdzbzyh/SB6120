@@ -63,16 +63,12 @@ MODE=auto
 # r39：这台内核是 2.6.18，**没有 /proc/PID/comm**（那个文件 2.6.33 才加）。
 # 以前用 comm 认 udhcpd/udhcpc，结果一个都认不出来 —— 真机上表现为
 # "stop_dhcp 之后再起一个，udhcpd 越堆越多"。只能用 cmdline。
-proc_cmdline() {
-    cat "$1/cmdline" 2>/dev/null | tr '\0' ' ' | sed 's/ *$//'
-}
-
-proc_is_dhcp() {
-    case "$(proc_cmdline "$1")" in
-        udhcpd|udhcpd\ *|*/udhcpd\ *) return 0 ;;
-        udhcpc|udhcpc\ *|*/udhcpc\ *) return 0 ;;
-    esac
-    return 1
+# r39：这台机器只有 30 MB 内存，**不能对每个 /proc/N 都 fork 一遍**
+# （cat+tr+sed 三次 fork × 近百个进程，会把整机拖死 —— 真机上 udhcpd 堆到
+#  20 多个时 `sh sb-net.sh once` 就是这样卡住不返回的）。
+# 所以一律用 `killall` 和单条 `ps | grep` 管道。
+dhcp_pids() {
+    ps 2>/dev/null | grep -E 'udhcpd|udhcpc' | grep -v grep
 }
 
 set_state() { echo "$1" > "$STATE" 2>/dev/null; }
@@ -128,12 +124,9 @@ takeover() {
     # 不这么做的话，换上交换机再跑一次 auto 之后，旧循环仍按 server 模式跑，
     # 会把 udhcpc 刚拿到的地址用 $MYIP 冲掉 —— 表现就是"刚看到地址又没了"。
     {
-        for d in /proc/[0-9]*; do
-            P=${d#/proc/}
+        ps 2>/dev/null | grep 'init\.d/ethauto' | grep -v grep | while read P R; do
             [ "$P" = "$$" ] && continue
-            case "$(proc_cmdline "$d")" in
-                *init.d/ethauto*) kill "$P" 2>/dev/null ;;
-            esac
+            kill "$P" 2>/dev/null
         done
         sleep 1
     } 2>/dev/null
@@ -148,12 +141,10 @@ stop_dhcp() {
                 rm -f "$p"
             fi
         done
-        # 2.6.18 没有 /proc/PID/comm，只能认 cmdline（见文件顶部的 proc_cmdline）。
-        # 读 cmdline 的竞态错误（进程刚好消失时 "can't open"）由 proc_cmdline 里的
-        # 2>/dev/null 和整个块的 2>/dev/null 兜住。
-        for d in /proc/[0-9]*; do
-            proc_is_dhcp "$d" && kill "${d#/proc/}" 2>/dev/null
-        done
+        # 2.6.18 没有 /proc/PID/comm；而且不能逐进程 fork（见文件顶部的 dhcp_pids）。
+        killall -9 udhcpd 2>/dev/null
+        killall -9 udhcpc 2>/dev/null
+        dhcp_pids | while read P R; do kill -9 "$P" 2>/dev/null; done
         sleep 1
         for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
             rm -f "$p" 2>/dev/null
@@ -166,32 +157,14 @@ stop_dhcp() {
 #   判据：lan0 有 IPv4 地址 + 系统里有 udhcpd 在跑。
 factory_lan_ok() {
     /sbin/ifconfig lan0 2>/dev/null | grep -qa "inet addr:" || return 1
-    for d in /proc/[0-9]*; do
-        case "$(proc_cmdline "$d")" in
-            udhcpd|udhcpd\ *|*/udhcpd\ *)
-                # 只能算**原厂**的 udhcpd。以前这里把我们自己起的那一个也算成
-                # "原厂已就绪"，结果换线后重跑 `auto` 会直接 hands off 退出。
-                case "$(proc_cmdline "$d")" in
-                    *ethauto*) continue ;;
-                esac
-                return 0
-                ;;
-        esac
-    done
+    # 只算**原厂**的 udhcpd：我们自己的那个命令行里带 ethauto.udhcpd.conf
+    ps 2>/dev/null | grep 'udhcpd' | grep -v grep | grep -v 'ethauto\.udhcpd' >/dev/null && return 0
     return 1
 }
 
 # 我们自己是不是已经在管 DHCP 了（用于 auto 重跑时跳过 45 秒的原厂等待）
 we_own_dhcp() {
-    for d in /proc/[0-9]*; do
-        case "$(proc_cmdline "$d")" in
-            *ethauto*)
-                case "$(proc_cmdline "$d")" in
-                    udhcpd*|*/udhcpd*|udhcpc*|*/udhcpc*) return 0 ;;
-                esac
-                ;;
-        esac
-    done
+    ps 2>/dev/null | grep 'ethauto\.udhcp' | grep -v grep >/dev/null && return 0
     return 1
 }
 
