@@ -1,0 +1,26 @@
+{
+  "id": "0017",
+  "note": "why dropbear-new exits; find dropbearkey anywhere",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "timeout 3 /usr/sbin/dropbear-new -E -F -r /etc/rsa_key.priv -p 2222 2>&1 | head -n 20; echo RC-$?",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "timeout 3 /usr/sbin/dropbear-new -E -F -p 2222 2>&1 | head -n 20; echo RC2-$?",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "for d in /bin /sbin /usr/bin /usr/sbin /usr/libexec; do ls $d 2>/dev/null | grep -i -e drop -e scp -e sftp | sed \"s|^|$d/|\"; done; echo LS-DONE",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /var/log 2>&1 | head; tail -n 12 /var/log/messages 2>&1",
+      "timeout": 10
+    }
+  ]
+}
