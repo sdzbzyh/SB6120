@@ -298,29 +298,6 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # /proc/207/fd/4 -> /dev/console，207 就是 logger。先把这个文件建出来。
          b"[ -f /var/log/messages ] || echo \"\" > /var/log/messages 2>/dev/null\n"
          b"chmod 666 /var/log/messages 2>/dev/null\n"
-         # --- r51 bootguard ---------------------------------------------------
-         # 位置很关键：必须在 udevstart（rcS 第 68 行）跑完、nvram 已挂载之后。
-         # r50 把它放在挂载块里，那时 /dev 刚挂上 tmpfs、里面空空的，于是每次开机都
-         # 误判"启动失败"去翻 ACTIMAGE —— 那是 r50 真机刷屏的直接原因。
-         # 注意：下面全是 python 的 bytes 字面量，只能用单引号包、里面写双引号，
-         # 不能用 " —— 那会在生成的 rcS 里留下反斜杠，`[ "$cur" = "1" ]` 就废了。
-         b'if [ ! -c /dev/null ] || [ ! -w /var/log ]; then\n'
-         b'    bg=$(cat /nvram/bootguard.n 2>/dev/null); bg=${bg:-0}\n'
-         b'    echo "!!! bootguard: boot incomplete (null/mtdblock1/var-log), bg=$bg" > /dev/console 2>/dev/null\n'
-         b'    if [ "$bg" -lt 2 ]; then\n'
-         b'        echo $((bg+1)) > /nvram/bootguard.n 2>/dev/null\n'
-         b'        cur=$(/usr/sbin/sbflash envget 2>/dev/null | grep ACTIMAGE | cut -d= -f2)\n'
-         b'        if [ "$cur" = "1" ]; then nxt=2; else nxt=1; fi\n'
-         b'        if /usr/sbin/sbflash envset ACTIMAGE $nxt > /dev/null 2>&1; then\n'
-         b'            echo "!!! bootguard: ACTIMAGE $cur -> $nxt, rebooting" > /dev/console 2>/dev/null\n'
-         b'            sync; reboot\n'
-         b'        fi\n'
-         b'    else\n'
-         b'        echo "!!! bootguard: already flipped twice, staying put" > /dev/console 2>/dev/null\n'
-         b'    fi\n'
-         b'else\n'
-         b'    rm -f /nvram/bootguard.n 2>/dev/null\n'
-         b'fi\n'
          # =====================================================================
          # r37：以下三组**无条件**执行 —— 它们不是"功能"，是"能看见、能打字、
          # 能打开网页"的前提。r36 把它们一起关进了 SBSAFE 里，结果一开安全模式
