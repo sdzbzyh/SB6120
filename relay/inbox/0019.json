@@ -1,0 +1,36 @@
+{
+  "id": "0019",
+  "note": "why the DOCSIS scan came back: where pid 554 writes, and whether scan 0 sticks",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat /var/log/scanstop.log",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /proc/554/fd 2>&1 | head -n 8; echo ---; cat /proc/554/cmdline 2>&1 | tr '\\0' ' '; echo; grep -i ppid /proc/554/status 2>&1",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep -v grep | grep -e dsdk -e pcd -e 554 -e cli | head -n 10",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "wc -l /var/log/messages; sleep 5; wc -l /var/log/messages; sleep 5; wc -l /var/log/messages",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "(echo docsis; echo scan 0; echo quit) | /usr/sbin/cli 2>&1 | tail -n 8; echo CLI-RC-$?",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "wc -l /var/log/messages; sleep 6; wc -l /var/log/messages; echo AFTER-SCAN0",
+      "timeout": 25
+    }
+  ]
+}
