@@ -277,89 +277,91 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"bs() { echo \"$(date +%s) $1\" >> /var/log/boot-stamp 2>/dev/null;"
          b" echo \"[rcS] $1\" > /dev/console 2>/dev/null; }\n"
          b"bs block-enter\n"
-         # --- r36: 逃生开关 ------------------------------------------------------
-         # 串口能进 shell 时 `touch /nvram/sbsafe`（jffs2，重启不丢），下次开机
-         # 我们的所有服务一个都不插，完全走原厂路径；`rm /nvram/sbsafe` 退出。
-         # 这条是为"网络起不来、远端全失联"准备的最后一道保险。
-         b"if [ -f /nvram/sbsafe ]; then\n"
-         b"  echo '[SBSAFE] /nvram/sbsafe exists -> custom services skipped' > /dev/console 2>/dev/null\n"
-         b"else\n"
          # TI logger 以 --output=/var/log/messages 启动；这个文件原来根本不存在，
          # 于是它退化成往自己 open 的 /dev/console（fd 4）狂写 —— 真机 fd 扫描抓到了
          # /proc/207/fd/4 -> /dev/console，207 就是 logger。先把这个文件建出来。
          b"[ -f /var/log/messages ] || echo \"\" > /var/log/messages 2>/dev/null\n"
          b"chmod 666 /var/log/messages 2>/dev/null\n"
-         b"if [ -x /etc/init.d/websrv ]; then\n"
-         b"    /etc/init.d/websrv start\n"
-         b"    /etc/init.d/websrv watch &\n"
-         b"bs websrv-started\n"
-         b"fi\n"
-         b"if [ -x /etc/init.d/logcap ]; then\n"
-         b"    /etc/init.d/logcap &\n"
-         b"fi\n"
-         # 等 DSDK 起来后，用 Motorola CLI 停掉 DOCSIS 下行扫描（scan 0）。
-         # 扫描是刷屏的唯一来源（每频点 4 行、约 2.3 KB/s），停掉以后连
-         # /var/log/messages 都几乎不增长。结果写在 /var/log/scanstop.log。
+         # =====================================================================
+         # r37：以下三组**无条件**执行 —— 它们不是"功能"，是"能看见、能打字、
+         # 能打开网页"的前提。r36 把它们一起关进了 SBSAFE 里，结果一开安全模式
+         # 就回到原厂刷屏、串口打不进字、网页全灭，自己还清不掉那个文件 ——
+         # 那是单向门，是设计错误。
+         # =====================================================================
+         # (a) 串口：停掉 DOCSIS 下行扫描（刷屏的唯一来源），25 秒后压低 printk
          b"if [ -x /etc/init.d/scanstop ]; then\n"
          b"    /etc/init.d/scanstop &\n"
          b"fi\n"
-         # 网口自动模式：对端是 DHCP 服务器就当客户端取地址，不是就当服务器发地址。
+         b"( sleep 25; echo 3 > /proc/sys/kernel/printk ) >/dev/null 2>&1 &\n"
+         # (b) 串口自愈：真机上 ttyS0 会在两次巡检之间被打回 raw
+         #     （lflag 0x8a3b -> 0x8a30），按键不回声、但 shell 仍能收到行。
+         b"( while :; do\n"
+         b"    sleep 5\n"
+         b"    /usr/sbin/sbflash tty set 2>&1 | grep -a \"echo=OFF\" >> /var/log/ttyraw.log\n"
+         b"  done ) >/dev/null 2>&1 &\n"
+         # (c) 网页：原厂 ti_webserver 在 rcS 阶段绑 lan0/wan0 必然失败并退出，
+         #     必须有 watchdog 在 DSDK 建好桥之后把它拉起来，否则 :80 永远没有。
+         b"if [ -x /etc/init.d/websrv ]; then\n"
+         b"    /etc/init.d/websrv start\n"
+         b"    /etc/init.d/websrv watch &\n"
+         b"fi\n"
+         b"bs websrv-started\n"
+         # =====================================================================
+         # r37：可选服务才受 SBSAFE 管，而且 **只影响这一次开机**。
+         # 串口能进 shell 时 `touch /nvram/sbsafe`（jffs2，重启不丢），下次开机
+         # 跳过下面这一整段（不动网络、不加守护进程），但 (a)(b)(c) 照常，
+         # 所以串口可用、网页可开，能从容地 `rm` 或改配置。
+         # 读到就删 —— 安全模式是一次性的，不会把人关在里面。
+         # =====================================================================
+         b"if [ -f /nvram/sbsafe ]; then\n"
+         b"  echo '[SBSAFE] one-shot: custom services skipped, /nvram/sbsafe removed' > /dev/console 2>/dev/null\n"
+         b"  rm -f /nvram/sbsafe 2>/dev/null\n"
+         b"  bs sbsafe-oneshot\n"
+         b"else\n"
+         b"if [ -x /etc/init.d/logcap ]; then\n"
+         b"    /etc/init.d/logcap &\n"
+         b"fi\n"
+         # 网口自动模式：r37 起先看原厂在 lan0 上那一套是否已经好了，好了就不碰。
          # 后台跑，不阻塞启动；结果写 /var/tmp/ethmode，网页「系统」页可看/可重测。
          b"if [ -x /etc/init.d/ethauto ]; then\n"
          b"    /etc/init.d/ethauto auto &\n"
-         b"bs ethauto-started\n"
          b"fi\n"
+         b"bs ethauto-started\n"
          # 远程终端：2323 端口的 telnetd（真机验证过 pty 正常）。
-         # 只监听 LAN，密码就是 root 没密码 —— 这是给局域网折腾用的。
          b"if [ -x /etc/init.d/telnetd ]; then\n"
          b"    /etc/init.d/telnetd start >/dev/null 2>&1\n"
          b"fi\n"
-         # 远程终端之二：22 端口的 dropbear。原厂 rootfs 里就有 dropbear 0.50 和主机私钥
-         # /etc/rsa_key.priv，只是 rcS 从来不启动它；没有 dropbearkey 也不要紧，-r 直接用。
+         # 远程终端之二：22 端口的 dropbear（原厂就带，只是 rcS 从不启动它）。
          b"if [ -x /etc/init.d/ssh ]; then\n"
          b"    /etc/init.d/ssh start >/dev/null 2>&1\n"
          b"fi\n"
-         # 8080 刷写台（busybox httpd + CGI）：网页上传镜像 -> sbflash 校验 -> 写非运行槽。
-         # 原厂 ti_webserver 不把 POST body 交给 CGI，所以这一路必须走 busybox httpd。
+         # 8080 刷写台（busybox httpd + CGI）：原厂 ti_webserver 不把 POST body
+         # 交给 CGI，所以这一路必须走 busybox httpd。
          b"if [ -x /etc/init.d/wwwflash ]; then\n"
          b"    /etc/init.d/wwwflash start >/dev/null 2>&1\n"
          b"fi\n"
-         # 第二条远程终端（2222）：自编 dropbear 2026.95。22 端口那份是原厂 0.50，
-         # 只谈 ssh-rsa + diffie-hellman-group1-sha1，现代 ssh 客户端默认全禁。
+         # 第二条远程终端（2222）：自编 dropbear 2026.95。
          b"if [ -x /etc/init.d/sshnew ]; then\n"
          b"    /etc/init.d/sshnew start >/dev/null 2>&1\n"
-         b"bs sshnew-started\n"
          b"fi\n"
+         b"bs sshnew-started\n"
          # 可选 NTP 对时：没有 RTC，开机就是 1970；只有 /nvram/ntpserver 存在才动作。
          b"if [ -x /etc/init.d/ntp ]; then\n"
          b"    /etc/init.d/ntp >/dev/null 2>&1 &\n"
          b"fi\n"
-         # /dev/i2c-0：内核有 i2c-dev，但原厂 /dev 里只有 console.dev 和 tts，没有节点，
-         # 于是 `sbflash i2c` 一上来就 cannot open。主设备号从 /proc/devices 现读，不猜。
+         # /dev/i2c-0：内核有 i2c-dev，但原厂 /dev 里没有节点，`sbflash i2c` 一上来就
+         # cannot open。主设备号从 /proc/devices 现读，不猜。
          b"if [ ! -c /dev/i2c-0 ]; then\n"
          b"    I2CM=$(while read a b; do [ \"$b\" = i2c ] && echo \"$a\"; done < /proc/devices)\n"
          b"    [ -n \"$I2CM\" ] && mknod /dev/i2c-0 c $I2CM 0 2>/dev/null\n"
          b"    [ -c /dev/i2c-0 ] || mknod /dev/i2c-0 c 10 89 2>/dev/null\n"
          b"fi\n"
-         # 25 秒后把内核 console 日志级别压到 3（emerg/alert/crit/err）。
-         # 原厂 rcS 自己写着 "echo 5 > /proc/sys/kernel/printk"，
-         # 也就是 KERN_NOTICE 及更严重的消息全部打到串口 —— 这是刷屏的头号嫌疑。
-         # 延迟 25 秒是为了让 DSDK 的初始化消息（最有诊断价值的那段）照常可见。
-         b"( sleep 25; echo 3 > /proc/sys/kernel/printk ) >/dev/null 2>&1 &\n"
-         # 控制台自愈：真机上 ttyS0 会在两次 30 秒巡檢之间被打回 raw
-         # （lflag 0x8a3b -> 0x8a30，echo/icanon 全关），于是按键不回声、
-         # 但 shell 仍然能收到行 —— 用户看到的就是“回车出 #，敲字符没反应”。
-         # 这里改成 5 秒一次，并把每次检测到 raw 的时刻记进 /var/log/ttyraw.log。
-         b"( while :; do\n"
-         b"    sleep 5\n"
-         b"    /usr/sbin/sbflash tty set 2>&1 | grep -a \"echo=OFF\" >> /var/log/ttyraw.log\n"
-         b"  done ) >/dev/null 2>&1 &\n"
+         b"fi\n"
          # 静音：/dev/null 一定自己建（r4 的教训：早起的 rcS 时代 /dev/null 可能不存在，
          # 重定向失败会让整条 inittab 项不执行 -> rcS 直接不跑，网页全灭）。
          # 从这里往下 rcS（随后被 exec $startup_file 取代）及其所有子进程的
-         # stdout/stderr 都指向 /dev/null。
-         # 记录 /dev/null 在 rcS 时刻到底存不存在 —— r9/r10 用的 if [ -c ] 守卫
-         # 有可能直接跳过了静音（真机 r10 仍然刷屏，需要证据而不是猜测）。
+         # stdout/stderr 都指向 /dev/null。**SBSAFE 时也照做** —— 不静音就会被
+         # DSDK 的日志刷屏，串口等于不能用。
          b"if [ -c /dev/null ] || mknod /dev/null c 1 3 2>/dev/null; then\n"
          b"    echo null-ok > /var/tmp/boot-null 2>/dev/null\n"
          b"    exec >/dev/null 2>&1\n"
@@ -367,14 +369,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"    echo null-MISSING > /var/tmp/boot-null 2>/dev/null\n"
          b"fi\n"
          # 串口流量计量：每 30 秒把 ttyS0 的 tx/rx 计数记一行（8 个样本 = 4 分钟）。
-         # busybox 没有算术，所以只记原始数字，差值由人/网页算。
          b"( for w in 1 2 3 4 5 6 7 8; do\n"
          b"    sleep 30\n"
          b"    echo \"$(date +%s) $(grep -a '^0:' /proc/tty/driver/serial | cut -d' ' -f8,9)\" >> /var/tmp/txlog\n"
          b"  done ) >/dev/null 2>&1 &\n"
-         # --- r36: 关闭 SBSAFE 的 if/else ----------------------------------------
-         b"bs block-done\n"
-         b"fi\n\n")
+         b"bs block-done\n\n")
 
 if b"SB6120 web console" not in s:
     i = s.find(mark)

@@ -75,7 +75,7 @@ pick_lan() {
 
 # 等 lan0/br0 出现，最多 45 秒（pcd 大约 30~40 秒后才建桥）
 wait_lan() {
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45; do
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60; do
         for d in lan0 br0; do
             if [ -d "/sys/class/net/$d" ]; then
                 LAN=$d
@@ -106,21 +106,49 @@ clear_others() {
 #                                         的符号链接，所以它读的是同一份配置）
 # 旧版本只按配置路径匹配，第二种永远杀不掉 —— 真机上抓到过两个 udhcpd 并存。
 stop_dhcp() {
-    for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
-        if [ -f "$p" ]; then
-            kill "$(cat "$p")" 2>/dev/null
-            rm -f "$p"
-        fi
-    done
+    {
+        for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
+            if [ -f "$p" ]; then
+                kill "$(cat "$p")" 2>/dev/null
+                rm -f "$p"
+            fi
+        done
+        # 用 /proc/N/comm（可执行文件名，<=15 字符）认身份，不用 cmdline：
+        # r36 的写法 `tr '\0' ' ' < /proc/N/cmdline` 在进程刚好消失时会由 shell
+        # 自己报 "can't open /proc/N/cmdline"，那条错误是在 rcS 的 stderr 上，
+        # 也就是直接糊在串口上（r36 真机日志里出现过 4 次）。这里整个块 2>/dev/null。
+        for d in /proc/[0-9]*; do
+            case "$(cat "$d/comm" 2>/dev/null)" in
+                udhcpd|udhcpc) kill "${d#/proc/}" 2>/dev/null ;;
+            esac
+        done
+        sleep 1
+        for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
+            rm -f "$p" 2>/dev/null
+        done
+    } 2>/dev/null
+    return 0
+}
+
+# 原厂在 lan0 上那一套是不是已经好了？
+#   判据：lan0 有 IPv4 地址 + 系统里有 udhcpd 在跑。
+factory_lan_ok() {
+    /sbin/ifconfig lan0 2>/dev/null | grep -qa "inet addr:" || return 1
     for d in /proc/[0-9]*; do
-        c=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
-        case "$c" in
-            udhcpd*|*/sbin/udhcpd*|*/sbin/udhcpc*) kill "${d#/proc/}" 2>/dev/null ;;
+        case "$(cat "$d/comm" 2>/dev/null)" in
+            udhcpd) return 0 ;;
         esac
     done
-    sleep 1
-    for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do rm -f "$p" 2>/dev/null; done
-    return 0
+    return 1
+}
+
+# 等原厂把 lan0 配好，最多 45 秒（pcd 建桥约 35 秒，再给它 10 秒配地址/起服务器）
+wait_factory_lan() {
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45; do
+        factory_lan_ok && return 0
+        sleep 1
+    done
+    return 1
 }
 
 wait_link() {
@@ -312,9 +340,16 @@ case "$1" in
       ;;
   auto|"")
       MODE=auto
-      # 先尽快给一个能用（pcd 还没建桥时只能先配 eth0），
-      # 桥一出现 watch_loop 会自动迁到 lan0。
-      pick_lan
+      # r37：1) 先等原厂的 lan0 出现；2) 再看原厂那一套是不是已经好了；
+      #      好了就完全交给它，我们一个字节都不碰。
+      wait_lan
+      log "lan device: $LAN"
+      if wait_factory_lan; then
+          log "factory lan0 + dhcpd already up -> hands off"
+          set_state "mode=factory ip=$MYIP if=lan0 peer=factory-dhcp"
+          exit 0
+      fi
+      log "factory lan0 not serving -> taking over on $LAN"
       if do_client; then
           log "peer is dhcp server -> client mode on $LAN"
           MODE=client
