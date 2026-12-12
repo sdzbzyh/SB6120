@@ -1,0 +1,57 @@
+{
+    "id":  "0011",
+    "note":  "reboot acceptance #2: fixed sb-net daemon should own lan0 on the home LAN",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T15:52:24",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/uptime; date",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "124.52 96.51\nThu Jan  1 00:02:04 UTC 1970\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0 | head -n 2",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "lan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n          inet6 addr: fe80::222:10ff:fe42:7989/64 Scope:Link\n---\nlan0:0    Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.100.1  Bcast:192.168.100.255  Mask:255.255.255.0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep -e udhcpd -e ethauto -e sb-net; echo PS-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "139 root       524 S    /bin/sh /nvram/0/sb-net.sh \n 2202 root       516 S    grep -e udhcpd -e ethauto -e sb-net \nPS-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/tmp/sb-net.log 2\u003e\u00261 | tail -n 8",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Thu Jan  1 00:00:42 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free; echo ---; cat /proc/net/route",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        28940         1164            0         1420\n Swap:            0            0            0\nTotal:        30104        28940         1164\n---\nIface   Destination     Gateway         Flags   RefCnt  Use     Metric  Mask            MTU     Window  IRTT                                                       \nlan0    C0A86400        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    C0A80300        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    00000000        C0A80301        0003    0       0       0       00000000        0       0       0                                                                               \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp | head -n 5",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sl  local_address rem_address   st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode                                                     \n   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2735 1 817d5040 300 0 0 2 -1                              \n   1: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 695 1 817d5580 300 0 0 2 -1                               \n   2: 00000000:0913 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 674 1 817d5ac0 300 0 0 2 -1                               \n   3: C0A803C8:0913 C0A80387:136B 01 00000023:00000000 01:00000017 00000000     0        0 5974 3 81460ac0 24 4 7 2 100                              \n# echo"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "version=1.0.6.14\nepoch=126\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=126 ç§\nmem=30104 kB æ» / 1212 kB ç©ºé²\nip=192.168.100.1\nactimage=2\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  }
+              ]
+}
