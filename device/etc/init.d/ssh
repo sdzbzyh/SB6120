@@ -11,7 +11,7 @@
 #     /var/tmp/tlvPasswordSeedEnable   1 字节开关（存在且非 0 -> 只认内置账号）
 #     /var/tmp/tlvUserName             TLV 下发的用户名
 #     /var/tmp/tlvPassword             密码（crypt 哈希）
-# 三个文件都不存在时退回内置账号。原厂内置账号是  cm / Smx573Bcf  （pw_uid=0,
+# 三个文件都不存在时退回内置账号。原厂内置账号是  cm / sb6120  （pw_uid=0,
 # pw_dir="/", pw_shell="/usr/sbin/cli"）。
 #
 # 而"TLV 文件"那条路在真机上是坏的：crypt 比较之后拿未初始化的栈槽当长度做
