@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v11"
+$VERSION = "2026-12-09 v12"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -59,7 +59,8 @@ function Get-Listing($path) {
 # raw.githubusercontent.com is behind a CDN with a few minutes of caching, so a
 # freshly pushed index.json can come back stale. Every raw URL carries a unique
 # query string to bust it (GitHub ignores unknown query parameters on raw).
-$BUST = "?nocache=" + ([int64](Get-Date).Ticks).ToString()
+$BUSTNUM = ([int64](Get-Date).Ticks).ToString()
+$BUST = "?nocache=" + $BUSTNUM
 
 # Fetch one file. The contents API is authoritative and never cached, so it is
 # tried first; raw.githubusercontent.com is only a fallback (it sits behind a CDN
@@ -69,7 +70,7 @@ $script:apiWarned = $false
 function Get-File($path) {
     $hdr = @{ "User-Agent" = "sb6120-relay" }
     try {
-        $uri = "https://api.github.com/repos/${Repo}/contents/${path}?ref=${Branch}&x=$BUST"
+        $uri = "https://api.github.com/repos/${Repo}/contents/${path}?ref=${Branch}&x=$BUSTNUM"
         $r = Invoke-RestMethod -Uri $uri -Headers $hdr
         if ($r.content) {
             $b64 = ($r.content -replace "\s", "")
