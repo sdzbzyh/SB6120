@@ -44,7 +44,10 @@ esac
 # ---- 自检：这份 busybox 能不能跑 ---------------------------------------------
 # 注意：文件名叫 busybox-musl，argv[0] 不是 `busybox`，直接跑会 applet not found，
 # 必须显式走 `busybox` 这个 applet。
-if ! "$BB" busybox true >/dev/null 2>&1; then
+# 自检用 `$BB <applet>` 这种形式（argv[0] 以 busybox 开头 + 有第二个参数即可分派），
+# 不依赖 `busybox` 这个 applet 本身 —— r41 第一版就是栽在这儿：
+# 配置里 CONFIG_BUSYBOX 没开，`$BB busybox true` 直接 applet not found。
+if ! "$BB" echo selfcheck >/dev/null 2>&1; then
     say "selfcheck FAILED: $BB 跑不起来，一个链接都不建（PATH 落回原厂）"
     exit 1
 fi
@@ -59,7 +62,11 @@ fi
 
 # ---- 2) 用全部 applet 补全 --------------------------------------------------
 # 注意：原厂 1.15.2 编掉了 $(( ))，这份脚本开机时就是跑在它下面 —— 不许用算术。
-"$BB" busybox --list 2>/dev/null | while read -r a; do
+LIST=$("$BB" busybox --list 2>/dev/null)
+if [ -z "$LIST" ]; then
+    say "拿不到 applet 列表（busybox --list 不可用），只保留 nvram 名单"
+fi
+echo "$LIST" | while read -r a; do
     [ -n "$a" ] || continue
     case "$DENY" in
         *" $a "*) continue ;;
