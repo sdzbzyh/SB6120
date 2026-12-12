@@ -1,0 +1,46 @@
+{
+  "id": "0009",
+  "note": "fix: 2.6.18 has no /proc/PID/comm -> kill by cmdline; rewrite sb-net.sh and verify the fight stops",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ls -l /proc/1/comm; echo COMM-RC-$?",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/sb-net.sh <<'SBEOF'\n#!/bin/sh\n# /nvram/0/sb-net.sh -- put the fixed upstream address on lan0 at boot.\n# Only acts when /nvram/ethauto.static exists; delete that file to revert fully.\n#   sh /nvram/0/sb-net.sh once   -> do it once (for testing)\n#   sh /nvram/0/sb-net.sh        -> stay resident, re-check every 10s\n#\n# NOTE: this kernel is 2.6.18 and has NO /proc/PID/comm (added in 2.6.32/2.6.33).\n# Identifying processes by comm silently matches nothing, so everything here\n# goes through cmdline.\nCFG=/nvram/ethauto.static\nLOG=/var/tmp/sb-net.log\nmkdir -p /var/tmp 2>/dev/null\n\nlog() { echo \"$(date) $*\" >> \"$LOG\" 2>/dev/null; }\n\ncmdline_of() { cat \"$1/cmdline\" 2>/dev/null | tr '\\0' ' ' | sed 's/ *$//'; }\n\nkill_dhcp() {\n    for d in /proc/[0-9]*; do\n        P=${d#/proc/}\n        C=$(cmdline_of \"$d\")\n        case \"$C\" in\n            udhcpd|udhcpd\\ *|*/udhcpd\\ *) kill \"$P\" 2>/dev/null ;;\n            udhcpc|udhcpc\\ *|*/udhcpc\\ *) kill \"$P\" 2>/dev/null ;;\n            *init.d/ethauto*) kill \"$P\" 2>/dev/null ;;\n        esac\n    done\n}\n\napply() {\n    [ -r \"$CFG\" ] || return 1\n    IP=; MASK=; GW=\n    read IP MASK GW < \"$CFG\"\n    [ -z \"$IP\" ] && return 1\n    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do\n        [ -d /sys/class/net/lan0 ] && break\n        sleep 1\n    done\n    if /sbin/ifconfig lan0 2>/dev/null | grep -qa \"inet addr:$IP\"; then\n        return 0\n    fi\n    /sbin/ifconfig lan0 \"$IP\" netmask \"$MASK\" up 2>/dev/null\n    /sbin/ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up 2>/dev/null\n    if [ -n \"$GW\" ]; then\n        /sbin/route del default 2>/dev/null\n        /sbin/route add default gw \"$GW\" 2>/dev/null\n    fi\n    log \"applied $IP/$MASK gw ${GW:-none}\"\n    return 0\n}\n\ncase \"$1\" in\n    once) kill_dhcp; sleep 1; kill_dhcp; apply; exit 0 ;;\nesac\n\n[ -r \"$CFG\" ] || exit 0\nsleep 40\nwhile :; do\n    kill_dhcp\n    apply\n    sleep 10\ndone\nSBEOF\necho WROTE-$?",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "sh -n /nvram/0/sb-net.sh && echo SYNTAX-OK || echo SYNTAX-BAD",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "kill 139; sleep 1; ps | grep sb-net; echo KILLED-OLD",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "sh /nvram/0/sb-net.sh once; echo ONCE-RC-$?",
+      "timeout": 40
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep -e udhcpd -e ethauto; echo PS-DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0; echo ---; cat /proc/net/route",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "tail -n 5 /var/tmp/sb-net.log",
+      "timeout": 10
+    }
+  ]
+}

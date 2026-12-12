@@ -60,6 +60,21 @@ NETMASK=255.255.255.0
 LAN=eth0                 # 运行时确定；eth0 只是"还没等到 lan0"时的临时答案
 MODE=auto
 
+# r39：这台内核是 2.6.18，**没有 /proc/PID/comm**（那个文件 2.6.33 才加）。
+# 以前用 comm 认 udhcpd/udhcpc，结果一个都认不出来 —— 真机上表现为
+# "stop_dhcp 之后再起一个，udhcpd 越堆越多"。只能用 cmdline。
+proc_cmdline() {
+    cat "$1/cmdline" 2>/dev/null | tr '\0' ' ' | sed 's/ *$//'
+}
+
+proc_is_dhcp() {
+    case "$(proc_cmdline "$1")" in
+        udhcpd|udhcpd\ *|*/udhcpd\ *) return 0 ;;
+        udhcpc|udhcpc\ *|*/udhcpc\ *) return 0 ;;
+    esac
+    return 1
+}
+
 set_state() { echo "$1" > "$STATE" 2>/dev/null; }
 log() { echo "$(date) $*" >> "$LOG" 2>/dev/null; }
 
@@ -116,12 +131,8 @@ takeover() {
         for d in /proc/[0-9]*; do
             P=${d#/proc/}
             [ "$P" = "$$" ] && continue
-            case "$(cat "$d/comm" 2>/dev/null)" in
-                sh|ash|busybox)
-                    case "$(cat "$d/cmdline" 2>/dev/null | tr '\0' ' ')" in
-                        *init.d/ethauto*) kill "$P" 2>/dev/null ;;
-                    esac
-                    ;;
+            case "$(proc_cmdline "$d")" in
+                *init.d/ethauto*) kill "$P" 2>/dev/null ;;
             esac
         done
         sleep 1
@@ -137,14 +148,11 @@ stop_dhcp() {
                 rm -f "$p"
             fi
         done
-        # 用 /proc/N/comm（可执行文件名，<=15 字符）认身份，不用 cmdline：
-        # r36 的写法 `tr '\0' ' ' < /proc/N/cmdline` 在进程刚好消失时会由 shell
-        # 自己报 "can't open /proc/N/cmdline"，那条错误是在 rcS 的 stderr 上，
-        # 也就是直接糊在串口上（r36 真机日志里出现过 4 次）。这里整个块 2>/dev/null。
+        # 2.6.18 没有 /proc/PID/comm，只能认 cmdline（见文件顶部的 proc_cmdline）。
+        # 读 cmdline 的竞态错误（进程刚好消失时 "can't open"）由 proc_cmdline 里的
+        # 2>/dev/null 和整个块的 2>/dev/null 兜住。
         for d in /proc/[0-9]*; do
-            case "$(cat "$d/comm" 2>/dev/null)" in
-                udhcpd|udhcpc) kill "${d#/proc/}" 2>/dev/null ;;
-            esac
+            proc_is_dhcp "$d" && kill "${d#/proc/}" 2>/dev/null
         done
         sleep 1
         for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
@@ -159,13 +167,13 @@ stop_dhcp() {
 factory_lan_ok() {
     /sbin/ifconfig lan0 2>/dev/null | grep -qa "inet addr:" || return 1
     for d in /proc/[0-9]*; do
-        case "$(cat "$d/comm" 2>/dev/null)" in
-            udhcpd)
-                # r39 修正：只能算**原厂**的 udhcpd。以前这里把我们自己起的那一个
-                # 也算成"原厂已就绪"，结果等对端换成 DHCP 服务器以后，再跑一次
-                # `/etc/init.d/ethauto auto` 会直接 "hands off" 退出，**永远不再探测**，
-                # 看起来就像"盒子拿不到上游地址"。
-                if grep -qa "ethauto" "$d/cmdline" 2>/dev/null; then continue; fi
+        case "$(proc_cmdline "$d")" in
+            udhcpd|udhcpd\ *|*/udhcpd\ *)
+                # 只能算**原厂**的 udhcpd。以前这里把我们自己起的那一个也算成
+                # "原厂已就绪"，结果换线后重跑 `auto` 会直接 hands off 退出。
+                case "$(proc_cmdline "$d")" in
+                    *ethauto*) continue ;;
+                esac
                 return 0
                 ;;
         esac
@@ -176,9 +184,11 @@ factory_lan_ok() {
 # 我们自己是不是已经在管 DHCP 了（用于 auto 重跑时跳过 45 秒的原厂等待）
 we_own_dhcp() {
     for d in /proc/[0-9]*; do
-        case "$(cat "$d/comm" 2>/dev/null)" in
-            udhcpd|udhcpc)
-                if grep -qa "ethauto" "$d/cmdline" 2>/dev/null; then return 0; fi
+        case "$(proc_cmdline "$d")" in
+            *ethauto*)
+                case "$(proc_cmdline "$d")" in
+                    udhcpd*|*/udhcpd*|udhcpc*|*/udhcpc*) return 0 ;;
+                esac
                 ;;
         esac
     done
