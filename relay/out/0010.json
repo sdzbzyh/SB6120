@@ -1,0 +1,71 @@
+{
+    "id":  "0010",
+    "note":  "stop the bleeding: killall the udhcpd horde, kill ethauto, rewrite sb-net.sh without per-process forks",
+    "host":  "192.168.100.1",
+    "at":  "2026-12-12T15:47:31",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "killall -9 udhcpd; echo KILLALL-RC-$?",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep -e udhcpd -e ethauto | head -n 12; echo AFTER",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "10873 root       516 S    grep -e udhcpd -e ethauto \nAFTER\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep \u0027init.d/ethauto\u0027 | grep -v grep | while read P R; do echo KILL $P; kill -9 $P; done; echo ETHAUTO-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ps | grep \u0027init.d/ethauto\u0027 | grep -v grep | while read P R; do echo KILL $P; k\nill -9 $P; done; echo ETHAUTO-DONE\nETHAUTO-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sleep 3; ps | grep -e udhcpd -e ethauto; echo CLEAN-CHECK-DONE",
+                      "rc":  0,
+                      "sec":  3.4,
+                      "out":  "10885 root       516 S    grep -e udhcpd -e ethauto \nCLEAN-CHECK-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        26276         3828            0         1124\n Swap:            0            0            0\nTotal:        30104        26276         3828\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat \u003e /nvram/0/sb-net.sh \u003c\u003c\u0027SBEOF\u0027\n#!/bin/sh\n# /nvram/0/sb-net.sh -- put the fixed upstream address on lan0 at boot.\n# Only acts when /nvram/ethauto.static exists; delete that file to revert fully.\n#\n# Two hard-won rules on this box:\n#  1) kernel 2.6.18 has NO /proc/PID/comm -\u003e identify processes via `ps`, not comm.\n#  2) only 30MB of RAM: fork-per-process loops (cat/tr/sed over /proc/N) stall the\n#     whole box once a few dozen stray udhcpd have piled up. Keep forks minimal:\n#     `killall` and a single ps|grep pipeline.\nCFG=/nvram/ethauto.static\nLOG=/var/tmp/sb-net.log\nmkdir -p /var/tmp 2\u003e/dev/null\n\nlog() { echo \"$(date) $*\" \u003e\u003e \"$LOG\" 2\u003e/dev/null; }\n\nkill_dhcp() {\n    killall -9 udhcpd 2\u003e/dev/null\n    ps 2\u003e/dev/null | grep \u0027init.d/ethauto\u0027 | grep -v grep | while read P R; do\n        kill -9 \"$P\" 2\u003e/dev/null\n    done\n}\n\napply() {\n    [ -r \"$CFG\" ] || return 1\n    IP=; MASK=; GW=\n    read IP MASK GW \u003c \"$CFG\"\n    [ -z \"$IP\" ] \u0026\u0026 return 1\n    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do\n        [ -d /sys/class/net/lan0 ] \u0026\u0026 break\n        sleep 1\n    done\n    if /sbin/ifconfig lan0 2\u003e/dev/null | grep -qa \"inet addr:$IP\"; then\n        return 0\n    fi\n    /sbin/ifconfig lan0 \"$IP\" netmask \"$MASK\" up 2\u003e/dev/null\n    /sbin/ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up 2\u003e/dev/null\n    if [ -n \"$GW\" ]; then\n        /sbin/route del default 2\u003e/dev/null\n        /sbin/route add default gw \"$GW\" 2\u003e/dev/null\n    fi\n    log \"applied $IP/$MASK gw ${GW:-none}\"\n    return 0\n}\n\ncase \"$1\" in\n    once) kill_dhcp; sleep 1; apply; exit 0 ;;\nesac\n\n[ -r \"$CFG\" ] || exit 0\nsleep 40\nwhile :; do\n    kill_dhcp\n    apply\n    sleep 10\ndone\nSBEOF\necho WROTE-$?",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "# cat \u003e /nvram/0/sb-net.sh \u003c\u003c\u0027SBEOF\u0027\n\u003e #!/bin/sh\n\u003e # /nvram/0/sb-net.sh -- put the fixed upstream address on lan0 at boot.\n\u003e # Only acts when /nvram/ethauto.static exists; delete that file to revert full\ny.\n\u003e #\n\u003e # Two hard-won rules on this box:\n\u003e #  1) kernel 2.6.18 has NO /proc/PID/comm -\u003e identify processes via `ps`, not \ncomm.\n\u003e #  2) only 30MB of RAM: fork-per-process loops (cat/tr/sed over /proc/N) stall\n the\n\u003e #     whole box once a few dozen stray udhcpd have piled up. Keep forks minima\nl:\n\u003e #     `killall` and a single ps|grep pipeline.\n\u003e CFG=/nvram/ethauto.static\n\u003e LOG=/var/tmp/sb-net.log\n\u003e mkdir -p /var/tmp 2\u003e/dev/null\n\u003e \n\u003e log() { echo \"$(date) $*\" \u003e\u003e \"$LOG\" 2\u003e/dev/null; }\n\u003e \n\u003e kill_dhcp() {\n\u003e     killall -9 udhcpd 2\u003e/dev/null\n\u003e     ps 2\u003e/dev/null | grep \u0027init.d/ethauto\u0027 | grep -v grep | while read P R; do\n\u003e         kill -9 \"$P\" 2\u003e/dev/null\n\u003e     done\n\u003e }\n\u003e \n\u003e apply() {\n\u003e     [ -r \"$CFG\" ] || return 1\n\u003e     IP=; MASK=; GW=\n\u003e     read IP MASK GW \u003c \"$CFG\"\n\u003e     [ -z \"$IP\" ] \u0026\u0026 return 1\n\u003e     for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do\n\u003e         [ -d /sys/class/net/lan0 ] \u0026\u0026 break\n\u003e         sleep 1\n\u003e     done\n\u003e     if /sbin/ifconfig lan0 2\u003e/dev/null | grep -qa \"inet addr:$IP\"; then\n\u003e         return 0\n\u003e     fi\n\u003e     /sbin/ifconfig lan0 \"$IP\" netmask \"$MASK\" up 2\u003e/dev/null\n\u003e     /sbin/ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up 2\u003e/dev/null\n\u003e     if [ -n \"$GW\" ]; then\n\u003e         /sbin/route del default 2\u003e/dev/null\n\u003e         /sbin/route add default gw \"$GW\" 2\u003e/dev/null\n\u003e     fi\n\u003e     log \"applied $IP/$MASK gw ${GW:-none}\"\n\u003e     return 0\n\u003e }\n\u003e \n\u003e case \"$1\" in\n\u003e     once) kill_dhcp; sleep 1; apply; exit 0 ;;\n\u003e esac\n\u003e \n\u003e [ -r \"$CFG\" ] || exit 0\n\u003e sleep 40\n\u003e while :; do\n\u003e     kill_dhcp\n\u003e     apply\n\u003e     sleep 10\n\u003e done\n\u003e SBEOF\n# echo WROTE-$?\nWROTE-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sh -n /nvram/0/sb-net.sh \u0026\u0026 echo SYNTAX-OK || echo SYNTAX-BAD",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "SYNTAX-OK\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sh /nvram/0/sb-net.sh once; echo ONCE-RC-$?",
+                      "rc":  0,
+                      "sec":  1.4,
+                      "out":  "ONCE-RC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig lan0 | head -n 3; echo ---; ps | grep -e udhcpd -e ethauto; echo FINAL",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ifconfig lan0 | head -n 3; echo ---; ps | grep -e udhcpd -e ethauto; echo FINA\nL\nlan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n          inet6 addr: fe80::222:10ff:fe42:7989/64 Scope:Link\n---\n10910 root       516 S    grep -e udhcpd -e ethauto \nFINAL\n# echo"
+                  }
+              ]
+}
