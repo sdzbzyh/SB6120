@@ -1,0 +1,64 @@
+{
+    "id":  "0008",
+    "note":  "reboot acceptance: static ip applied by hook, no rogue dhcp, services up",
+    "host":  "192.168.100.1",
+    "at":  "2026-12-12T15:37:13",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/uptime; date",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "147.85 58.97\nThu Jan  1 00:02:27 UTC 1970\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "lan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n          inet6 addr: fe80::222:10ff:fe42:7989/64 Scope:Link\n---\nlan0:0    Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.100.1  Bcast:192.168.100.255  Mask:255.255.255.0\n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep udhcpd; echo ---; ps | grep ethauto; echo ---; ps | grep sb-net; echo DONE",
+                      "rc":  0,
+                      "sec":  0.7,
+                      "out":  "# ps | grep udhcpd; echo ---; ps | grep ethauto; echo ---; ps | grep sb-net; ech\no DONE\n  461 root       592 S    udhcpd \n 5205 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5412 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5639 root       592 R    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5930 root       592 S    /sbin/udhcpd /var/tmp/udhcpd.conf \n 5953 root       516 R    grep udhcpd \n---\n 5209 root       540 S    /bin/sh /etc/init.d/ethauto auto \n 5955 root       516 S    grep ethauto \n---\n  139 root       528 S    /bin/sh /nvram/0/sb-net.sh \n 5957 root       516 S    grep sb-net \nDONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/tmp/sb-net.log 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "Thu Jan  1 00:00:42 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:01:36 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:01:47 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:02:00 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:02:14 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\nThu Jan  1 00:02:28 UTC 1970 applied 192.168.3.200/255.255.255.0 gw 192.168.3.1\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/tmp/ethmode 2\u003e\u00261; echo ---; cat /proc/net/route",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "mode=server ip=192.168.100.1 pool=192.168.100.10-192.168.100.50 if=lan0 peer=dhcp-client\n---\nIface   Destination     Gateway         Flags   RefCnt  Use     Metric  Mask            MTU     Window  IRTT                                                       \nlan0    C0A86400        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    C0A80300        00000000        0001    0       0       0       FFFFFF00        0       0       0                                                                               \nlan0    00000000        C0A80301        0003    0       0       0       00000000        0       0       0                                                                               \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp | head -n 6",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sl  local_address rem_address   st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode                                                     \n   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2781 1 81499040 300 0 0 2 -1                              \n   1: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 695 1 81499580 300 0 0 2 -1                               \n   2: 00000000:0913 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 674 1 81499ac0 300 0 0 2 -1                               \n   3: C0A86401:0913 C0A8640A:1239 01 00000023:00000000 01:00000017 00000000     0        0 10131 3 81680040 24 4 7 2 100                             \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /nvram/0 /nvram/ethauto.static; df /nvram",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rw-r--r--    1        40 /nvram/ethauto.static\n\n/nvram/0:\n-rw-r--r--    1       785 sys_setup.sh\n-rw-r--r--    1      1649 sb-net.sh\n-rw-r--r--    1        68 0\nFilesystem           1024-blocks    Used Available Use% Mounted on\n/dev/mtdblock7             320       240        80  75% /nvram\n# echo"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "version=1.0.6.14\nepoch=150\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=150 ç§\nmem=30104 kB æ» / 1280 kB ç©ºé²\nip=192.168.100.1\nactimage=2\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  }
+              ]
+}
