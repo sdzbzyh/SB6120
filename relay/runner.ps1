@@ -25,7 +25,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v5"
+$VERSION = "2026-12-09 v6"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -104,6 +104,13 @@ function Invoke-TelnetStep($cmd, $timeout) {
     }
     $client.Close()
     $text = $sb.ToString() -replace "`r", ""
+    # telnet negotiation bytes + login banner + the echoed command line.
+    # Without this every result starts with "??\x01??!??\x01??" and a BusyBox banner.
+    $text = $text -replace "(?s)^.*Enter 'help' for a list of built-in commands\.", ""
+    $text = $text -replace "[^\x09\x0a\x20-\x7e]", ""
+    $text = $text -replace "(?m)^\s*#\s*$", ""
+    $text = $text -replace ("(?m)^\s*#\s*" + [regex]::Escape($cmd) + "\s*$"), ""
+    $text = $text -replace "\s*#\s*echo\s*$", ""
     $i = $text.IndexOf($marker)
     if ($i -ge 0) { $text = $text.Substring(0, $i) }
     $lines = $text -split "`n"

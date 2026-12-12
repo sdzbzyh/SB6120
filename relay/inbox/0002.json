@@ -1,0 +1,18 @@
+{
+  "id": "0002",
+  "note": "只读侦察：/etc 能不能写、分区表、rcS 钩子、dropbear 为什么占着进程却不监听",
+  "steps": [
+    {"via": "telnet", "cmd": "mount", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -ld /etc /etc/init.d /www2 /var/tmp /nvram", "timeout": 10},
+    {"via": "telnet", "cmd": "df", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/mtd", "timeout": 10},
+    {"via": "telnet", "cmd": "tail -n 50 /etc/init.d/rcS", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /etc/init.d/", "timeout": 10},
+    {"via": "telnet", "cmd": "head -n 40 /etc/scripts/dsdk.pcd", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /usr/sbin/dropbear /usr/sbin/dropbear-new /usr/bin/dropbearkey-new /etc/rsa_key.priv /nvram/dropbear", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/290/status | head -n 6; ls -l /proc/290/exe", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/net/tcp", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/cpuinfo | head -n 24", "timeout": 10},
+    {"via": "telnet", "cmd": "free; cat /var/tmp/ethmode 2>&1", "timeout": 10}
+  ]
+}
