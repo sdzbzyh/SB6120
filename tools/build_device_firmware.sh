@@ -113,6 +113,8 @@ cp device/etc/init.d/dnsfix     "$RFS/etc/init.d/dnsfix"
 cp device/etc/profile           "$RFS/etc/profile"
 # r45: bbpull —— 盒子自己从仓库取文件（DNS/TLS/时间三件事通了之后才成立）
 cp device/usr/sbin/bbpull       "$RFS/usr/sbin/bbpull"
+# r46: 账号准备（22 / 2222 共用）
+cp device/usr/sbin/sshprep      "$RFS/usr/sbin/sshprep"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
@@ -235,7 +237,7 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh" \
-          "$RFS/etc/init.d/bblinks" "$RFS/etc/init.d/dnsfix" "$RFS/usr/sbin/bbpull"
+          "$RFS/etc/init.d/bblinks" "$RFS/etc/init.d/dnsfix" "$RFS/usr/sbin/bbpull" "$RFS/usr/sbin/sshprep"
 chmod 755 "$RFS/usr/sbin/dropbear-new" \
           "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget" \
           "$RFS/usr/sbin/bbcheck"

@@ -32,6 +32,20 @@ PIDF=/var/run/dropbear.pid
 KEY=/etc/rsa_key.priv
 LOG=/var/log/dropbear.log
 
+# ---- r46：22 端口优先用**自己编的** dropbear ---------------------------------
+# 原厂 0.50 只会 ssh-rsa / diffie-hellman-group1-sha1 / aes128-cbc，现代 OpenSSH 要
+# 手动加一串 -o 才能连；自己编的 2026.95 直接用 curve25519 + chacha20。
+# 开关：`touch /nvram/ssh22factory` 下次开机退回原厂那份（万一新版起不来）。
+# 注意：新版走标准 getpwnam，账号由 /usr/sbin/sshprep 补（cm/sb6120）。
+NEWDROP=/usr/sbin/dropbear-new
+KEYDIR=/nvram/dropbear
+use_new() {
+    [ -x "$NEWDROP" ] || return 1
+    [ -f /nvram/ssh22factory ] && return 1
+    [ -d "$KEYDIR" ] || return 1
+    return 0
+}
+
 running() {
     [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
 }
@@ -44,8 +58,28 @@ clear_tlv() {
 case "$1" in
   start)
     if running; then echo "dropbear 已在运行（:22）"; exit 0; fi
+    if use_new; then
+        [ -x /usr/sbin/sshprep ] && /usr/sbin/sshprep
+        KR=""
+        for t in ed25519 rsa ecdsa; do
+            k="$KEYDIR/dropbear_${t}_host_key"
+            [ -f "$k" ] && KR="$KR -r $k"
+        done
+        if [ -z "$KR" ]; then
+            echo "== :22 没有可用主机密钥（$KEYDIR），先用原厂那份" >> "$LOG"
+        else
+            "$NEWDROP" -p 22 -P "$PIDF" -E $KR >> "$LOG" 2>&1
+            sleep 1
+            if running; then
+                echo "dropbear(:22, 自编 2026.95) 已启动：ssh cm@<设备IP>，口令 sb6120"
+                echo "== :22 用自编 dropbear，keys=$KEYDIR" >> "$LOG"
+                exit 0
+            fi
+            echo "== :22 自编 dropbear 起不来，退回原厂 0.50（详见 $LOG）" >> "$LOG"
+        fi
+    fi
     clear_tlv
-    /usr/sbin/dropbear -r "$KEY" -p 22 -P "$PIDF" > "$LOG" 2>&1
+    /usr/sbin/dropbear -r "$KEY" -p 22 -P "$PIDF" >> "$LOG" 2>&1   # r46: 不截断日志，留着看新版为什么没起来
     sleep 1
     if running; then
         echo "dropbear 已启动：ssh cm@<设备IP>  口令 sb6120  （登录即 root shell）"

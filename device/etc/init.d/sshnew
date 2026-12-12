@@ -26,14 +26,9 @@ mkdir -p "$KEYDIR" 2>/dev/null
 # 这台机器的 /etc/passwd → /var/tmp/passwd 里**只有 root**，且 shadow 里 root 是空口令
 # （dropbear 不接受空口令），所以新这份必须自己补一条，否则登录只会报
 # "login attempt for nonexistent user"。
+# r46：账号准备抽到 /usr/sbin/sshprep（22 / 2222 两个端口共用一份）
 add_user() {
-    [ -f /var/tmp/passwd ] || return 0          # var.tar 还没展开就不管
-    grep -q '^cm:' /var/tmp/passwd 2>/dev/null || \
-        echo 'cm:x:0:0:root:/:/bin/sh' >> /var/tmp/passwd
-    [ -f /var/tmp/shadow ] || return 0
-    # 口令 sb6120 的 MD5-crypt（就是 8080 那份同一个哈希）
-    grep -q '^cm:' /var/tmp/shadow 2>/dev/null || \
-        echo 'cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:10063:0:99999:7:::' >> /var/tmp/shadow
+    [ -x /usr/sbin/sshprep ] && /usr/sbin/sshprep
 }
 
 case "$1" in

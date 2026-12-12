@@ -1,0 +1,25 @@
+#!/bin/sh
+# sshprep -- 给"自己编的 dropbear"准备登录环境（22 / 2222 两个端口共用）。
+#
+# 为什么需要：
+#   原厂那份 dropbear 0.50 的 getpwnam 被改过（不看 /etc/passwd，走 /var/tmp/tlv* 或
+#   内置账号 cm/sb6120）。我们自己编的 dropbear 是**标准**的 getpwnam/getspnam ——
+#   而 /etc/passwd 是指向 /var/tmp/passwd 的软链，那里只有 root，shadow 里 root 是空口令
+#   （dropbear 拒绝空口令）。不补账号，登录只会得到 "login attempt for nonexistent user"。
+#
+# 幂等：已经存在就不动。
+PASSWD=/var/tmp/passwd
+SHADOW=/var/tmp/shadow
+BB=/bin/busybox-musl
+
+[ -f "$PASSWD" ] || exit 0          # var.tar 还没展开（开机早期）就不管
+
+"$BB" grep -q '^cm:' "$PASSWD" 2>/dev/null || \
+    echo 'cm:x:0:0:root:/:/bin/sh' >> "$PASSWD"
+
+[ -f "$SHADOW" ] || exit 0
+# 口令 sb6120 的 MD5-crypt（和 8080 刷写台那份同一个哈希）
+"$BB" grep -q '^cm:' "$SHADOW" 2>/dev/null || \
+    echo 'cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:10063:0:99999:7:::' >> "$SHADOW"
+
+exit 0
