@@ -109,6 +109,8 @@ cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
 cp device/etc/init.d/bblinks    "$RFS/etc/init.d/bblinks"
 # r41: DNS —— /etc/resolv.conf 是 -> /var/tmp/resolv.conf 的软链，DSDK 会往里写 198.18.*
 cp device/etc/init.d/dnsfix     "$RFS/etc/init.d/dnsfix"
+# r43: /etc/profile —— 交互 shell 里把 /var/bb 放到 PATH 最前面（原厂 rootfs 没有这个文件）
+cp device/etc/profile           "$RFS/etc/profile"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"

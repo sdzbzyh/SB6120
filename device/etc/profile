@@ -1,0 +1,24 @@
+# /etc/profile -- 登录 shell 的 PATH 顺序。
+#
+# 为什么需要它（r43）：
+#   /var/bb 里那一百多个符号链接是**按名字遮蔽**的，只有 PATH 里 /var/bb 排在
+#   /bin、/sbin 前面才起作用。r42 的真机现象就是反过来的：
+#       awk  'BEGIN{…}'   ✓  （原厂 busybox 根本没有 awk，只能落到 /var/bb）
+#       find -maxdepth    ✓  （原厂没有 find）
+#       tar -c            ✗  tar: invalid option -- c   ← 原厂 1.15.2 有 tar，就把它抢走了
+#   也就是说：**原厂有的名字，一直用的是原厂的**。补上 PATH 顺序才算真的"换掉"。
+#
+# 范围：/etc/profile 只影响**交互登录 shell**（dropbear / telnetd 登进来的那种），
+#   开机脚本不是登录 shell，读不到这里 —— 所以这一步不会把启动流程搞坏。
+#
+# /var/bb 由 /etc/init.d/bblinks 每次开机重建；这里只负责把它放到最前面。
+# 重复的前缀无害（PATH 左侧优先），所以不做过多的去重。
+if [ -d /var/bb ]; then
+    PATH=/var/bb:$PATH
+    export PATH
+fi
+
+# 顺手把几个只会带来麻烦的默认值定死
+umask 022
+TERM=${TERM:-vt100}
+export TERM
