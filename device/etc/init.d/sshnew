@@ -56,8 +56,23 @@ case "$1" in
           exit 0
       fi
       add_user
-      # -R：缺主机密钥就自动生成到 -d 指定的目录里
-      "$DROP" -p "$PORT" -d "$KEYDIR" -R -P "$PIDF" >> "$LOG" 2>&1
-      echo "== sshnew: started on :$PORT, keys=$KEYDIR" >> "$LOG"
+      # ---- r38 修正：为什么原来起来就死 ----
+      # dropbear 2026.95 的 `-d` 是 **authorized_keys 所在目录**，不是主机密钥目录；
+      # `-R` 生成主机密钥的位置编译期固定为 /etc/dropbear，而根文件系统是只读 squashfs
+      # → 生成失败 → dropbear 直接退出。又因为没开 `-E`，错误进了 syslog，而这台机器
+      # 没有 syslogd，于是死得无声无息（日志里只剩下面那行 "started"）。
+      # 现在：自己用 dropbearkey-new 生成到 /nvram，再用 -r 逐个显式指名，并开 -E。
+      for t in rsa ecdsa ed25519; do
+          k="$KEYDIR/dropbear_${t}_host_key"
+          [ -f "$k" ] || /usr/bin/dropbearkey-new -t "$t" -f "$k" >> "$LOG" 2>&1
+      done
+      if "$DROP" -p "$PORT" -P "$PIDF" -E \
+              -r "$KEYDIR/dropbear_rsa_host_key" \
+              -r "$KEYDIR/dropbear_ecdsa_host_key" \
+              -r "$KEYDIR/dropbear_ed25519_host_key" >> "$LOG" 2>&1; then
+          echo "== sshnew: started on :$PORT, keys=$KEYDIR" >> "$LOG"
+      else
+          echo "== sshnew: FAILED to start（错误见上几行；主机密钥在 $KEYDIR）" >> "$LOG"
+      fi
       ;;
 esac

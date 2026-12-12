@@ -40,9 +40,11 @@ SKIP=0
 mkdir -p /var/log /var/tmp 2>/dev/null
 echo "=== bbcheck $(date) mode=$MODE" >> "$LOG"
 
-ok()   { echo "PASS  $1"; PASS=$((PASS+1)); }
-bad()  { echo "FAIL  $1   [$2]"; FAIL=$((FAIL+1)); echo "FAIL $1 [$2]" >> "$LOG"; }
-skip() { echo "SKIP  $1   ($2)"; SKIP=$((SKIP+1)); }
+# 计数用「串长度」而不是算术：原厂 busybox 1.15.2 编译时关掉了 $(( ))，
+# 而这脚本的第一个字就是要在**原厂 shell** 下跑起来 —— 用算术它会第 43 行就死。
+ok()   { echo "PASS  $1"; PASS="$PASS."; }
+bad()  { echo "FAIL  $1   [$2]"; FAIL="$FAIL."; echo "FAIL $1 [$2]" >> "$LOG"; }
+skip() { echo "SKIP  $1   ($2)"; SKIP="$SKIP."; }
 
 cleanup() {
     if [ -d "$W/mnt" ] && grep -q " $W/mnt " /proc/mounts 2>/dev/null; then
@@ -56,22 +58,22 @@ trap cleanup 0 1 2 3 15
 # ---------------------------------------------------------------- 0. 审计
 audit() {
     echo "---- 谁指向谁 ----"
-    n=0
+    n=""
     for f in /bin/* /sbin/* /usr/bin/* /usr/sbin/*; do
         [ -L "$f" ] || [ -h "$f" ] || continue
         case "$(readlink "$f" 2>/dev/null)" in
-            busybox|/bin/busybox|../bin/busybox) n=$((n+1));;
+            busybox|/bin/busybox|../bin/busybox) n="$n.";;
         esac
     done
-    echo "指向原厂 busybox 的名字：$n"
-    n=0
+    echo "指向原厂 busybox 的名字：${#n}"
+    n=""
     for f in /bin/* /sbin/* /usr/bin/* /usr/sbin/*; do
         [ -L "$f" ] || [ -h "$f" ] || continue
         case "$(readlink "$f" 2>/dev/null)" in
-            busybox-musl|/bin/busybox-musl) n=$((n+1));;
+            busybox-musl|/bin/busybox-musl) n="$n.";;
         esac
     done
-    echo "指向 busybox-musl 的名字：$n"
+    echo "指向 busybox-musl 的名字：${#n}"
     echo "/bin/sh    -> $(readlink /bin/sh 2>/dev/null)"
     echo "/bin/ash   -> $(readlink /bin/ash 2>/dev/null)"
     echo "/sbin/init -> $(readlink /sbin/init 2>/dev/null)"
@@ -117,7 +119,7 @@ done
 if [ "$MODE" = "--quick" ]; then
     echo
     echo "---- 小结 ----"
-    echo "PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
+    echo "PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"
     [ "$FAIL" = 0 ] || exit 1
     exit 0
 fi
@@ -129,15 +131,15 @@ v=abc
 n=41
 f() { echo "f:$1"; return 0; }
 f x
-echo "arith=$((n+1)) sub=${v#a} len=${#v}"
+echo "sub=${v#a} len=${#v}"
 if [ -f /etc/inittab ] && test -r /etc/inittab; then echo "test-ok"; fi
 case "$v" in
   a*) echo "case-a";;
   *)  echo "case-other";;
 esac
 for i in 1 2 3; do echo "for$i"; done
-i=0
-while [ $i -lt 2 ]; do i=$((i+1)); echo "while$i"; done
+i=""
+while [ -z "$i" ]; do i=1; echo while-ok; done
 printf 'p\nq\n' | while read l; do echo "read:$l"; done
 echo "sub=$(echo hi)"
 ( echo "subshell" )
@@ -156,6 +158,16 @@ if [ "$RS" = 0 ] && [ "$RN" = 0 ] && cmp -s out.stock out.sh; then
     ok "sh：同一脚本输出逐字节一致（$(grep -c . out.sh) 行）"
 else
     bad "sh 脚本输出不一致" "stock rc=$RS 自编 rc=$RN"
+fi
+# 算术单独测：原厂那份编译时关掉了 $(( ))，我们这份支持 —— 这是**超集**，
+# 不是缺陷（现网脚本没有一份用到算术，因为它根本跑不了）。所以只记录，不据此判 FAIL。
+A1=$(/bin/busybox sh -c 'echo $((41+1))' 2>&1); R1=$?
+A2=$($BB sh -c 'echo $((41+1))' 2>&1); R2=$?
+echo "      算术：原厂 rc=$R1 out=[$A1] / 自编 rc=$R2 out=[$A2]"
+if [ "$A2" = "42" ] && [ "$R2" = 0 ]; then
+    ok "sh 支持 \$(( ))（原厂不支持，属超集）"
+else
+    bad "sh 不支持 \$(( ))" "out=$A2 rc=$R2"
 fi
 if $BB ash s.sh > out.ash 2>&1 && cmp -s out.stock out.ash; then
     ok "ash：同一脚本输出逐字节一致"
@@ -266,15 +278,15 @@ skip "renice" "会改自己的调度优先级，收益为零"
 # ---------------------------------------------------------------- 小结
 echo
 echo "---- 小结 ----"
-echo "PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
+echo "PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"
 audit
 {
-    echo "RESULT PASS=$PASS FAIL=$FAIL SKIP=$SKIP"
+    echo "RESULT PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"
     echo "BB_APPLETS=$NB"
     echo "STOCK_APPLETS=$($STOCK --list 2>/dev/null | grep -c .)"
     echo "DATE=$(date)"
 } >> "$LOG"
-if [ "$FAIL" = 0 ]; then
+if [ -z "$FAIL" ]; then
     echo ">>> 全过：可以考虑下一轮改指向"
     echo ">>>   ./tools/build_device_firmware.sh --bb-repoint base"
 else
