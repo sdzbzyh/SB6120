@@ -1,0 +1,59 @@
+#!/bin/sh
+# bbpull -- 让盒子自己从仓库里取文件（2026-12-12 起真的可行了）。
+#
+# 以前不行，是三件事叠在一起：DNS 解析到 198.18.x 死地址、busybox 原来的构建没有 TLS、
+# 系统时间停在 1970 导致证书校验必失败。现在：dnsfix 把 resolv.conf 指回网关（网关给的
+# 198.18.x 是透明代理的假 IP，**能通**）、busybox 带 TLS、ntp 把时间对到 2026。
+#
+# 注意：busybox 的 wget 不校验证书（会打印 "TLS certificate validation not implemented"），
+# 所以**凡是仓库里带 .sha256 的，这里一定校验**；没有 .sha256 的会明确提示"未校验"。
+#
+#   bbpull firmware/tests/hello-be /var/tmp/hello-be
+#   bbpull device/bin/busybox-musl /var/tmp/busybox-musl
+#   bbpull --list                 # 只看仓库根目录（需要能列目录，通常不可用，留作占位）
+#
+# 环境变量：BBREPO 覆盖仓库，BBBRANCH 覆盖分支。
+BB=/bin/busybox-musl
+REPO=${BBREPO:-sdzbzyh/SB6120}
+BRANCH=${BBBRANCH:-arena/8c1fe336-sb6120}
+BASE="https://raw.githubusercontent.com/$REPO/$BRANCH"
+
+W=/var/tmp/bbpull.$$
+mkdir -p "$W" 2>/dev/null
+trap 'rm -rf "$W"' 0 1 2 3 15
+
+if [ -z "$1" ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    echo "用法: bbpull <仓库内路径> [落地路径]"
+    echo "      bbpull firmware/tests/hello-be /var/tmp/hello-be"
+    echo "仓库: $REPO  分支: $BRANCH"
+    exit 1
+fi
+
+SRC=$1
+DST=${2:-/var/tmp/$(basename "$SRC")}
+DIR=$(dirname "$DST")
+mkdir -p "$DIR" 2>/dev/null
+
+echo "== 下载 $BASE/$SRC"
+"$BB" wget -O "$W/body" "$BASE/$SRC" 2>&1 | "$BB" grep -v 'TLS certificate validation not implemented'
+[ -s "$W/body" ] || { echo "!! 下载失败或空文件"; exit 1; }
+
+# 有 .sha256 就校验：格式是 "<hash>  <文件名>"
+if "$BB" wget -O "$W/sum" "$BASE/$SRC.sha256" >/dev/null 2>&1 && [ -s "$W/sum" ]; then
+    want=$("$BB" cut -d' ' -f1 < "$W/sum")
+    got=$("$BB" sha256sum "$W/body" | "$BB" cut -d' ' -f1)
+    if [ "$want" != "$got" ]; then
+        echo "!! sha256 不符，已丢弃"
+        echo "   期望 $want"
+        echo "   实际 $got"
+        exit 1
+    fi
+    echo "== sha256 OK  $got"
+else
+    echo "== 仓库里没有对应的 .sha256，本次未校验（自己心里有数）"
+fi
+
+"$BB" cp "$W/body" "$DST" || exit 1
+"$BB" chmod +x "$DST" 2>/dev/null
+echo "== 已落地 $DST  $("$BB" stat -c %s "$DST" 2>/dev/null) 字节"
+exit 0
