@@ -1,0 +1,46 @@
+{
+  "id": "0027",
+  "note": "L1: applet-named symlinks into /var/bb (busybox needs argv[0] to be an applet name)",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "mkdir -p /var/bb; ln -sf /bin/busybox-musl /var/bb/ls; /var/bb/ls /; echo LS-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ln -sf /bin/busybox-musl /var/bb/cat; ln -sf /bin/busybox-musl /var/bb/head; ln -sf /bin/busybox-musl /var/bb/tail; ln -sf /bin/busybox-musl /var/bb/wc; ln -sf /bin/busybox-musl /var/bb/sort; ln -sf /bin/busybox-musl /var/bb/sed; ln -sf /bin/busybox-musl /var/bb/grep; ln -sf /bin/busybox-musl /var/bb/md5sum; ln -sf /bin/busybox-musl /var/bb/base64; ln -sf /bin/busybox-musl /var/bb/find; ln -sf /bin/busybox-musl /var/bb/du; ln -sf /bin/busybox-musl /var/bb/df; ls /var/bb; echo LINKS-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/bb/cat /etc/passwd; echo CAT-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/bb/wc -l /etc/passwd; /var/bb/head -n 1 /etc/passwd; /var/bb/sort /etc/passwd; echo HWS-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/bb/awk 'BEGIN{print 1}'; echo AWK-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/bb/sed -n 1p /etc/passwd; /var/bb/grep -c root /etc/passwd; /var/bb/md5sum /etc/passwd; echo SGM-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/bb/df -k /; /var/bb/du -sk /etc; /var/bb/find /etc -maxdepth 1 -name passwd; echo DF-DONE",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "free",
+      "timeout": 10
+    }
+  ]
+}
