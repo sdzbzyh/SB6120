@@ -1,0 +1,36 @@
+{
+  "id": "0012",
+  "note": "token round-trip test + L1 busybox takeover inventory",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "uname -a; cat /proc/uptime",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "free",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep -e udhcpd -e ethauto -e sb-net | grep -v grep; echo PS-DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "busybox 2>&1 | head -n 2; echo ---; ls -l /bin/busybox /usr/bin/busybox /bin/busybox-musl 2>&1",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls /bin | head -n 50; echo ---COUNT; ls /bin | wc -l; ls /usr/bin | wc -l",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "df -k / /var /nvram 2>&1",
+      "timeout": 10
+    }
+  ]
+}
