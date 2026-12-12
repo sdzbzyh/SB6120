@@ -1,0 +1,16 @@
+{
+  "id": "0003",
+  "note": "找持久化钩子：rcS 的 startup_file、/nvram 键树、tcp6（22 到底在哪里听）",
+  "steps": [
+    {"via": "telnet", "cmd": "grep -n startup_file /etc/init.d/rcS", "timeout": 10},
+    {"via": "telnet", "cmd": "head -n 70 /etc/init.d/rcS", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/net/tcp6", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -R /nvram 2>&1 | head -n 80", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /etc/scripts/", "timeout": 10},
+    {"via": "telnet", "cmd": "sed -n '40,140p' /etc/scripts/dsdk.pcd", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/cmdline", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /proc/290/cmdline", "timeout": 10},
+    {"via": "telnet", "cmd": "ls -l /var/run /var/tmp | head -n 40", "timeout": 10},
+    {"via": "telnet", "cmd": "cat /nvram/reboot_reason.txt 2>&1", "timeout": 10}
+  ]
+}
