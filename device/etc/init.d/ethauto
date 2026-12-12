@@ -43,7 +43,9 @@
 
 TARGETS_LAN="lan0 br0 eth0"      # 优先级顺序，第一个存在的就是 LAN
 STATE=/var/tmp/ethmode
-CONF=/var/tmp/udhcpd.conf
+# r39：配置文件放到 /var/run/ethauto.* 下面 —— 这样 /proc/N/cmdline 里带 "ethauto"，
+# 就能把我们自己起的 udhcpd 和原厂的那一个区分开（factory_lan_ok 要用）。
+CONF=/var/run/ethauto.udhcpd.conf
 LEASES=/var/tmp/udhcpd.leases
 LOG=/var/tmp/ethauto.log
 SETUP=/var/tmp/udhcpc.script
@@ -105,6 +107,27 @@ clear_others() {
 #                                         /etc/udhcpd.conf 是指向 /var/tmp/udhcpd.conf
 #                                         的符号链接，所以它读的是同一份配置）
 # 旧版本只按配置路径匹配，第二种永远杀不掉 —— 真机上抓到过两个 udhcpd 并存。
+takeover() {
+    # r39：结束上一轮 ethauto（含它 `watch_loop &` 派生的那个子壳）。
+    # 不这么做的话，换上交换机再跑一次 auto 之后，旧循环仍按 server 模式跑，
+    # 会把 udhcpc 刚拿到的地址用 $MYIP 冲掉 —— 表现就是"刚看到地址又没了"。
+    {
+        for d in /proc/[0-9]*; do
+            P=${d#/proc/}
+            [ "$P" = "$$" ] && continue
+            case "$(cat "$d/comm" 2>/dev/null)" in
+                sh|ash|busybox)
+                    case "$(cat "$d/cmdline" 2>/dev/null | tr '\0' ' ')" in
+                        *init.d/ethauto*) kill "$P" 2>/dev/null ;;
+                    esac
+                    ;;
+            esac
+        done
+        sleep 1
+    } 2>/dev/null
+    return 0
+}
+
 stop_dhcp() {
     {
         for p in "$PDIR/ethauto.udhcpc" "$PDIR/ethauto.udhcpd"; do
@@ -136,7 +159,26 @@ factory_lan_ok() {
     /sbin/ifconfig lan0 2>/dev/null | grep -qa "inet addr:" || return 1
     for d in /proc/[0-9]*; do
         case "$(cat "$d/comm" 2>/dev/null)" in
-            udhcpd) return 0 ;;
+            udhcpd)
+                # r39 修正：只能算**原厂**的 udhcpd。以前这里把我们自己起的那一个
+                # 也算成"原厂已就绪"，结果等对端换成 DHCP 服务器以后，再跑一次
+                # `/etc/init.d/ethauto auto` 会直接 "hands off" 退出，**永远不再探测**，
+                # 看起来就像"盒子拿不到上游地址"。
+                if grep -qa "ethauto" "$d/cmdline" 2>/dev/null; then continue; fi
+                return 0
+                ;;
+        esac
+    done
+    return 1
+}
+
+# 我们自己是不是已经在管 DHCP 了（用于 auto 重跑时跳过 45 秒的原厂等待）
+we_own_dhcp() {
+    for d in /proc/[0-9]*; do
+        case "$(cat "$d/comm" 2>/dev/null)" in
+            udhcpd|udhcpc)
+                if grep -qa "ethauto" "$d/cmdline" 2>/dev/null; then return 0; fi
+                ;;
         esac
     done
     return 1
@@ -313,6 +355,7 @@ watch_loop() {
 
 case "$1" in
   client)
+      takeover
       MODE=client
       wait_lan
       if do_client; then
@@ -326,25 +369,52 @@ case "$1" in
       watch_loop &
       ;;
   server)
+      takeover
       MODE=server
       pick_lan
       do_server
       ;;
   static)
+      takeover
       MODE=static
       pick_lan
       do_static
       ;;
   status)
-      if [ -f "$STATE" ]; then cat "$STATE"; else echo "mode=unknown ip=- peer=-"; fi
+      # r39：以前只看状态文件，文件不在就一律报 mode=unknown（真机上遇到过：
+      # 明明 udhcpd 在跑、网口有地址，status 却说 unknown）。现在改成
+      # 「状态文件 + 现场实测」两份都报，以现场为准。
+      if [ -f "$STATE" ]; then echo "state_file: $(cat "$STATE")"; else echo "state_file: 缺失"; fi
+      pick_lan
+      IP=$(/sbin/ifconfig "$LAN" 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p' | head -n 1)
+      ALIAS=$(/sbin/ifconfig lan0:0 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p' | head -n 1)
+      echo "lan=$LAN ip=${IP:-无} alias=${ALIAS:-无}"
+      if we_own_dhcp; then
+          echo "dhcp=我们的 udhcpd/udhcpc 在跑"
+      elif factory_lan_ok; then
+          echo "dhcp=原厂的 udhcpd 在跑"
+      else
+          echo "dhcp=没有 DHCP 进程"
+      fi
+      if [ -n "$IP" ] && [ "$IP" != "$MYIP" ]; then
+          echo "判定：客户端模式（地址 $IP 是**对端分配的**）"
+      elif [ -n "$IP" ]; then
+          echo "判定：服务器/静态模式（地址是自己的 $MYIP）"
+      else
+          echo "判定：网口没有地址"
+      fi
       ;;
   auto|"")
+      takeover
       MODE=auto
       # r37：1) 先等原厂的 lan0 出现；2) 再看原厂那一套是不是已经好了；
       #      好了就完全交给它，我们一个字节都不碰。
       wait_lan
       log "lan device: $LAN"
-      if wait_factory_lan; then
+      if we_own_dhcp; then
+          # 已经接管过（比如刚把网线换到交换机上），不必再等原厂，直接重新探测对端
+          log "already managing dhcp -> re-probe peer"
+      elif wait_factory_lan; then
           log "factory lan0 + dhcpd already up -> hands off"
           set_state "mode=factory ip=$MYIP if=lan0 peer=factory-dhcp"
           exit 0

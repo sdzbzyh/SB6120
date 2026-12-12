@@ -108,6 +108,9 @@ cp device/etc/init.d/logcap     "$RFS/etc/init.d/logcap"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
 cp device/etc/init.d/ethauto    "$RFS/etc/init.d/ethauto"
+# r39: 让 `ethauto status` 能直接敲（真机上 /etc/init.d 不在 PATH 里，
+# 用户敲 ethauto 得到的是 "-/bin/sh: ethauto: not found"）
+ln -sf ../etc/init.d/ethauto    "$RFS/sbin/ethauto"
 cp device/etc/init.d/telnetd    "$RFS/etc/init.d/telnetd"
 cp device/etc/init.d/ssh        "$RFS/etc/init.d/ssh"
 cp device/bin/dropbear          "$RFS/usr/sbin/dropbear-new"
