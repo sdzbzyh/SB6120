@@ -477,6 +477,67 @@ for _rel in ("/etc/init.d/rcS", "/etc/scripts/sys_startup_ErDis.sh",
         open(_p, "wb").write(_s2)
         print("   %s: source -> ." % _rel)
 
+# --- r54: 15 秒重启循环的根 —— ICC 没起来，nvread 读不到 NVRAM ----------------
+# rcS 收尾是：`if [ -z $startup_file ]; then exec watchdog_rt -t 15 /dev/watchdog`
+# 而 startup_file 来自 `nvread 0.0.1 str`。nvread 调 libticc 的 NVM_get_directly(),
+# 依赖 `iccctl start` 建出来的 ICC 共享内存段（/var/tmp/icc_handle）。
+# 共享内存不在 -> nvread 空 -> startup_file 空 -> 收尾去 exec watchdog_rt -t 15
+# -> 15 秒一复位，DSDK 永远起不来（串口上就是本回合看到的"循环重启"）。
+# 原厂把 `iccctl start` 放在 else(默认启动) 分支里；我们 r38 起用 /nvram/0/sys_setup.sh
+# 顶替那一支，于是 ICC 就只剩钩子这一条命 —— 钩子挂掉(比如 r52 的 source 失效)，
+# 整机就进重启循环。改成：进分支之前无条件拉一次 ICC（幂等），日志留痕。
+_rcs = rfs + "/etc/init.d/rcS"
+_s = open(_rcs, "rb").read()
+
+_mnt = b"""if [ ! -z $nvrammtd ]; then
+    mount -t jffs2 /dev/mtdblock$nvrammtd /nvram
+fi"""
+_mnt2 = _mnt + b"""
+# r54: record whether /nvram really got mounted.
+# /var is ramfs (lost on reset), so the important lines also go to /nvram
+# (jffs2, survives the reboot loop) -- that is how we see WHY it reset.
+mkdir -p /var/log /var/tmp 2>/dev/null
+bsn() {
+    echo "$1" >> /var/log/boot-stamp 2>/dev/null
+    if grep -q " /nvram " /proc/mounts 2>/dev/null; then
+        echo "$1" >> /nvram/bootlog.txt 2>/dev/null
+        tail -n 40 /nvram/bootlog.txt > /var/tmp/bl.$$ 2>/dev/null && mv /var/tmp/bl.$$ /nvram/bootlog.txt 2>/dev/null
+    fi
+}
+if grep -q " /nvram " /proc/mounts; then
+    bsn "$(date +%s) nvram-ok mtd=$nvrammtd"
+else
+    bsn "$(date +%s) nvram-MISSING mtd=[$nvrammtd]"
+fi"""
+assert _mnt in _s
+_s = _s.replace(_mnt, _mnt2, 1)
+
+_hook = b"if test -f /nvram/0/sys_setup.sh"
+assert _hook in _s
+_s = _s.replace(_hook, b"""# r54: bring ICC up first (nvread reads NVRAM through it), in every branch
+if test -x /usr/sbin/iccctl; then
+    /usr/sbin/iccctl start >/dev/null 2>&1
+    bsn "$(date +%s) icc-start rc=$?"
+fi
+
+""" + _hook, 1)
+
+_tail = b"# If startup is disabled, run the watchdog manually"
+assert _tail in _s
+_s = _s.replace(_tail, b"""# r54: log the startup decision; if NVRAM is unreadable fall back to the
+#      factory default startup instead of silently arming a 15s watchdog loop.
+if [ -z "$startup_file" ] || [ ! -f "$startup_file" ]; then
+    if [ -z "$enable_startup" ] && test -x /etc/scripts/sys_startup.sh; then
+        startup_file=/etc/scripts/sys_startup.sh
+        bsn "$(date +%s) startup-fallback nvram-unreadable"
+    fi
+fi
+bsn "$(date +%s) startup enable=[$enable_startup] file=[$startup_file]"
+
+""" + _tail, 1)
+open(_rcs, "wb").write(_s)
+print("   rcS: icc-start + nvram/startup 留痕 + 回退")
+
 # --- inittab: 串口刷屏与串口 shell -----------------------------------------
 # 原厂:  tts/0::sysinit:/etc/init.d/rcS > /dev/console 2> /dev/console
 #        之后 rcS 会 exec sys_startup.sh -> pcd -> 所有 DSDK 守护进程,
