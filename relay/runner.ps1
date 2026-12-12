@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v12"
+$VERSION = "2026-12-09 v13"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -192,7 +192,19 @@ function Get-InboxList {
         }
         return $out
     }
-    for ($i = 1; $i -le 30; $i++) {
+    # Prefer the static index (one request). Probing 0001..0030 silently hid
+    # job 0031 -- never hardcode the upper bound again.
+    try {
+        $txt = Get-File "relay/inbox/index.json"
+        $arr = $txt | ConvertFrom-Json
+        foreach ($n in $arr) {
+            if ("$n" -match "\.json$") { $out += "$n" }
+        }
+    } catch { }
+    if ($out.Count -gt 0) { return $out | Sort-Object -Unique }
+
+    Say "  [index] unavailable, probing 0001..0050"
+    for ($i = 1; $i -le 50; $i++) {
         $n = "{0:D4}.json" -f $i
         if (Test-RawExists "relay/inbox/$n") { $out += $n }
     }
