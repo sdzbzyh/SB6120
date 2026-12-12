@@ -1,0 +1,41 @@
+{
+  "id": "0025",
+  "note": "L1 prep: one short probe per applet (previous bulk steps silently died)",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "killall -9 timeout wc 2>/dev/null; ln -sf /bin/busybox-musl /var/tmp/bb; /var/tmp/bb --list 2>&1 | wc -l; /var/tmp/bb --list 2>&1 | tr '\\n' ' ' | cut -c1-500",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb ls / ; echo LS-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb cat /etc/passwd | head -n 1; echo CAT-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb head -n 1 /etc/passwd; /var/tmp/bb tail -n 1 /etc/passwd; /var/tmp/bb wc -l /etc/passwd",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb sort /etc/passwd; echo SORT-RC-$?; /var/tmp/bb md5sum /etc/passwd",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb awk 'BEGIN{print 1}' ; echo AWK-ALONE-RC-$?; /var/tmp/bb sed -n 1p /etc/passwd; echo SED-RC-$?",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb free; echo ---; ls -l /var/tmp/bb",
+      "timeout": 15
+    }
+  ]
+}
