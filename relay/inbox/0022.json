@@ -1,0 +1,36 @@
+{
+  "id": "0022",
+  "note": "reboot acceptance #3: sys_setup.sh with DNS + scan keep-halt",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime; echo ---; cat /proc/sys/kernel/printk; cat /etc/resolv.conf",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep -v grep | grep -e sb-net -e 'init.d/cli' -e logcap -e ethauto -e udhcpd; echo PS-DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "grep -c keep-halt /var/log/scanstop.log; tail -n 3 /var/log/scanstop.log",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ifconfig lan0 | head -n 2; echo ---; cat /proc/net/route | head -n 4",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /var/log/messages; free",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "nslookup github.com 2>&1 | head -n 4",
+      "timeout": 25
+    }
+  ]
+}
