@@ -18,6 +18,8 @@
 #   GET  /cgi-bin/api?cmd=sh&b64=<base64>     把 base64 解出来的脚本交给 /bin/sh 跑
 #         例：printf 'echo hi; id' | base64 -w0  -> cmd=sh&b64=...
 #     只允许内网来源（和 /cgi-bin/sh 同样的判据），末尾一行 __RC=<退出码>。
+#     ★ 响应头必须是 CRLF：PowerShell 的 Invoke-WebRequest（.NET）见到裸 LF 会直接
+#       报 "CR 后面必须是 LF" 并把整条响应丢掉（r56 真机现场）。
 #
 # 这两条由本脚本自己处理，不经过 sbflash（那个是 ARM 静态二进制，改一次要重编）。
 # sbflash 自己会输出 Content-Type / Cache-Control 头，所以下面 exec 之前不要再 echo 任何东西。
@@ -28,27 +30,27 @@ case "$QUERY_STRING" in
   cmd=dmesg*)
     case "$REMOTE_ADDR" in
         192.168.*|10.*|127.*|"") ;;
-        *) printf 'Content-Type: text/plain\n\n'; printf 'denied: remote address %s\n' "$REMOTE_ADDR"; exit 0 ;;
+        *) printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: remote address %s\r\n' "$REMOTE_ADDR"; exit 0 ;;
     esac
-    printf 'Content-Type: text/plain; charset=utf-8\n\n'
+    printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
     dmesg 2>&1 | tail -40
     exit 0
     ;;
   cmd=sh*)
     case "$REMOTE_ADDR" in
         192.168.*|10.*|127.*|"") ;;
-        *) printf 'Content-Type: text/plain\n\n'; printf 'denied: remote address %s\n' "$REMOTE_ADDR"; exit 0 ;;
+        *) printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: remote address %s\r\n' "$REMOTE_ADDR"; exit 0 ;;
     esac
-    printf 'Content-Type: text/plain; charset=utf-8\n\n'
+    printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
     b=${QUERY_STRING#*b64=}
     b=${b%%&*}
     if [ -z "$b" ]; then
-        printf 'usage: cmd=sh&b64=<base64 script>\n'
+        printf 'usage: cmd=sh&b64=<base64 script>\r\n'
         exit 0
     fi
     printf '%s' "$b" | base64 -d > /var/tmp/cgi.$$ 2>/dev/null
     if [ ! -s /var/tmp/cgi.$$ ]; then
-        printf 'base64 decode failed (%s bytes of input)\n' "${#b}"
+        printf 'base64 decode failed (%s bytes of input)\r\n' "${#b}"
         rm -f /var/tmp/cgi.$$
         exit 0
     fi

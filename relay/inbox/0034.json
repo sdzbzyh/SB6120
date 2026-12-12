@@ -1,0 +1,26 @@
+{
+  "id": "0034",
+  "note": "只测 telnet 是否恢复（r56 补了 /dev/tty 等静态节点）。每条都是独立会话，输出短，方便一眼看出是不是又秒断。",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /dev/tty /dev/zero /dev/ptmx /dev/console",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | head -8",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "echo TELNET-OK",
+      "timeout": 15
+    }
+  ]
+}
