@@ -152,7 +152,32 @@ powershell -ExecutionPolicy Bypass -File relay\runner.ps1 -Token ghp_xxx
 > 注意：`runner.ps1` 是在沙箱里写的，**没在真 PowerShell 上跑过**（这边没有 Windows）。
 > 第一次请务必先 `-DryRun`，报错把原文发我。
 
-## 路线 A：Debian / git + Python（想常驻时用）
+## 路线 A：Debian / git + Python（**会自动回传，不用手工上传**）
+
+放在家庭网段的 Debian 上跑。盒子的固定地址 `192.168.3.200` 就在同一段 L2，
+所以单个网口同时够得着盒子和 GitHub。
+
+```sh
+git clone --depth 1 --filter=blob:none --sparse https://github.com/sdzbzyh/SB6120.git sb6120
+cd sb6120
+git sparse-checkout set relay
+git fetch origin arena/8c1fe336-sb6120
+git checkout -B work arena/8c1fe336-sb6120
+git config user.name  "sb6120 relay"
+git config user.email "relay@localhost"
+
+python3 relay/runner.py --dry-run          # 只看要跑什么
+python3 relay/runner.py --once             # 跑一轮（每条任务问一次 y/N）
+python3 relay/runner.py --loop 30 --yes    # 常驻：不再问，结果自动 commit + push
+```
+
+`--yes` 模式下危险命令（`reboot`/`sbflash`/`mtd`/`setenv`/`rm -rf`/…）会被**直接拒绝**，
+要放行得显式加 `--allow-danger` —— 因为仓库是公开的。
+
+> 推送需要一次性的 GitHub 凭据（SSH key 或 PAT）。配好之后就是全自动，
+> 之后 Agent 只要往 `relay/inbox/` 放任务，这边几十秒内跑完并把结果推回去。
+
+### 路线 A 的旧说明（保留）
 
 前提：这台 Debian 要能**同时**够到盒子和互联网（见上面的"单网口"说明）。
 仓库里 `firmware/` 有 400 MB，所以**不要整仓 clone**，用稀疏检出只拿 `relay/`：
