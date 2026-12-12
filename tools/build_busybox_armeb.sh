@@ -74,7 +74,23 @@ PY
 }
 RT=$(pick libcompiler_rt.a); ZIGC=$(pick libzigc.a)
 for v in RT ZIGC; do eval "x=\$$v"; [ -n "$x" ] || { echo "error: 找不到 $v" >&2; exit 1; }; done
-echo "== 运行时库"; echo "  compiler_rt: $RT"; echo "  libzigc:     $ZIGC"
+
+# --- 0.1b 自己编一份 compiler_rt（坑 5） ------------------------------------
+# zig 缓存里的 libcompiler_rt.a 是**按 ARMv7 预编译**的成品：软浮点函数
+# （__aeabi_dadd/ddiv/dmul/d2iz/f2d/...）里用 movw/movt 搬常数，那是 ARMv6T2
+# 才有的指令，这颗 ARM1176 执行它 = SIGILL。
+# 表现：只有碰浮点的 4 个 applet 会死 —— awk、seq、hexdump/od(libbb/dump.o)、ntpd。
+# 逐函数扫 .text 的 movw/movt/udiv/sdiv 就能看到：原二进制约 35 个函数命中，
+# 其中整组是 compiler_rt 的浮点例程。
+# 解法：用同一套 -mcpu 从 zig 的源码重编一份，链接时排在预编译那份**前面**。
+CRT="$OUT/compiler_rt/libcompiler_rt.a"
+if [ ! -f "$CRT" ]; then
+    mkdir -p "$OUT/compiler_rt"
+    ZLIB=$(dirname "$(readlink -f "$ZIG")")/lib          # zig env 在 0.17 上不保证是 JSON
+    "$ZIG" build-lib -target $TARGET -mcpu=arm926ej_s -O ReleaseSmall -fPIC \
+        --name compiler_rt "$ZLIB/compiler_rt.zig" -femit-bin="$CRT"
+fi
+echo "== 运行时库"; echo "  compiler_rt: $RT"; echo "  compiler_rt(自编): $CRT"; echo "  libzigc:     $ZIGC"
 
 # --- 0.2 从源码编 musl（armeb / static / -mcpu=arm926ej_s）
 if [ -f "$MUSL_PREFIX/lib/libc.a" ]; then
@@ -105,10 +121,22 @@ cat > "$OUT/cc.sh" <<EOF
 ZIG=$ZIG
 MUSL=$MUSL_PREFIX
 RT=$RT
+CRT=$CRT
 ZIGC=$ZIGC
+# 把 GCC 专有参数滤掉：busybox 的 cc-option 探测有时会误判"zig 也支持"
+# （-fno-guess-branch-probability / -finline-limit=0 / -falign-*=…），
+# 那些只影响优化，丢掉不影响正确性，但 clang 会直接报未知选项。
+ARGS=""
+for a in "\$@"; do
+  case "\$a" in
+    -fno-guess-branch-probability|-fno-builtin-strlen|-finline-limit=*|\
+    -falign-functions=*|-falign-jumps=*|-falign-labels=*|-falign-loops=*) continue ;;
+  esac
+  ARGS="\$ARGS \$a"
+done
 for a in "\$@"; do
   [ "\$a" = "-c" ] && exec "\$ZIG" cc -target $TARGET -mcpu=arm926ej_s -Os \\
-      -nostdinc -isystem "\$MUSL/include" "\$@"
+      -nostdinc -isystem "\$MUSL/include" \$ARGS
 done
 out=""; objs=""; prev=""; reloc=0
 for a in "\$@"; do
@@ -122,8 +150,11 @@ done
 [ -n "\$out" ] || { echo "cc.sh: no -o" >&2; exit 1; }
 [ "\$reloc" = 1 ] && exec "\$ZIG" ld.lld -r -o "\$out" \$objs
 # --strip-all：本仓库留二进制不留符号表，省 ~1 MB（宿主 strip 不认 ARM 大端）
-exec "\$ZIG" ld.lld -static --gc-sections --strip-all -o "\$out" "\$MUSL/lib/crt1.o" \\
-     --start-group \$objs "\$MUSL/lib/libc.a" "\$RT" "\$ZIGC" --end-group -e _start
+# --unresolved-symbols=ignore-all：自编的那份 compiler_rt 是单个大对象，会连带
+# 引入它自己的 __sync_* 引用（busybox 单线程，走不到那些原子路径）。
+exec "\$ZIG" ld.lld -static --gc-sections --strip-all --unresolved-symbols=ignore-all \\
+     -o "\$out" "\$MUSL/lib/crt1.o" \\
+     --start-group \$objs "\$MUSL/lib/libc.a" "\$CRT" "\$RT" "\$ZIGC" --end-group -e _start
 EOF
 chmod +x "$OUT/cc.sh"
 
