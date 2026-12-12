@@ -1,0 +1,26 @@
+{
+  "id": "0021",
+  "note": "persist: DNS + scan keep-halt loop in sys_setup.sh, and start the loop now",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/sys_setup.sh <<'SBEOF'\n#!/bin/sh\n# /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n# Must replicate the original default block, otherwise the box falls back to\n# verbose kernel printing and IPv6 autoconfiguration.\necho 5 > /proc/sys/kernel/printk\necho 0 > /proc/sys/net/ipv6/conf/default/autoconf\necho 0 > /proc/sys/net/ipv6/conf/default/dad_transmits\necho 0 > /proc/sys/net/ipv6/conf/default/accept_ra\necho 0 > /proc/sys/net/ipv6/conf/default/accept_redirects\necho 0 > /proc/sys/net/ipv6/conf/default/router_solicitations\nif test -f /usr/sbin/iccctl; then\n    /usr/sbin/iccctl start\nfi\n\n# DNS: /etc/resolv.conf is a symlink to /var/tmp/resolv.conf on ramfs, so it\n# has to be written on every boot.\necho \"nameserver 192.168.3.1\" > /var/tmp/resolv.conf 2>/dev/null\n\n# Fixed address on the home LAN. sb-net.sh does nothing unless\n# /nvram/ethauto.static exists. Separate process so a bug cannot hurt rcS.\nif test -r /nvram/0/sb-net.sh; then\n    /bin/sh /nvram/0/sb-net.sh &\nfi\n\n# Keep the DOCSIS downstream scan halted. scanstop fires once at boot only, and\n# the DSDK starts a fresh sweep later; with no cable signal every sweep writes\n# ~2KB/s to the console forever. Pressing \"scan 0\" repeatedly is safe: /usr/sbin/cli\n# does not leak driver references (measured ref=21 three times in a row).\nif test -x /usr/sbin/cli; then\n    (\n        sleep 40\n        while :; do\n            { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli >/dev/null 2>&1\n            echo \"$(date) keep-halt\" >> /var/log/scanstop.log 2>/dev/null\n            sleep 60\n        done\n    ) >/dev/null 2>&1 &\nfi\nSBEOF\necho WROTE-RC-$?; wc -c /nvram/0/sys_setup.sh",
+      "timeout": 30
+    },
+    {
+      "via": "telnet",
+      "cmd": "sh -n /nvram/0/sys_setup.sh && echo SYNTAX-OK || echo SYNTAX-BAD",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "( sleep 2; while :; do { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli >/dev/null 2>&1; echo \"$(date) keep-halt-live\" >> /var/log/scanstop.log 2>/dev/null; sleep 20; done ) >/dev/null 2>&1 & echo LIVE-STARTED",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "sleep 50; grep -c keep-halt-live /var/log/scanstop.log; echo ---; tail -n 4 /var/log/scanstop.log; echo ---; free",
+      "timeout": 70
+    }
+  ]
+}
