@@ -1,0 +1,57 @@
+{
+    "id":  "0007",
+    "note":  "activate hook: source support test + write ethauto.static + dry-run sb-net.sh once",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T14:09:12",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "echo \u0027echo HOOK-TEST-RAN\u0027 \u003e /var/tmp/t.sh; source /var/tmp/t.sh; echo RC-$?; rm -f /var/tmp/t.sh",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# echo \u0027echo HOOK-TEST-RAN\u0027 \u003e /var/tmp/t.sh; source /var/tmp/t.sh; echo RC-$?; r\nm -f /var/tmp/t.sh\nHOOK-TEST-RAN\nRC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /usr/sbin/iccctl /sbin/ifconfig /sbin/route /sbin/udhcpd 2\u003e\u00261",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "-rwxr-xr-x    1     26872 /sbin/udhcpd\nlrwxrwxrwx    1        14 /sbin/route -\u003e ../bin/busybox\nlrwxrwxrwx    1        14 /sbin/ifconfig -\u003e ../bin/busybox\n-rwxr-xr-x    1      9788 /usr/sbin/iccctl\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "echo \"192.168.3.200 255.255.255.0 192.168.3.1\" \u003e /nvram/ethauto.static; cat /nvram/ethauto.static; ls -l /nvram/ethauto.static",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# echo \"192.168.3.200 255.255.255.0 192.168.3.1\" \u003e /nvram/ethauto.static; cat /n\nvram/ethauto.static; ls -l /nvram/ethauto.static\n192.168.3.200 255.255.255.0 192.168.3.1\n-rw-r--r--    1        40 /nvram/ethauto.static\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "sh /nvram/0/sb-net.sh once; echo SB-NET-RC-$?",
+                      "rc":  0,
+                      "sec":  0.8,
+                      "out":  "SB-NET-RC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /var/tmp/sb-net.log 2\u003e\u00261; echo ---; ifconfig lan0 | head -n 3",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "cat: can\u0027t open \u0027/var/tmp/sb-net.log\u0027: No such file or directory\n---\nlan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n          inet6 addr: fe80::222:10ff:fe42:7989/64 Scope:Link\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | grep udhcpd; echo ---; ps | grep ethauto; echo DONE",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "7748 root       516 S    grep udhcpd \n---\n 7750 root       516 S    grep ethauto \nDONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "tail -n 4 /nvram/0/sys_setup.sh; echo ---; df /nvram",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# Run it as a separate process so a bug in it cannot hurt rcS.\nif test -r /nvram/0/sb-net.sh; then\n    /bin/sh /nvram/0/sb-net.sh \u0026\nfi\n---\nFilesystem           1024-blocks    Used Available Use% Mounted on\n/dev/mtdblock7             320       220       100  69% /nvram\n# echo"
+                  }
+              ]
+}
