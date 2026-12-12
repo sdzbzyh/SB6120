@@ -141,6 +141,10 @@ powershell -ExecutionPolicy Bypass -File relay\runner.ps1
 powershell -ExecutionPolicy Bypass -File relay\runner.ps1 -Token ghp_xxx
 ```
 
+> **`runner.ps1` 必须是纯 ASCII。** Windows PowerShell 5.1 会把没有 BOM 的 UTF-8
+> 当成本地代码页（中文系统是 GBK）读，中文注释会变成乱码并把引号吃掉，整个脚本
+> 语法崩掉。所以这个文件里一句中文都没有 —— 中文说明只放在这份 README 里。
+>
 > 注意：`runner.ps1` 是在沙箱里写的，**没在真 PowerShell 上跑过**（这边没有 Windows）。
 > 第一次请务必先 `-DryRun`，报错把原文发我。
 
