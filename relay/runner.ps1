@@ -25,7 +25,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v8"
+$VERSION = "2026-12-09 v9"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -60,9 +60,25 @@ function Get-Listing($path) {
 # query string to bust it (GitHub ignores unknown query parameters on raw).
 $BUST = "?nocache=" + ([int64](Get-Date).Ticks).ToString()
 
-function Get-Raw($path) {
-    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/${path}${BUST}"
-    return (Invoke-WebRequest -Uri $uri -UseBasicParsing -Headers @{ "User-Agent" = "sb6120-relay" }).Content
+# Fetch one file. The contents API is authoritative and never cached, so it is
+# tried first; raw.githubusercontent.com is only a fallback (it sits behind a CDN
+# that ignores our cache-buster query and can serve a few-minutes-old index).
+$script:apiWarned = $false
+
+function Get-File($path) {
+    $hdr = @{ "User-Agent" = "sb6120-relay" }
+    try {
+        $uri = "https://api.github.com/repos/${Repo}/contents/${path}?ref=${Branch}&x=$BUST"
+        $r = Invoke-RestMethod -Uri $uri -Headers $hdr
+        if ($r.content) {
+            $b64 = ($r.content -replace "\s", "")
+            return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
+        }
+    } catch {
+        if (-not $script:apiWarned) { Say ("  [api] unavailable, falling back to raw: " + $_.Exception.Message); $script:apiWarned = $true }
+    }
+    $uri2 = "https://raw.githubusercontent.com/${Repo}/${Branch}/${path}${BUST}"
+    return (Invoke-WebRequest -Uri $uri2 -UseBasicParsing -Headers $hdr).Content
 }
 
 function Put-Result($name, $json) {
@@ -154,7 +170,7 @@ function Invoke-Step($step) {
 # from, so if the script runs at all, this works.)
 function Get-InboxList {
     try {
-        $raw = Get-Raw "relay/inbox/index.json"
+        $raw = Get-File "relay/inbox/index.json"
         $arr = @($raw | ConvertFrom-Json)
         if ($arr.Count -gt 0) { return @($arr) }
     } catch { Say ("  [raw] index.json failed: " + $_.Exception.Message) }
@@ -166,11 +182,7 @@ function Get-InboxList {
 }
 
 function Test-Done($id) {
-    $uri = "https://raw.githubusercontent.com/${Repo}/${Branch}/relay/out/${id}.json${BUST}"
-    try {
-        Invoke-WebRequest -Uri $uri -UseBasicParsing -Method Get -TimeoutSec 15 -Headers @{ "User-Agent" = "sb6120-relay" } | Out-Null
-        return $true
-    } catch { return $false }
+    try { $null = Get-File "relay/out/${id}.json"; return $true } catch { return $false }
 }
 
 # ---------------------------------------------------------------- main
@@ -204,7 +216,7 @@ $todo = @($names | Where-Object { -not $done.ContainsKey([IO.Path]::GetFileNameW
 if ($todo.Count -eq 0) { Say "nothing to do"; exit 0 }
 
 foreach ($name in $todo) {
-    $job = Get-Raw "relay/inbox/$name" | ConvertFrom-Json
+    $job = Get-File "relay/inbox/$name" | ConvertFrom-Json
     Say ""
     Say ("===== {0}  {1} =====" -f $job.id, $job.note)
     $i = 0
