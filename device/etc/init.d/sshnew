@@ -62,14 +62,29 @@ case "$1" in
       # → 生成失败 → dropbear 直接退出。又因为没开 `-E`，错误进了 syslog，而这台机器
       # 没有 syslogd，于是死得无声无息（日志里只剩下面那行 "started"）。
       # 现在：自己用 dropbearkey-new 生成到 /nvram，再用 -r 逐个显式指名，并开 -E。
+      # r44：镜像里**不再带** dropbearkey（372 KB，占槽位），密钥只在缺失时生成一次。
+      # 需要生成时，从 PC 把 firmware/tests/dropbearkey-armv6 传到 /var/tmp/dropbearkey 即可。
+      KEYGEN=/usr/bin/dropbearkey-new
+      [ -x "$KEYGEN" ] || KEYGEN=/var/tmp/dropbearkey
       for t in rsa ecdsa ed25519; do
           k="$KEYDIR/dropbear_${t}_host_key"
-          [ -f "$k" ] || /usr/bin/dropbearkey-new -t "$t" -f "$k" >> "$LOG" 2>&1
+          [ -f "$k" ] && continue
+          if [ -x "$KEYGEN" ]; then
+              "$KEYGEN" -t "$t" -f "$k" >> "$LOG" 2>&1
+          else
+              echo "== sshnew: 缺 $k，且没有密钥生成器（把 dropbearkey 传到 /var/tmp/dropbearkey 再来一次）" >> "$LOG"
+          fi
       done
-      if "$DROP" -p "$PORT" -P "$PIDF" -E \
-              -r "$KEYDIR/dropbear_rsa_host_key" \
-              -r "$KEYDIR/dropbear_ecdsa_host_key" \
-              -r "$KEYDIR/dropbear_ed25519_host_key" >> "$LOG" 2>&1; then
+      KR=""
+      for t in rsa ecdsa ed25519; do
+          k="$KEYDIR/dropbear_${t}_host_key"
+          [ -f "$k" ] && KR="$KR -r $k"
+      done
+      if [ -z "$KR" ]; then
+          echo "== sshnew: 一个主机密钥都没有，:$PORT 起不来（见上一行）" >> "$LOG"
+          exit 0
+      fi
+      if "$DROP" -p "$PORT" -P "$PIDF" -E $KR >> "$LOG" 2>&1; then
           echo "== sshnew: started on :$PORT, keys=$KEYDIR" >> "$LOG"
       else
           echo "== sshnew: FAILED to start（错误见上几行；主机密钥在 $KEYDIR）" >> "$LOG"

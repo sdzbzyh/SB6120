@@ -120,7 +120,8 @@ ln -sf ../etc/init.d/ethauto    "$RFS/sbin/ethauto"
 cp device/etc/init.d/telnetd    "$RFS/etc/init.d/telnetd"
 cp device/etc/init.d/ssh        "$RFS/etc/init.d/ssh"
 cp device/bin/dropbear          "$RFS/usr/sbin/dropbear-new"
-cp device/bin/dropbearkey       "$RFS/usr/bin/dropbearkey-new"
+# r44：不再装 dropbearkey-new（372 KB 占槽位）。需要生成主机密钥时，从 PC 传
+# firmware/tests/dropbearkey-armv6 到 /var/tmp/dropbearkey，/etc/init.d/sshnew 会自动用它。
 cp device/etc/init.d/sshnew     "$RFS/etc/init.d/sshnew"
 cp device/etc/init.d/ntp        "$RFS/etc/init.d/ntp"
 cp device/etc/httpd-www2.conf   "$RFS/etc/httpd-www2.conf"
@@ -233,7 +234,7 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh" \
           "$RFS/etc/init.d/bblinks" "$RFS/etc/init.d/dnsfix"
-chmod 755 "$RFS/usr/sbin/dropbear-new" "$RFS/usr/bin/dropbearkey-new" \
+chmod 755 "$RFS/usr/sbin/dropbear-new" \
           "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget" \
           "$RFS/usr/sbin/bbcheck"
 chmod 644 "$RFS/etc/httpd-www2.conf"
