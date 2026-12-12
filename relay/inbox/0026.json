@@ -1,0 +1,41 @@
+{
+  "id": "0026",
+  "note": "L1 prep take 3: symlink first, then one short probe per step",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "ln -sf /bin/busybox-musl /var/tmp/bb; ls -l /var/tmp/bb; echo LN-DONE",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb ls /; echo LS-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb cat /etc/passwd; echo CAT-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb wc -l /etc/passwd; /var/tmp/bb head -n 1 /etc/passwd; echo HW-DONE",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb awk 'BEGIN{print 1}'; echo AWK-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb sed -n 1p /etc/passwd; echo SED-RC-$?",
+      "timeout": 15
+    },
+    {
+      "via": "telnet",
+      "cmd": "/var/tmp/bb sort /etc/passwd; echo SORT-RC-$?",
+      "timeout": 15
+    }
+  ]
+}
