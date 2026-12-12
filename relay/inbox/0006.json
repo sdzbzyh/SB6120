@@ -1,0 +1,46 @@
+{
+  "id": "0006",
+  "note": "install boot hook (write files + syntax check only, NOT activated)",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "mkdir -p /nvram/0; ls -l /nvram/0",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/sb-net.sh <<'SBEOF'\n#!/bin/sh\n# /nvram/0/sb-net.sh -- put the fixed upstream address on lan0 at boot.\n# Only acts when /nvram/ethauto.static exists; delete that file to revert fully.\n#   sh /nvram/0/sb-net.sh once   -> do it once (for testing)\n#   sh /nvram/0/sb-net.sh        -> stay resident, re-check every 10s\nCFG=/nvram/ethauto.static\nLOG=/var/tmp/sb-net.log\nmkdir -p /var/tmp 2>/dev/null\n\nlog() { echo \"$(date) $*\" >> \"$LOG\" 2>/dev/null; }\n\nkill_dhcp() {\n    for d in /proc/[0-9]*; do\n        P=${d#/proc/}\n        case \"$(cat \"$d/comm\" 2>/dev/null)\" in\n            udhcpd) kill \"$P\" 2>/dev/null ;;\n            sh|ash|busybox)\n                case \"$(cat \"$d/cmdline\" 2>/dev/null | tr '\\0' ' ')\" in\n                    *init.d/ethauto*) kill \"$P\" 2>/dev/null ;;\n                esac ;;\n        esac\n    done\n}\n\napply() {\n    [ -r \"$CFG\" ] || return 1\n    IP=; MASK=; GW=\n    read IP MASK GW < \"$CFG\"\n    [ -z \"$IP\" ] && return 1\n    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do\n        [ -d /sys/class/net/lan0 ] && break\n        sleep 1\n    done\n    if /sbin/ifconfig lan0 2>/dev/null | grep -qa \"inet addr:$IP\"; then\n        return 0\n    fi\n    /sbin/ifconfig lan0 \"$IP\" netmask \"$MASK\" up 2>/dev/null\n    /sbin/ifconfig lan0:0 192.168.100.1 netmask 255.255.255.0 up 2>/dev/null\n    if [ -n \"$GW\" ]; then\n        /sbin/route del default 2>/dev/null\n        /sbin/route add default gw \"$GW\" 2>/dev/null\n    fi\n    log \"applied $IP/$MASK gw ${GW:-none}\"\n    return 0\n}\n\ncase \"$1\" in\n    once) kill_dhcp; apply; exit 0 ;;\nesac\n\n[ -r \"$CFG\" ] || exit 0\nsleep 40\nwhile :; do\n    kill_dhcp\n    apply\n    sleep 10\ndone\nSBEOF\necho WROTE-$?",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat > /nvram/0/sys_setup.sh <<'SBEOF'\n#!/bin/sh\n# /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n# Must replicate the original default block, otherwise the box falls back to\n# verbose kernel printing and IPv6 autoconfiguration.\necho 5 > /proc/sys/kernel/printk\necho 0 > /proc/sys/net/ipv6/conf/default/autoconf\necho 0 > /proc/sys/net/ipv6/conf/default/dad_transmits\necho 0 > /proc/sys/net/ipv6/conf/default/accept_ra\necho 0 > /proc/sys/net/ipv6/conf/default/accept_redirects\necho 0 > /proc/sys/net/ipv6/conf/default/router_solicitations\nif test -f /usr/sbin/iccctl; then\n    /usr/sbin/iccctl start\nfi\n# Ours: sb-net.sh does nothing unless /nvram/ethauto.static exists.\n# Run it as a separate process so a bug in it cannot hurt rcS.\nif test -r /nvram/0/sb-net.sh; then\n    /bin/sh /nvram/0/sb-net.sh &\nfi\nSBEOF\necho WROTE-$?",
+      "timeout": 25
+    },
+    {
+      "via": "telnet",
+      "cmd": "sh -n /nvram/0/sb-net.sh && echo SYNTAX-OK-1 || echo SYNTAX-BAD-1",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "sh -n /nvram/0/sys_setup.sh && echo SYNTAX-OK-2 || echo SYNTAX-BAD-2",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /nvram/0; echo ---; cat /nvram/0/sys_setup.sh",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "head -n 8 /nvram/0/sb-net.sh; echo ...; tail -n 5 /nvram/0/sb-net.sh",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "df /nvram",
+      "timeout": 10
+    }
+  ]
+}
