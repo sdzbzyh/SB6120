@@ -1,0 +1,85 @@
+{
+    "id":  "0001",
+    "note":  "基线快照（只读，不写 flash、不改 env）",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T13:45:04",
+    "steps":  [
+                  {
+                      "via":  "local",
+                      "cmd":  "ipconfig",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "Windows IP 配置\r\n\r\n\r\n以太网适配器 以太网:\r\n\r\n   媒体状态  . . . . . . . . . . . . : 媒体已断开连接\r\n   连接特定的 DNS 后缀 . . . . . . . : \r\n\r\n以太网适配器 PdaNet Broadband Connection:\r\n\r\n   媒体状态  . . . . . . . . . . . . : 媒体已断开连接\r\n   连接特定的 DNS 后缀 . . . . . . . : \r\n\r\n无线局域网适配器 本地连接* 13:\r\n\r\n   媒体状态  . . . . . . . . . . . . : 媒体已断开连接\r\n   连接特定的 DNS 后缀 . . . . . . . : \r\n\r\n无线局域网适配器 本地连接* 14:\r\n\r\n   媒体状态  . . . . . . . . . . . . : 媒体已断开连接\r\n   连接特定的 DNS 后缀 . . . . . . . : \r\n\r\n以太网适配器 ZeroTier One [af415e486fd852e6]:\r\n\r\n   连接特定的 DNS 后缀 . . . . . . . : \r\n   本地链接 IPv6 地址. . . . . . . . : fe80::c93c:cccd:a1f:5a66%4\r\n   IPv4 地址 . . . . . . . . . . . . : 192.168.192.142\r\n   子网掩码  . . . . . . . . . . . . : 255.255.255.0\r\n   默认网关. . . . . . . . . . . . . : 25.255.255.254\r\n\r\n无线局域网适配器 WLAN 4:\r\n\r\n   连接特定的 DNS 后缀 . . . . . . . : lan\r\n   IPv6 地址 . . . . . . . . . . . . : fd69:b7a1:23a3::34d\r\n   IPv6 地址 . . . . . . . . . . . . : fd69:b7a1:23a3:0:fee1:2c32:be6e:4bdd\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:148d:2193:630d:a38c\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:155b:9afe:3f59:d061\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:794d:9f91:42e2:f45b\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:8017:a666:6763:fff5\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:d480:e5ec:65e0:efa7\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:d554:e844:17c3:7979\r\n   临时 IPv6 地址. . . . . . . . . . : fd69:b7a1:23a3:0:e19f:ab1d:cdc4:351a\r\n   本地链接 IPv6 地址. . . . . . . . : fe80::5ab7:f6bf:9fad:5d7c%14\r\n   IPv4 地址 . . . . . . . . . . . . : 192.168.3.135\r\n   子网掩码  . . . . . . . . . . . . : 255.255.255.0\r\n   默认网关. . . . . . . . . . . . . : 192.168.3.1"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "uname -a; cat /proc/version; date",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# uname -a; cat /proc/version; date\nLinux DOCSIS 3.0 Cable Modem 2.6.18_pro500 #1 PREEMPT Thu Mar 6 15:15:09 IST 2014 armv6b\nLinux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma5 20090519) #1 PREEMPT Thu Mar 6 15:15:09 IST 2014\nThu Jan  1 00:30:37 UTC 1970\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /bin/sh /bin/ash /sbin/init /bin/busybox /bin/busybox-musl /usr/bin/wget",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# ls -l /bin/sh /bin/ash /sbin/init /bin/busybox /bin/busybox-musl /usr/bin/wget\nlrwxrwxrwx    1        17 /usr/bin/wget -\u003e /bin/busybox-musl\n-rwxr-xr-x    1    589396 /bin/busybox-musl\n-rwxr-xr-x    1    145648 /bin/busybox\nlrwxrwxrwx    1        14 /sbin/init -\u003e ../bin/busybox\nlrwxrwxrwx    1         7 /bin/ash -\u003e busybox\nlrwxrwxrwx    1         7 /bin/sh -\u003e busybox\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /etc/bb-takeover",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# cat /etc/bb-takeover\ncat: can\u0027t open \u0027/etc/bb-takeover\u0027: No such file or directory\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig -a",
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# ifconfig -a\nbr0       Link encap:Ethernet  HWaddr 00:50:F1:00:00:00  \n          UP BROADCAST RUNNING MULTICAST  MTU:1500  Metric:1\n          RX packets:3110 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:0 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:0 \n          RX bytes:774034 (755.8 KiB)  TX bytes:0 (0.0 B)\n\ncni0      Link encap:Ethernet  HWaddr 00:50:F1:80:00:00  \n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n          RX packets:0 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:0 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:1000 \n          RX bytes:0 (0.0 B)  TX bytes:0 (0.0 B)\n\neth0      Link encap:Ethernet  HWaddr 00:50:F1:10:00:01  \n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n          RX packets:3172 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:72 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:1000 \n          RX bytes:818843 (799.6 KiB)  TX bytes:17600 (17.1 KiB)\n          Base address:0xe000 \n\nlan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n          inet6 addr: fe80::222:10ff:fe42:7989/64 Scope:Link\n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n          RX packets:3163 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:99 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:1000 \n          RX bytes:817489 (798.3 KiB)  TX bytes:25660 (25.0 KiB)\n\nlan0:0    Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.100.1  Bcast:192.168.100.255  Mask:255.255.255.0\n          UP BROADCAST RUNNING PROMISC MULTICAST  MTU:1500  Metric:1\n\nlbr0      Link encap:Ethernet  HWaddr 00:50:F1:00:00:00  \n          UP BROADCAST RUNNING MULTICAST  MTU:1500  Metric:1\n          RX packets:73 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:3167 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:1000 \n          RX bytes:17572 (17.1 KiB)  TX bytes:818185 (799.0 KiB)\n\nlo        Link encap:Local Loopback  \n          inet addr:127.0.0.1  Mask:255.0.0.0\n          inet6 addr: ::1/128 Scope:Host\n          UP LOOPBACK RUNNING  MTU:16436  Metric:1\n          RX packets:0 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:0 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:0 \n          RX bytes:0 (0.0 B)  TX bytes:0 (0.0 B)\n\nsit0      Link encap:IPv6-in-IPv4  \n          NOARP  MTU:1480  Metric:1\n          RX packets:0 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:0 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:0 \n          RX bytes:0 (0.0 B)  TX bytes:0 (0.0 B)\n\nwan0      Link encap:Ethernet  HWaddr 00:22:10:39:EE:03  \n          BROADCAST PROMISC MULTICAST  MTU:1500  Metric:1\n          RX packets:0 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:0 errors:0 dropped:0 overruns:0 carrier:0\n          collisions:0 txqueuelen:1000 \n          RX bytes:0 (0.0 B)  TX bytes:0 (0.0 B)\n\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/net/tcp",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# cat /proc/net/tcp\n  sl  local_address rem_address   st tx_queue rx_queue tr tm-\u003ewhen retrnsmt   uid  timeout inode                                                     \n   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 2696 1 817f1040 300 0 0 2 -1                              \n   1: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 689 1 817f1580 300 0 0 2 -1                               \n   2: 00000000:0913 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 668 1 817f1ac0 300 0 0 2 -1                               \n   3: C0A803C8:0913 C0A80387:09D8 01 00000000:00000000 00:00000000 00000000     0        0 53669 3 80d6dac0 23 4 7 2 100                             \n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /nvram",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# ls -l /nvram\n----------    1         0 reboot_reason.txt\ndrwxr-xr-x    2         0 dropbear\n---x---r-x    1      2609 pcd_error_log.txt\ndrwxr-xr-x    2         0 6\ndrwxr-xr-x    2         0 3\ndrwxr-xr-x    5         0 1\ndrwxr-xr-x    2         0 0\n# echo"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.14\nepoch=1839\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=1839 ç§\nmem=30104 kB æ» / 1388 kB ç©ºé²\nip=192.168.100.1\nactimage=2\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=check\u0026slot=1",
+                      "rc":  0,
+                      "sec":  1.1,
+                      "out":  "partition=/dev/mtd3 size=3866624\nscript_bytes=7216\nmulti_bytes=3411792\nkernel=778052\nrootfs=2633728\ncrc_payload=0x2cf318e1 dcrc=0x2cf318e1\nrootfs_format=squashfs3-be-lzma\nstatus=valid\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=check\u0026slot=2",
+                      "rc":  0,
+                      "sec":  1.2,
+                      "out":  "partition=/dev/mtd4 size=3866624\nscript_bytes=7216\nmulti_bytes=3661648\nkernel=778052\nrootfs=2883584\ncrc_payload=0xe5c7fc76 dcrc=0xe5c7fc76\nrootfs_format=squashfs3-be-lzma\nstatus=valid\n"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "??\u0001??!??\u0001??\u0003\n\nBusyBox v1.15.2 (2014-03-06 15:17:09 IST) built-in shell (ash)\nEnter \u0027help\u0027 for a list of built-in commands.\n\n# \n# ps\n  PID USER       VSZ STAT COMMAND\n    1 root       520 S    init       \n    2 root         0 SW   [posix_cpu_timer]\n    3 root         0 SW   [softirq-high/0]\n    4 root         0 SW   [softirq-timer/0]\n    5 root         0 SW   [softirq-net-tx/]\n    6 root         0 SWN  [softirq-net-rx/]\n    7 root         0 SW   [softirq-block/0]\n    8 root         0 SW   [softirq-tasklet]\n    9 root         0 SW   [softirq-rcu/0]\n   10 root         0 SW\u003c  [desched/0]\n   11 root         0 SW\u003c  [events/0]\n   12 root         0 SW\u003c  [khelper]\n   13 root         0 SW\u003c  [kthread]\n   17 root         0 SW\u003c  [kblockd/0]\n   46 root         0 SW   [pdflush]\n   47 root         0 SW   [pdflush]\n   48 root         0 SW\u003c  [kswapd0]\n   49 root         0 SW\u003c  [aio/0]\n   74 root         0 SW\u003c  [IRQ 41]\n   77 root         0 SW   [mtdblockd]\n   81 root         0 SW\u003c  [ti_spi.0]\n  110 root         0 SW\u003c  [ti_codec_spi.0]\n  116 root         0 SW\u003c  [IRQ 29]\n  117 root         0 SW\u003c  [IRQ 24]\n  121 root         0 SW\u003c  [IRQ 8]\n  137 root         0 SWN  [jffs2_gcd_mtd7]\n  152 root       520 S    /bin/sh /etc/init.d/rcS \n  199 root       528 S    /bin/sh /etc/init.d/websrv watch \n  203 root       520 S    /bin/sh /etc/init.d/logcap \n  252 root       388 S    /sbin/utelnetd -p 2323 -l /bin/sh -d \n  290 root       688 S    /usr/sbin/dropbear -r /etc/rsa_key.priv -p 22 -P /var\n  296 root       688 S    /bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2 -\n  325 root      1120 S    /usr/sbin/pcd -f /etc/scripts/dsdk.pcd -v -t 20 -d -e\n  326 root       528 S    -/bin/sh \n  327 root       372 S    /usr/sbin/watchdog_rt -t 10 /dev/watchdog -n \n  328 root      1080 R N  /usr/sbin/logger --no-fork --output=/var/log/messages\n  329 root      9392 S    /usr/sbin/gptimer --timer-tick=50 \n  330 root      1172 S    /usr/sbin/gim \n  342 root      2248 S    /usr/sbin/cm_status \n  346 root         0 SW\u003c  [IRQ 37]\n  371 root     35544 S    /usr/sbin/hal_event_mbox \n  372 root     35552 S    /usr/sbin/hal_cmd_mbox \n  383 root     37160 S    /usr/sbin/mlx -d DOCINT -n 8 \n  384 root         0 SW\u003c  [IRQ 15]\n  385 root         0 SW\u003c  [IRQ 16]\n  386 root         0 SW\u003c  [IRQ 17]\n  387 root         0 SW\u003c  [IRQ 18]\n  388 root         0 SW\u003c  [IRQ 19]\n  389 root         0 SW\u003c  [IRQ 43]\n  390 root         0 SW\u003c  [IRQ 20]\n  392 root         0 SW\u003c  [IRQ 28]\n  393 root         0 SW\u003c  [IRQ 27]\n  394 root     36380 S    /usr/sbin/hal_tuner_mgr \n  448 root         0 SW\u003c  [IRQ 39]\n  449 root         0 SW\u003c  [IRQ 40]\n  489 root      4908 S    /usr/sbin/ledd -c -i 500 \n  490 root     38700 S    /usr/sbin/snmp_agent_cm -c /etc/agent_cm.cnf -n \n  491 root     36932 S    /usr/sbin/qos_dsx_sm \n  492 root     38688 S    /usr/sbin/dispatcher \n  493 root     37500 S    /usr/sbin/bpi_auth \n  497 root     38684 S    /usr/sbin/docsis_mac_driver \n  537 root     36512 S    /usr/sbin/bpi_tek \n  538 root      3556 S    /usr/sbin/bpi_sa_map \n  558 root     36668 S    /usr/sbin/downstream_manager 4 8 \n  559 root     36668 S    /usr/sbin/downstream_manager 3 7 \n  560 root     36668 S    /usr/sbin/downstream_manager 2 6 \n  561 root     36668 S    /usr/sbin/downstream_manager 1 5 \n  593 root     36356 S    /usr/sbin/upstream_manager 1 24 \n  594 root     36356 S    /usr/sbin/upstream_manager 2 25 \n  595 root     36356 S    /usr/sbin/upstream_manager 3 26 \n  596 root     36356 S    /usr/sbin/upstream_manager 4 27 \n  695 root      2196 S    /usr/sbin/eventmgr_cm \n  728 root     38756 S    /usr/sbin/docsis_mac_manager \n 1639 root     38360 S    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /\n 6464 root       512 S    sleep 60 \n 6499 root       512 S    sleep 30 \n 6513 root       512 S    sleep 5 \n 6514 root       520 S    /bin/sh \n 6515 root       520 R    ps \n# echo"
+                  }
+              ]
+}
