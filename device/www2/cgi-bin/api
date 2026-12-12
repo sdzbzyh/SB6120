@@ -13,5 +13,49 @@
 #   GET  /cgi-bin/api?cmd=check&slot=1|2      只读校验；也可 cmd=check&part=N
 #   GET  /cgi-bin/api?cmd=settime&t=<epoch>   设系统时间（没有 RTC）
 #
-# sbflash 自己会输出 Content-Type / Cache-Control 头，所以这里不要再 echo 任何东西。
+# r56 新增两条「不走 pty」的诊断通道 —— 串口/telnet 都不可用时也能拿到现场：
+#   GET  /cgi-bin/api?cmd=dmesg               内核环形缓冲最后 40 行
+#   GET  /cgi-bin/api?cmd=sh&b64=<base64>     把 base64 解出来的脚本交给 /bin/sh 跑
+#         例：printf 'echo hi; id' | base64 -w0  -> cmd=sh&b64=...
+#     只允许内网来源（和 /cgi-bin/sh 同样的判据），末尾一行 __RC=<退出码>。
+#
+# 这两条由本脚本自己处理，不经过 sbflash（那个是 ARM 静态二进制，改一次要重编）。
+# sbflash 自己会输出 Content-Type / Cache-Control 头，所以下面 exec 之前不要再 echo 任何东西。
+
+: "${QUERY_STRING:=}"
+
+case "$QUERY_STRING" in
+  cmd=dmesg*)
+    case "$REMOTE_ADDR" in
+        192.168.*|10.*|127.*|"") ;;
+        *) printf 'Content-Type: text/plain\n\n'; printf 'denied: remote address %s\n' "$REMOTE_ADDR"; exit 0 ;;
+    esac
+    printf 'Content-Type: text/plain; charset=utf-8\n\n'
+    dmesg 2>&1 | tail -40
+    exit 0
+    ;;
+  cmd=sh*)
+    case "$REMOTE_ADDR" in
+        192.168.*|10.*|127.*|"") ;;
+        *) printf 'Content-Type: text/plain\n\n'; printf 'denied: remote address %s\n' "$REMOTE_ADDR"; exit 0 ;;
+    esac
+    printf 'Content-Type: text/plain; charset=utf-8\n\n'
+    b=${QUERY_STRING#*b64=}
+    b=${b%%&*}
+    if [ -z "$b" ]; then
+        printf 'usage: cmd=sh&b64=<base64 script>\n'
+        exit 0
+    fi
+    printf '%s' "$b" | base64 -d > /var/tmp/cgi.$$ 2>/dev/null
+    if [ ! -s /var/tmp/cgi.$$ ]; then
+        printf 'base64 decode failed (%s bytes of input)\n' "${#b}"
+        rm -f /var/tmp/cgi.$$
+        exit 0
+    fi
+    { /bin/sh /var/tmp/cgi.$$ 2>&1; printf '__RC=%s\n' "$?"; } | tail -c 40000
+    rm -f /var/tmp/cgi.$$
+    exit 0
+    ;;
+esac
+
 exec /usr/sbin/sbflash www "$QUERY_STRING" "${REQUEST_METHOD:-GET}" "${CONTENT_LENGTH:-0}"

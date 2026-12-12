@@ -449,6 +449,33 @@ else:
     open(p, "wb").write(s)
     print("   rcS: 5 个挂载点改成显式 -t（不再吃 fstab）")
 
+# --- r56: /dev 里的"静态设备" ---------------------------------------------------
+# tmpfs 上的 /dev 只会有 udev 从 /sys 认得出来的节点。/dev/tty、/dev/zero、
+# /dev/full、/dev/random、/dev/urandom、/dev/ptmx 在 /sys 里没有对应条目，
+# udev 永远不会造。少了 /dev/tty 的后果 r55 真机已经看到：交互式 ash 打开它来
+# 建立作业控制，失败后会话立刻断掉 —— telnet 一进来打完横幅就 EOF，
+# relay 收到的全是空输出。dropbear 等库同样会 open("/dev/tty")。
+p = rfs + "/etc/init.d/rcS"
+s = open(p, "rb").read()
+if b"# r56: static device nodes" in s:
+    print("   rcS: static device nodes already present")
+else:
+    _old = b"mount -t devpts devpts /dev/pts\n"
+    if _old not in s:
+        raise SystemExit("r56: devpts mount line not found in rcS")
+    _new = (b"# r56: static device nodes (udev never creates these: no /sys entry)\n"
+            b"mknod /dev/tty     c 5 0 2>/dev/null\n"
+            b"mknod /dev/zero    c 1 5 2>/dev/null\n"
+            b"mknod /dev/full    c 1 7 2>/dev/null\n"
+            b"mknod /dev/random  c 1 8 2>/dev/null\n"
+            b"mknod /dev/urandom c 1 9 2>/dev/null\n"
+            b"mknod /dev/ptmx    c 5 2 2>/dev/null\n"
+            b"chmod 666 /dev/tty /dev/zero /dev/random /dev/urandom 2>/dev/null\n"
+            + _old)
+    s = s.replace(_old, _new, 1)
+    open(p, "wb").write(s)
+    print("   rcS: /dev 静态设备节点（tty/zero/full/random/urandom/ptmx）")
+
 p = rfs + "/etc/fstab"
 if os.path.exists(p):
     s = open(p, "rb").read()

@@ -1,0 +1,26 @@
+{
+  "id": "0033",
+  "note": "r56 验证：先刷 r56，再跑本批。全部走 HTTP（8080 /cgi-bin/api），不需要 telnet/pty",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=ZWNobyAiPT0gdXB0aW1lIjsgY2F0IC9wcm9jL3VwdGltZQplY2hvICI9PSBpbml0IjsgbHMgLWwgL3Byb2MvMS9leGU7IGhlYWQgLWMgOTAgL3Byb2MvMS9jbWRsaW5lOyBlY2hvCmVjaG8gIj09IGxpbmtzIjsgbHMgLWwgL3NiaW4vaW5pdCAvYmluL3NoIC9iaW4vYnVzeWJveAplY2hvICI9PSBkZXYiOyBscyAtbCAvZGV2L3R0eSAvZGV2L3plcm8gL2Rldi9wdG14IC9kZXYvY29uc29sZSAvZGV2L251bGwKZWNobyAiPT0gcHRzIjsgbHMgL2Rldi9wdHMgfCBoZWFkIC02CmVjaG8gIj09IHBzIjsgcHMgfCBoZWFkIC0yMgplY2hvICI9PSBwb3J0cyI7IG5ldHN0YXQgLWx0biAyPi9kZXYvbnVsbCB8IGhlYWQgLTE4CmVjaG8gIj09IG5ldCI7IGlmY29uZmlnIGxhbjAgMj4vZGV2L251bGwgfCBoZWFkIC01CmVjaG8gIj09IGJvb3Rsb2ciOyB0YWlsIC02IC9udnJhbS9ib290bG9nLnR4dCAyPi9kZXYvbnVsbAplY2hvICI9PSBib290bnVsbCI7IGNhdCAvdmFyL3RtcC9ib290LW51bGwgMj4vZGV2L251bGwKZWNobyAiPT0gZG1lc2ciOyBkbWVzZyB8IHRhaWwgLTEyCg==",
+      "timeout": 40
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=dmesg",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=L3Vzci9zYmluL2JiY2hlY2sgMj4mMSB8IHRhaWwgLTQwCg==",
+      "timeout": 120
+    }
+  ]
+}
