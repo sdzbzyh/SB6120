@@ -1,0 +1,46 @@
+{
+  "id": "0008",
+  "note": "reboot acceptance: static ip applied by hook, no rogue dhcp, services up",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime; date",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ifconfig lan0 | head -n 3; echo ---; ifconfig lan0:0",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ps | grep udhcpd; echo ---; ps | grep ethauto; echo ---; ps | grep sb-net; echo DONE",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /var/tmp/sb-net.log 2>&1",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /var/tmp/ethmode 2>&1; echo ---; cat /proc/net/route",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/net/tcp | head -n 6",
+      "timeout": 10
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /nvram/0 /nvram/ethauto.static; df /nvram",
+      "timeout": 10
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 10
+    }
+  ]
+}
