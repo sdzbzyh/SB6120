@@ -1,0 +1,57 @@
+{
+    "id":  "0028",
+    "note":  "L1: persistent /var/bb + PATH prefix, with /nvram/bboff kill switch",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:49:52",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat \u003e /nvram/0/bb-links.sh \u003c\u003c\u0027BBEOF\u0027\n#!/bin/sh\n# /nvram/0/bb-links.sh -- build /var/bb out of busybox-musl applets.\n# /var is ramfs, so this has to run on every boot.\n#\n# Only applets verified to RUN on this armv6b CPU belong here:\n#   ok : ls cat head tail wc sort md5sum base64 du df\n# Not here, on purpose:\n#   awk       -\u003e Illegal instruction on this CPU (proven on the box)\n#   tar       -\u003e \"unrecognized option: c\" (stripped build)\n#   ifconfig  -\u003e \"no support for status display\"\n#   grep sed find -\u003e they work, but factory scripts parse their output;\n#                    they move over only after this first batch has settled\n#   ps killall route sh mount -\u003e never: sb-net.sh / ethauto depend on them\nmkdir -p /var/bb 2\u003e/dev/null\nfor a in ls cat head tail wc sort md5sum base64 du df; do\n    ln -sf /bin/busybox-musl /var/bb/$a 2\u003e/dev/null\ndone\nexit 0\nBBEOF\nsh -n /nvram/0/bb-links.sh \u0026\u0026 echo LINKS-OK; wc -c /nvram/0/bb-links.sh",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# cat \u003e /nvram/0/bb-links.sh \u003c\u003c\u0027BBEOF\u0027\n\u003e #!/bin/sh\n\u003e # /nvram/0/bb-links.sh -- build /var/bb out of busybox-musl applets.\n\u003e # /var is ramfs, so this has to run on every boot.\n\u003e #\n\u003e # Only applets verified to RUN on this armv6b CPU belong here:\n\u003e #   ok : ls cat head tail wc sort md5sum base64 du df\n\u003e # Not here, on purpose:\n\u003e #   awk       -\u003e Illegal instruction on this CPU (proven on the box)\n\u003e #   tar       -\u003e \"unrecognized option: c\" (stripped build)\n\u003e #   ifconfig  -\u003e \"no support for status display\"\n\u003e #   grep sed find -\u003e they work, but factory scripts parse their output;\n\u003e #                    they move over only after this first batch has settled\n\u003e #   ps killall route sh mount -\u003e never: sb-net.sh / ethauto depend on them\n\u003e mkdir -p /var/bb 2\u003e/dev/null\n\u003e for a in ls cat head tail wc sort md5sum base64 du df; do\n\u003e     ln -sf /bin/busybox-musl /var/bb/$a 2\u003e/dev/null\n\u003e done\n\u003e exit 0\n\u003e BBEOF\n# sh -n /nvram/0/bb-links.sh \u0026\u0026 echo LINKS-OK; wc -c /nvram/0/bb-links.sh\nLINKS-OK\n824 /nvram/0/bb-links.sh\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/bin/sh /nvram/0/bb-links.sh; ls /var/bb; echo BUILT-$?",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "sed     find    cat     tail    sort    base64  df\ngrep    ls      head    wc      md5sum  du\nBUILT-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat \u003e /nvram/0/sys_setup.sh \u003c\u003c\u0027SBEOF\u0027\n#!/bin/sh\n# /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n# Must replicate the original default block, otherwise the box falls back to\n# verbose kernel printing and IPv6 autoconfiguration.\necho 5 \u003e /proc/sys/kernel/printk\necho 0 \u003e /proc/sys/net/ipv6/conf/default/autoconf\necho 0 \u003e /proc/sys/net/ipv6/conf/default/dad_transmits\necho 0 \u003e /proc/sys/net/ipv6/conf/default/accept_ra\necho 0 \u003e /proc/sys/net/ipv6/conf/default/accept_redirects\necho 0 \u003e /proc/sys/net/ipv6/conf/default/router_solicitations\nif test -f /usr/sbin/iccctl; then\n    /usr/sbin/iccctl start\nfi\n\n# DNS: /etc/resolv.conf is a symlink to /var/tmp/resolv.conf on ramfs.\necho \"nameserver 192.168.3.1\" \u003e /var/tmp/resolv.conf 2\u003e/dev/null\n\n# Fixed address on the home LAN; inert unless /nvram/ethauto.static exists.\nif test -r /nvram/0/sb-net.sh; then\n    /bin/sh /nvram/0/sb-net.sh \u0026\nfi\n\n# L1: busybox-musl applets in front of PATH.\n# Kill switch: touch /nvram/bboff and reboot -\u003e factory PATH comes back.\nif test -f /nvram/bboff; then\n    rm -rf /var/bb 2\u003e/dev/null\nelif test -r /nvram/0/bb-links.sh; then\n    /bin/sh /nvram/0/bb-links.sh\n    PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin\n    export PATH\nfi\n\n# Keep the DOCSIS downstream scan halted: scanstop only fires once at boot and\n# the DSDK starts a fresh sweep later. scan 0 is safe to repeat (ref stays 21).\nif test -x /usr/sbin/cli; then\n    (\n        sleep 40\n        while :; do\n            { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli \u003e/dev/null 2\u003e\u00261\n            echo \"$(date) keep-halt\" \u003e\u003e /var/log/scanstop.log 2\u003e/dev/null\n            sleep 60\n        done\n    ) \u003e/dev/null 2\u003e\u00261 \u0026\nfi\nSBEOF\nsh -n /nvram/0/sys_setup.sh \u0026\u0026 echo SETUP-OK; wc -c /nvram/0/sys_setup.sh",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "# cat \u003e /nvram/0/sys_setup.sh \u003c\u003c\u0027SBEOF\u0027\n\u003e #!/bin/sh\n\u003e # /nvram/0/sys_setup.sh -- sourced by /etc/init.d/rcS (line 68-71).\n\u003e # Must replicate the original default block, otherwise the box falls back to\n\u003e # verbose kernel printing and IPv6 autoconfiguration.\n\u003e echo 5 \u003e /proc/sys/kernel/printk\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/autoconf\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/dad_transmits\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/accept_ra\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/accept_redirects\n\u003e echo 0 \u003e /proc/sys/net/ipv6/conf/default/router_solicitations\n\u003e if test -f /usr/sbin/iccctl; then\n\u003e     /usr/sbin/iccctl start\n\u003e fi\n\u003e \n\u003e # DNS: /etc/resolv.conf is a symlink to /var/tmp/resolv.conf on ramfs.\n\u003e echo \"nameserver 192.168.3.1\" \u003e /var/tmp/resolv.conf 2\u003e/dev/null\n\u003e \n\u003e # Fixed address on the home LAN; inert unless /nvram/ethauto.static exists.\n\u003e if test -r /nvram/0/sb-net.sh; then\n\u003e     /bin/sh /nvram/0/sb-net.sh \u0026\n\u003e fi\n\u003e \n\u003e # L1: busybox-musl applets in front of PATH.\n\u003e # Kill switch: touch /nvram/bboff and reboot -\u003e factory PATH comes back.\n\u003e if test -f /nvram/bboff; then\n\u003e     rm -rf /var/bb 2\u003e/dev/null\n\u003e elif test -r /nvram/0/bb-links.sh; then\n\u003e     /bin/sh /nvram/0/bb-links.sh\n\u003e     PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin\n\u003e     export PATH\n\u003e fi\n\u003e \n\u003e # Keep the DOCSIS downstream scan halted: scanstop only fires once at boot and\n\u003e # the DSDK starts a fresh sweep later. scan 0 is safe to repeat (ref stays 21)\n.\n\u003e if test -x /usr/sbin/cli; then\n\u003e     (\n\u003e         sleep 40\n\u003e         while :; do\n\u003e             { echo docsis; echo scan 0; echo quit; } | /usr/sbin/cli \u003e/dev/nul\nl 2\u003e\u00261\n\u003e             echo \"$(date) keep-halt\" \u003e\u003e /var/log/scanstop.log 2\u003e/dev/null\n\u003e             sleep 60\n\u003e         done\n\u003e     ) \u003e/dev/null 2\u003e\u00261 \u0026\n\u003e fi\n\u003e SBEOF\n# sh -n /nvram/0/sys_setup.sh \u0026\u0026 echo SETUP-OK; wc -c /nvram/0/sys_setup.sh\nSETUP-OK\n1641 /nvram/0/sys_setup.sh\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "export PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin; which ls; which ps; which ifconfig; ls / | head -n 3; echo PATH-TEST-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# export PATH=/var/bb:/bin:/sbin:/usr/bin:/usr/sbin; which ls; which ps; which i\nfconfig; ls / | head -n 3; echo PATH-TEST-DONE\n/var/bb/ls\n/bin/ps\n/sbin/ifconfig\nwww2\nwww\nvar.tar\nPATH-TEST-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | head -n 3; echo PS-TEST-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "PID USER       VSZ STAT COMMAND\n    1 root       520 S    init       \n    2 root         0 SW   [posix_cpu_timer]\nPS-TEST-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/bin/sh /nvram/0/sb-net.sh once; echo SBNET-RC-$?",
+                      "rc":  0,
+                      "sec":  1.4,
+                      "out":  "SBNET-RC-0\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free; df -k /nvram",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        28572         1532            0         1208\n Swap:            0            0            0\nTotal:        30104        28572         1532\nFilesystem           1024-blocks    Used Available Use% Mounted on\n/dev/mtdblock7             320       252        68  79% /nvram\n# echo"
+                  }
+              ]
+}
