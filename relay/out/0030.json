@@ -1,0 +1,43 @@
+{
+    "id":  "0030",
+    "note":  "reboot acceptance #4: L1 (PATH prefix) survives, control layer untouched",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:53:05",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/uptime; echo ---; echo $PATH; echo ---; which ls; which ps; which ifconfig",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# cat /proc/uptime; echo ---; echo $PATH; echo ---; which ls; which ps; which if\nconfig\n48.37 23.24\n---\n/var/bb:/bin:/sbin:/usr/bin:/usr/sbin\n---\n/var/bb/ls\n/bin/ps\n/sbin/ifconfig\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls /var/bb; echo ---; cat /etc/passwd",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "ls      cat     head    tail    wc      sort    md5sum  base64  du      df\n---\nroot:x:0:0:root:/:/bin/sh\ncm:x:0:0:root:/:/bin/sh\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ifconfig lan0 | head -n 2; echo ---; ps | grep -v grep | grep -e sb-net -e ethauto -e udhcpd; echo PS-DONE",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "# ifconfig lan0 | head -n 2; echo ---; ps | grep -v grep | grep -e sb-net -e eth\nauto -e udhcpd; echo PS-DONE\nlan0      Link encap:Ethernet  HWaddr 00:22:10:42:79:89  \n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n---\n  139 root       524 S    /bin/sh /nvram/0/sb-net.sh \nPS-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "grep -c keep-halt /var/log/scanstop.log; ls -l /var/log/messages; free",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "1\n-rw-rw-rw-    1     54088 /var/log/messages\n              total         used         free       shared      buffers\n  Mem:        30104        28812         1292            0         1252\n Swap:            0            0            0\nTotal:        30104        28812         1292\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "/bin/sh /nvram/0/sb-net.sh once; echo SBNET-RC-$?; df -k /nvram",
+                      "rc":  0,
+                      "sec":  1.5,
+                      "out":  "SBNET-RC-0\nFilesystem           1024-blocks    Used Available Use% Mounted on\n/dev/mtdblock7             320       252        68  79% /nvram\n# echo"
+                  }
+              ]
+}
