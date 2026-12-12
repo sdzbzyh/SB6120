@@ -1,0 +1,29 @@
+{
+    "id":  "0024",
+    "note":  "L1 prep: run each busybox-musl applet with real args (no --help: those read stdin and hang)",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-12T16:44:20",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "o=$(timeout 5 /bin/busybox-musl ls / 2\u003e\u00261 | head -n 1); echo \"ls =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl cat /etc/hostname 2\u003e\u00261 | head -n 1); echo \"cat =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl head -n 1 /etc/passwd 2\u003e\u00261 | head -n 1); echo \"head =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl tail -n 1 /etc/passwd 2\u003e\u00261 | head -n 1); echo \"tail =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl wc -l /etc/passwd 2\u003e\u00261 | head -n 1); echo \"wc =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl sort /etc/passwd 2\u003e\u00261 | head -n 1); echo \"sort =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl md5sum /etc/passwd 2\u003e\u00261 | head -n 1); echo \"md5sum =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl base64 /etc/passwd 2\u003e\u00261 | head -n 1); echo \"base64 =\u003e [$o]\"; echo PAIRS1-DONE",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "# o=$(timeout 5 /bin/busybox-musl ls / 2\u003e\u00261 | head -n 1); echo \"ls =\u003e [$o]\"; o=$\n(timeout 5 /bin/busybox-musl cat /etc/hostname 2\u003e\u00261 | head -n 1); echo \"cat =\u003e [\n$o]\"; o=$(timeout 5 /bin/busybox-musl head -n 1 /etc/passwd 2\u003e\u00261 | head -n 1); e\ncho \"head =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl tail -n 1 /etc/passwd 2\u003e\u00261 |\n head -n 1); echo \"tail =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl wc -l /etc/pas\nswd 2\u003e\u00261 | head -n 1); echo \"wc =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl sort /\netc/passwd 2\u003e\u00261 | head -n 1); echo \"sort =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-mu\nsl md5sum /etc/passwd 2\u003e\u00261 | head -n 1); echo \"md5sum =\u003e [$o]\"; o=$(timeout 5 /b\nin/busybox-musl base64 /etc/passwd 2\u003e\u00261 | head -n 1); echo \"base64 =\u003e [$o]\"; ech\no PAIRS1-DONE\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "o=$(timeout 5 /bin/busybox-musl sed -e s/a/b/ /etc/hostname 2\u003e\u00261 | head -n 1); echo \"sed =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl grep -c root /etc/passwd 2\u003e\u00261 | head -n 1); echo \"grep =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl awk \u0027BEGIN{print \"AWK-OK\"}\u0027 2\u003e\u00261 | head -n 1); echo \"awk =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl find /etc -name hostname 2\u003e\u00261 | head -n 1); echo \"find =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl du -sk /etc 2\u003e\u00261 | head -n 1); echo \"du =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl df -k / 2\u003e\u00261 | head -n 1); echo \"df =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl ifconfig lan0 2\u003e\u00261 | head -n 1); echo \"ifconfig =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl tar -cf /dev/null /etc/hostname 2\u003e\u00261 | head -n 1); echo \"tar =\u003e [$o]\"; echo PAIRS2-DONE",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "# o=$(timeout 5 /bin/busybox-musl sed -e s/a/b/ /etc/hostname 2\u003e\u00261 | head -n 1);\n echo \"sed =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl grep -c root /etc/passwd 2\u003e\n\u00261 | head -n 1); echo \"grep =\u003e [$o]\"; o=$(timeout 5 /bin/busybox-musl awk \u0027BEGIN\n{print \"AWK-OK\"}\u0027 2\u003e\u00261 | head -n 1); echo \"awk =\u003e [$o]\"; o=$(timeout 5 /bin/busy\nbox-musl find /etc -name hostname 2\u003e\u00261 | head -n 1); echo \"find =\u003e [$o]\"; o=$(ti\nmeout 5 /bin/busybox-musl du -sk /etc 2\u003e\u00261 | head -n 1); echo \"du =\u003e [$o]\"; o=$(\ntimeout 5 /bin/busybox-musl df -k / 2\u003e\u00261 | head -n 1); echo \"df =\u003e [$o]\"; o=$(ti\nmeout 5 /bin/busybox-musl ifconfig lan0 2\u003e\u00261 | head -n 1); echo \"ifconfig =\u003e [$o\n]\"; o=$(timeout 5 /bin/busybox-musl tar -cf /dev/null /etc/hostname 2\u003e\u00261 | head \n-n 1); echo \"tar =\u003e [$o]\"; echo PAIRS2-DONE\nsed =\u003e [sed: /etc/hostname: No such file or directory]\ngrep =\u003e [2]\nIllegal instruction\nawk =\u003e []\nfind =\u003e []\ndu =\u003e [246      /etc]\ndf =\u003e [Filesystem           1024-blocks    Used Available Use% Mounted on]\nifconfig =\u003e [ifconfig: no support for status display]\ntar =\u003e [tar: unrecognized option: c]\nPAIRS2-DONE\n# echo"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "free",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "total         used         free       shared      buffers\n  Mem:        30104        28944         1160            0         1208\n Swap:            0            0            0\nTotal:        30104        28944         1160\n# echo"
+                  }
+              ]
+}
