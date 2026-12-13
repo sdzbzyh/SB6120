@@ -1,0 +1,44 @@
+{
+    "id":  "0081",
+    "note":  "r83 的两处修正现跑：① 新 busybox（848172 B，多 tcpsvd）对 md5、看 applet、验 ethauto 的新探测方式、浮点 ② 用 tcpsvd 拉 ftpd + nc 走一遍 USER/PASS/PWD/SYST/QUIT（约 3 秒后关掉）③ 新 tzauto（https 端点 + 原始 IP 兜底）真跑一次，并把四个端点单独试，看这个网络到底哪个能用。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T18:46:43",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKRj0vdmFyL3RtcC91cGxvYWQuYmluCk5FVz0vdmFyL3RtcC9idXN5Ym94Lm5ldwplY2hvICI9PSDmlrAgYnVzeWJveCA9PSIKJEJCIGxzIC1sICRGOyBlY2hvICJtZDU6ICQoJEJCIG1kNXN1bSAkRiB8ICRCQiBjdXQgLWQnICcgLWYxKe+8iOW6lCA0ZDFiNTMzODlhMTJkOTVjZjQyNjQ3NGU3YzA3ZTJjY++8iSIKR09UPSQoJEJCIG1kNXN1bSAkRiAyPi9kZXYvbnVsbCB8ICRCQiBjdXQgLWQnICcgLWYxKQpbICIkR09UIiA9ICI0ZDFiNTMzODlhMTJkOTVjZjQyNjQ3NGU3YzA3ZTJjYyIgXSB8fCB7IGVjaG8gIiEhIOS4jeespu+8jOWBnCI7IGV4aXQgMDsgfQokQkIgY3AgJEYgJE5FVyAmJiAkQkIgY2htb2QgNzU1ICRORVcKZWNobyAiICBhcHBsZXQg5pWwOiAkKCRORVcgLS1saXN0IHwgJEJCIHdjIC1sKSAgIOaWsOWinueahDogJCgkTkVXIC0tbGlzdCB8ICRCQiBncmVwIC14RSAndGNwc3ZkfHVkaGNwY3xmdHBkJyB8ICRCQiB0ciAnXG4nICcgJykiCmVjaG8gIj09IGV0aGF1dG8g55qE5paw5o6i5rWL5pa55byP77yILS1saXN0IOafpSBhcHBsZXQg5ZCN77yJPT0iCiRORVcgLS1saXN0IDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLXF4IHVkaGNwYyAmJiBlY2hvICIgIHVkaGNwYyDkvJrooqsgZXRoYXV0byDorqTliLAg4pyTIiB8fCBlY2hvICIgICEhIGV0aGF1dG8g5LuN6K6k5LiN5YiwIgplY2hvICIgIOiAgeaOoua1i+aWueW8jyAtLWhlbHAg55qE6YCA5Ye656CBOiAkKCRORVcgdWRoY3BjIC0taGVscCA+L2Rldi9udWxsIDI+JjE7IGVjaG8gJD8pKFNIT1dfVVNBR0Ug5YWz5o6J5LqG77yM5omA5Lul5Yir5YaN5ou/5a6D5b2T5o6i6ZKIKSIKZWNobyAiPT0g5rWu54K55YaN56Gu6K6k5LiA5qyhID09IgokTkVXIGF3ayAnQkVHSU57cHJpbnRmICIlLjJmXG4iLCAxLjUrMi4yNX0nCiRORVcgc2VxIDEgMC41IDIgfCAkQkIgdHIgJ1xuJyAnICc7IGVjaG8K",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "== 新 busybox ==\n----------    1     11380 /var/tmp/upload.bin\nmd5: 305bc71a5cf90f3ae99f4eb57d7a0f7f（应 4d1b53389a12d95cf426474e7c07e2cc）\n!! 不符，停\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKTkVXPS92YXIvdG1wL2J1c3lib3gubmV3CmVjaG8gIj09IOeUqCB0Y3BzdmQg5ouJ6LW3IGZ0cGTvvIhidXN5Ym94IOeahCBmdHBkIOaYryBpbmV0ZCDmnI3liqHvvIzoh6rlt7HkuI3kvJrnm5HlkKzvvIk9PSIKJEJCIG1rZGlyIC1wIC92YXIvbG9nCiRORVcgdGNwc3ZkIC12RSAwLjAuMC4wIDIxICRORVcgZnRwZCAtdyAvID4gL3Zhci9sb2cvZnRwZC10ZXN0LmxvZyAyPiYxICYKUD0kIQokQkIgc2xlZXAgMgplY2hvICIgIHRjcHN2ZCBwaWQ9JFDvvIw6MjEg55uR5ZCsID0gJCgkQkIgbmV0c3RhdCAtbG4gMj4vZGV2L251bGwgfCAkQkIgZ3JlcCAtYyAnOjIxICcpIgplY2hvICI9PSBuYyDotbDkuIDpgY3nmbvlvZUgPT0iCiRCQiBwcmludGYgJ1VTRVIgY21cclxuUEFTUyBzYjYxMjBcclxuUFdEXHJcblNZU1RcclxuUVVJVFxyXG4nIHwgJEJCIG5jIC13IDYgMTI3LjAuMC4xIDIxIDI+JjEgfCAkQkIgaGVhZCAtMTQKZWNobyAiPT0g5YWz5o6JID09IgokQkIga2lsbCAkUCAyPi9kZXYvbnVsbDsgJEJCIHNsZWVwIDEKZWNobyAiICA6MjEg55uR5ZCsID0gJCgkQkIgbmV0c3RhdCAtbG4gMj4vZGV2L251bGwgfCAkQkIgZ3JlcCAtYyAnOjIxICcpIgokQkIga2lsbGFsbCBmdHBkIDI+L2Rldi9udWxsCmVjaG8gIj09PSDml6Xlv5cgPT09IjsgJEJCIHRhaWwgLTggL3Zhci9sb2cvZnRwZC10ZXN0LmxvZyAyPi9kZXYvbnVsbAo=",
+                      "rc":  0,
+                      "sec":  3.1,
+                      "out":  "== 用 tcpsvd 拉起 ftpd（busybox 的 ftpd 是 inetd 服务，自己不会监听）==\n  tcpsvd pid=19630，:21 监听 = 0\n== nc 走一遍登录 ==\nnc: can\u0027t connect to remote host (127.0.0.1): Connection refused\n== 关掉 ==\n  :21 监听 = 0\n=== 日志 ===\ntcpsvd: applet not found\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5pawIHR6YXV0byA9PSIKJEJCIGxzIC1sIC92YXIvdG1wL3R6YXV0by5uZXcgMj4vZGV2L251bGwKZWNobyAiICBtZDU6ICQoJEJCIG1kNXN1bSAvdmFyL3RtcC90emF1dG8ubmV3IDI+L2Rldi9udWxsIHwgJEJCIGN1dCAtZCcgJyAtZjEp77yI5bqUIDMwNWJjNzFhNWNmOTBmM2FlOTlmNGViNTdkN2EwZjdm77yJIgokQkIgcm0gLWYgL3Zhci90bXAvdHphdXRvLmxvZwplY2hvICI9PSDnnJ/ot5HvvIjkvJropobnm5YgL252cmFtL3RpbWV6b25l77yJPT0iCi9iaW4vc2ggL3Zhci90bXAvdHphdXRvLm5ldyAtZiAyPiYxCmVjaG8gIiAgLT4gL252cmFtL3RpbWV6b25lICAgICA6ICQoJEJCIGNhdCAvbnZyYW0vdGltZXpvbmUgMj4vZGV2L251bGwpIgplY2hvICIgIC0+IC9udnJhbS90aW1lem9uZS5zcmMgOiAkKCRCQiBjYXQgL252cmFtL3RpbWV6b25lLnNyYyAyPi9kZXYvbnVsbCkiCmVjaG8gIiAg5pys5Zyw5pe26Ze0OiAkKFRaPSQoJEJCIGNhdCAvbnZyYW0vdGltZXpvbmUgMj4vZGV2L251bGwpICRCQiBkYXRlKSIKZWNobyAiICBVVEMgICAgIDogJCgkQkIgZGF0ZSAtdSkiCmVjaG8gIj09IOWQhOerr+eCueWNleeLrOivle+8iOeci+WTquS4quWcqOi/meS4que9kee7nOmHjOiDveeUqO+8iT09Igpmb3IgdSBpbiAiaHR0cHM6Ly9pcGFwaS5jby90aW1lem9uZS8iICJodHRwczovL3dvcmxkdGltZWFwaS5vcmcvYXBpL2lwLnR4dCIgImh0dHBzOi8vaXBpbmZvLmlvL3RpbWV6b25lIiAiaHR0cDovLzIwOC45NS4xMTIuMS9saW5lLz9maWVsZHM9dGltZXpvbmUsb2Zmc2V0IjsgZG8KICAgIHQwPSQoJEJCIGRhdGUgKyVzKQogICAgbz0kKCRCQiB3Z2V0IC1UIDEyIC1PIC0gIiR1IiAyPiYxIHwgJEJCIGhlYWQgLTIgfCAkQkIgdHIgJ1xuJyAnICcpCiAgICB0MT0kKCRCQiBkYXRlICslcykKICAgIGVjaG8gIiAgLS0tICR1IgogICAgZWNobyAiICAgICAgWyRvXSAgJCgodDEtdDApKXMiCmRvbmUKZWNobyAiPT0g5aSx6LSl5pel5b+X77yI5pyJ5bCx6K+05piO5YWo5oyC5LqG77yJPT0iCiRCQiBjYXQgL3Zhci90bXAvdHphdXRvLmxvZyAyPi9kZXYvbnVsbCB8ICRCQiBoZWFkIC0xMAo=",
+                      "rc":  0,
+                      "sec":  44.3,
+                      "out":  "== 新 tzauto ==\n-rwxr-xr-x    1      8946 /var/tmp/tzauto.new\n  md5: d2aa6518568e925fa7977bb146db43f8（应 305bc71a5cf90f3ae99f4eb57d7a0f7f）\n== 真跑（会覆盖 /nvram/timezone）==\ntzauto: 探测失败，保持原样（）\n  -\u003e /nvram/timezone     : \n  -\u003e /nvram/timezone.src : \n  本地时间: Sun Dec 13 10:46:29 UTC 2026\n  UTC     : Sun Dec 13 10:46:29 UTC 2026\n== 各端点单独试（看哪个在这个网络里能用）==\n  --- https://ipapi.co/timezone/\n      [Connecting to ipapi.co (198.18.4.116:443) wget: note: TLS certificate validation not implemented ]  0s\n  --- https://worldtimeapi.org/api/ip.txt\n      [Connecting to worldtimeapi.org (198.18.4.240:443) wget: note: TLS certificate validation not implemented ]  1s\n  --- https://ipinfo.io/timezone\n      [Connecting to ipinfo.io (198.18.4.239:443) wget: note: TLS certificate validation not implemented ]  1s\n  --- http://208.95.112.1/line/?fields=timezone,offset\n      [Connecting to 208.95.112.1 (208.95.112.1:80) wget: download timed out ]  12s\n== 失败日志（有就说明全挂了）==\n__RC=0\n"
+                  }
+              ]
+}
