@@ -225,7 +225,7 @@ case "$1" in
           { echo "nameserver $router"; echo "nameserver 223.5.5.5"; echo "nameserver 8.8.8.8"; } > /var/tmp/resolv.conf 2>/dev/null
       fi
       echo "$ip" > /nvram/ethauto.last 2>/dev/null
-      $PING -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
+      $PING -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
       : > /var/tmp/net.owned 2>/dev/null
       : > /var/tmp/net.had_upstream 2>/dev/null
       # 对端网段不是 192.168.100.x 时，额外挂一个别名地址，
@@ -499,7 +499,14 @@ pick_gw() {   # $1 = 网段基址  $2 = 首选邻居 IP（可空）
 # 但几乎所有家用路由器的"已连接设备/在线客户端"列表读的是 **ARP 表**。
 # 所以拿到地址后广播一次、再 ping 一次网关，路由器和交换机立刻就有我们的条目。
 announce() {   # $1 = 网关（可空）
-    $PING -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
+    # r71：busybox 的 ping 没有 -b（FANCY_PING 也不提供），它自己 setsockopt(SO_BROADCAST)，
+    # 所以直接 ping 255.255.255.255 就够；另外再 ping 一次本网段的 .255，
+    # 有些家用路由器只对"子网广播"应答/记 ARP。
+    $PING -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
+    B=$(cur_ip)
+    case "$B" in
+        *.*.*.*) $PING -c 1 -W 1 "${B%.*}.255" >/dev/null 2>&1 ;;
+    esac
     [ -n "$1" ] && $PING -c 1 -W 1 "$1" >/dev/null 2>&1
     return 0
 }
@@ -534,7 +541,7 @@ free_ip_in() {
 # 让它们把 ARP 条目灌进来 —— 这是我们判断"线上有没有别的网络管理者"的关键证据。
 # 广播 ping 失败也没关系（不是所有内核/工具都允许），只是少一次加速。
 wake_arp() {
-    $PING -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1 || $PING -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
+    $PING -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
     G=$(route -n 2>/dev/null | while read d g m f rest; do case "$d" in 0.0.0.0) echo "$g"; break ;; esac; done | head -n 1)
     [ -n "$G" ] && $PING -c 1 -W 1 "$G" >/dev/null 2>&1
     if [ -r /nvram/ethauto.static ]; then
@@ -864,7 +871,14 @@ case "$1" in
           echo "dhcp=没有 DHCP 进程"
       fi
       if [ -n "$IP" ] && [ "$IP" != "$MYIP" ]; then
-          echo "判定：客户端模式（地址 $IP 是**对端分配的**）"
+          # r71：follow / staticup 的地址也是"不是 192.168.100.1"，但它们是自己挑的、
+          # 不是租约。以前一律说"对端分配"，在 0064 里就误导过一次。
+          case "$(cat "$STATE" 2>/dev/null)" in
+            *mode=client*) echo "判定：客户端模式（$IP 是对端 DHCP 分配的）" ;;
+            *mode=follow*) echo "判定：跟随上游模式（$IP 是自己挑的空闲地址，网关不是 DHCP 给的）" ;;
+            *mode=staticup*) echo "判定：固定上游模式（$IP 来自 /nvram/ethauto.static）" ;;
+            *) echo "判定：有地址 $IP（角色未定，看 state_file）" ;;
+          esac
       elif [ -n "$IP" ]; then
           echo "判定：服务器/静态模式（地址是自己的 $MYIP）"
       else
