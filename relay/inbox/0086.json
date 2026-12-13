@@ -1,0 +1,12 @@
+{
+  "id": "0086",
+  "note": "补 0085 两处截断：① httpd 环境变量里现在有没有 TZ（0085 第 3 步带着 TZ 重启过）② CGI 里 date / date -u 的全文。顺带确认 /nvram/timezone 没被 tzauto 那次弄丢，以及现役 r84 的首页字节数（r85 的列宽改动还没上机，这里做个对照基线）。只读。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gMS4gaHR0cGQg546w5Zyo55qEIGVudiDph4zmnInmsqHmnIkgVFrvvIgwMDg1IOesrCAzIOatpeW4puedgCBUWj1IS1QtOCDph43lkK/ov4flroPvvIk9PSIKZm9yIGQgaW4gL3Byb2MvWzAtOV0qOyBkbwogICAgY2FzZSAiJCgkQkIgdHIgJ1wwJyAnICcgPCAiJGQvY21kbGluZSIgMj4vZGV2L251bGwpIiBpbgogICAgICAgICoiaHR0cGQgLWYgLXAgMC4wLjAuMDo4MCIqKQogICAgICAgICAgICBwPSR7ZCMvcHJvYy99CiAgICAgICAgICAgIGVjaG8gIiAgcGlkPSRwIgogICAgICAgICAgICAkQkIgdHIgJ1wwJyAnXG4nIDwgIiRkL2Vudmlyb24iIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLUUgJ15UWj0nIHx8IGVjaG8gIiAgICjml6AgVFopIgogICAgICAgICAgICA7OwogICAgZXNhYwpkb25lCmVjaG8KZWNobyAiPT0gMi4gQ0dJIOmHjCBkYXRlIOWFqOaWh++8iOS4jeaJkyB0YWls77yM5LiK5Zue5bCx5pivIHRhaWwg5oqK6Ieq5bex6aqX5LqG77yJPT0iCmVjaG8gIi0tLSBjPWRhdGUiCiRCQiB3Z2V0IC1xTy0gJ2h0dHA6Ly8xMjcuMC4wLjEvY2dpLWJpbi9zaD9jPWRhdGUnIDI+JjEKZWNobyAiLS0tIGM9ZGF0ZSAtdSIKJEJCIHdnZXQgLXFPLSAnaHR0cDovLzEyNy4wLjAuMS9jZ2ktYmluL3NoP2M9ZGF0ZSUyMC11JyAyPiYxCmVjaG8KZWNobyAiPT0gMy4g5YaN5qyh56Gu6K6kIC9udnJhbS90aW1lem9uZSDov5jlnKjvvIgwMDg1IOeahCBjbWQ9dHphdXRvIOaJk+i/h+WQju+8iT09IgokQkIgbHMgLWwgL252cmFtL3RpbWV6b25lIC9udnJhbS90aW1lem9uZS5zcmMgMj4mMQokQkIgY2F0IC9udnJhbS90aW1lem9uZSAyPi9kZXYvbnVsbDsgZWNobwplY2hvCmVjaG8gIj09IDQuIOmmlumhteWtl+iKguaVsOS4juOAjOWOn+eUn+WKn+iDveOAjeihqOaJgOWcqOauteiQve+8iOeOsOW9uSByODTvvIzov5jmsqHliLcgcjg177yJPT0iCiRCQiB3Z2V0IC1xTy0gJ2h0dHA6Ly8xMjcuMC4wLjEvJyAyPi9kZXYvbnVsbCB8ICRCQiB3YyAtYwokQkIgZ3JlcCAtYyAnaWQ9InQtbmF0IicgL3d3dy9pbmRleC5odG1sIDI+L2Rldi9udWxsCiRCQiBncmVwIC1jICd0LW5hdCB0aDpudGgtY2hpbGQnIC93d3cvaW5kZXguaHRtbCAyPi9kZXYvbnVsbAo=",
+      "timeout": 120,
+      "note": "httpd env / date 全文 / timezone 文件 / 首页对照"
+    }
+  ]
+}
