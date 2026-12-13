@@ -226,6 +226,49 @@ if stage != 'none':
         print("     只能靠串口 + TFTP recovery 救回来。除非 base/shell 两级都稳稳通过，别用。")
 else:
     print("   bb-repoint=none: 一个名字都没改（bbcheck 可以随便跑，因为没有任何隐含变化）")
+
+# ---- r58: init 级接管之后，把原厂 busybox 彻底退役 ------------------------------
+# 1) 凡是「还指向原厂 busybox」的名字，只要我们的 1.37 里有，就全部改指向；
+# 2) ping6 是个例外：1.37 没有这个 applet（CONFIG_PING6 在 1.37 里已经并进 ping 的 -6），
+#    留一个两行的包装脚本，名字继续能用；
+# 3) 确认一个不留之后，删掉 /bin/busybox（145 KB）——它就是被替代掉的那一份。
+if stage == 'all':
+    import shutil as _sh
+    repointed2 = []
+    for d in dirs:
+        pdir = os.path.join(rfs, d)
+        if not os.path.isdir(pdir):
+            continue
+        for n in sorted(os.listdir(pdir)):
+            fp = os.path.join(pdir, n)
+            if os.path.islink(fp) and os.readlink(fp) in STOCK_TARGETS and n in have:
+                os.unlink(fp)
+                os.symlink(REL[d], fp)
+                repointed2.append(n)
+    print("   r58: 再改指向 %d 个名字（%s …）" % (len(repointed2), ' '.join(repointed2[:8])))
+    p6 = os.path.join(rfs, 'bin', 'ping6')
+    if os.path.islink(p6) or os.path.exists(p6):
+        os.unlink(p6)
+        with open(p6, 'w') as f:
+            f.write('#!/bin/sh\n# r58: busybox 1.37 没有 ping6 applet，用 ping -6 顶住这一个名字\nexec /bin/busybox-musl ping -6 "$@"\n')
+        os.chmod(p6, 0o755)
+        print("   r58: /bin/ping6 -> 包装脚本（exec busybox-musl ping -6）")
+    left = []
+    for d in dirs:
+        pdir = os.path.join(rfs, d)
+        if not os.path.isdir(pdir):
+            continue
+        for n in os.listdir(pdir):
+            fp = os.path.join(pdir, n)
+            if os.path.islink(fp) and os.readlink(fp) in STOCK_TARGETS:
+                left.append('/%s/%s -> %s' % (d, n, os.readlink(fp)))
+    stock_bb = os.path.join(rfs, 'bin', 'busybox')
+    if left:
+        print("   r58: 还有 %d 个名字指向原厂 busybox，先不删：%s" % (len(left), ' '.join(left[:6])))
+    elif os.path.exists(stock_bb):
+        _sh.rmtree(os.path.join(rfs, 'mot', 'web'), ignore_errors=True)
+        os.unlink(stock_bb)
+        print("   r58: 删掉 /bin/busybox（145 KB）与 /mot/web（204 KB 原厂 web UI）—— 已被替代")
 PY
 # 8080 刷写台：busybox httpd + CGI（原厂 ti_webserver 会吞 POST body）
 mkdir -p "$RFS/www2/cgi-bin"
@@ -475,6 +518,38 @@ else:
     s = s.replace(_old, _new, 1)
     open(p, "wb").write(s)
     print("   rcS: /dev 静态设备节点（tty/zero/full/random/urandom/ptmx）")
+
+# --- r58: 后台任务改成"双 fork"，让它们归 init 收尸 -----------------------------
+# 真机 ps（r57）：[scanstop] [dnsfix] [ethauto] [ntp] [echo] [rcS] 全是 Z。
+# 原因：rcS 里 `cmd &` 起的子进程，父进程是 rcS 这一条链（最后 exec 成 sys_startup →
+# runall → pcd），它永远不会 wait()，于是退出的子进程只能躺着当僵尸。32 MB 的机器上
+# 攒多了会耗尽 PID/内存。改法是把每个后台任务再套一层子 shell：
+#     ( cmd & )      —— 中间那层立刻退出，cmd 被 init(PID 1) 收养，init 会收尸。
+p = rfs + "/etc/init.d/rcS"
+s = open(p, "rb").read()
+if b"( ( sleep 25;" in s:
+    print("   rcS: 后台任务已经是双 fork")
+else:
+    import re as _re
+    t = s.decode("utf-8")
+    # 1) 多行的 ( while … done ) / ( for … done ) 循环
+    n_loop = 0
+    def _wrap_loop(m):
+        global n_loop
+        n_loop += 1
+        return "( " + m.group(1) + " )"
+    t = _re.sub(r"^(\( (?:while|for)[\s\S]*?\n\s*done \) >/dev/null 2>&1 &)$",
+                _wrap_loop, t, flags=_re.M)
+    # 2) 单行的 /etc/init.d/xxx … & 与 ( sleep 25; … ) &
+    n_line = 0
+    def _wrap_line(m):
+        global n_line
+        n_line += 1
+        return m.group(1) + "( " + m.group(2) + " & )"
+    t = _re.sub(r"^([ \t]*)((?:/etc/init\.d/[^\n]*|\( sleep 25;[^\n]*)) &$",
+                _wrap_line, t, flags=_re.M)
+    open(p, "wb").write(t.encode("utf-8"))
+    print("   rcS: 双 fork 了 %d 个循环 + %d 个单行后台任务（僵尸归 init 收）" % (n_loop, n_line))
 
 p = rfs + "/etc/fstab"
 if os.path.exists(p):
