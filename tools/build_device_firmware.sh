@@ -800,17 +800,32 @@ if os.environ.get("LITE") == "1":
         if j < 0 or j - i > 3000:
             raise SystemExit("lite: ACTIVE line of %s not found" % name.decode())
         s = s[:j] + b"ACTIVE = NO  " + s[j + len(b"ACTIVE = YES"):]
+    # r86：这里原来把行尾的 \\r 一起丢掉了 —— split(b",") 之后最后一个字段带着 \\r，
+    # 它被 kill 掉，整行就不再以 CRLF 结尾，join 之后 docsis.pcd 里出现 **裸 LF**，
+    # 而且那个孤零零的 \\r 会跑到下一行开头（0089 之后复现：BPITEK / BPISAMAP / 另一条
+    # 共 3 处，形如 "START_COND = RULE_COMPLETED\\n\\r"）。
+    # 这台机器的 pcd 配置是 CRLF 的，格式一坏 pcd 就可能整套规则都不跑 —— 而 lan0/br0 正是
+    # pcd 建的，于是"刷 lite 之后网口完全起不来"。修法：行尾的 CR 先摘下来，改完再装回去。
     changed = 0
     out = []
     for line in s.split(b"\n"):
-        if line.startswith(b"START_COND"):
-            parts = line.split(b",")
+        cr = b"\r" if line.endswith(b"\r") else b""
+        body = line[:-1] if cr else line
+        if body.startswith(b"START_COND"):
+            parts = body.split(b",")
             keep = [x for x in parts if x.strip() not in kill]
             if len(keep) != len(parts):
                 changed += 1
-                line = b",".join(keep)
-        out.append(line)
-    open(p, "wb").write(b"\n".join(out))
+                body = b",".join(keep)
+        out.append(body + cr)
+    joined = b"\n".join(out)
+    # 后置断言：整份文件必须仍然只有 CRLF（每个 \\n 前面都得是 \\r）
+    bad = [i for i, ch in enumerate(joined) if ch == 0x0A and (i == 0 or joined[i - 1] != 0x0D)]
+    if bad:
+        raise SystemExit("lite: docsis.pcd 里 %d 处裸 LF（首个在 %d）" % (len(bad), bad[0]))
+    if joined.count(b"ACTIVE = YES") + joined.count(b"ACTIVE = NO") < 1:
+        raise SystemExit("lite: docsis.pcd 里 ACTIVE 行不见了")
+    open(p, "wb").write(joined)
     print("   docsis.pcd: lite -> BPI*/SNMPAGENT/QOSDSXSM = NO，%d 行 START_COND 已摘除依赖" % changed)
 
     # r75：规则关掉之后，SNMP 那套文件在 lite 里就是死重量 —— 一并摘掉。
@@ -819,7 +834,10 @@ if os.environ.get("LITE") == "1":
     #      两个**工厂脚本**按名字提到 snmp_agent_cm / snmpcmd，正常开机不会碰。
     # bpi_* / qos_dsx_sm 只有七十来 KB，留着不删（万一有脚本按名字找它们）。
     freed = 0
-    for rel in ("lib/libsnmp.so", "usr/sbin/snmp_agent_cm", "usr/sbin/snmpcmd"):
+    # r86：库的真名是 lib/libusnmp.so（多一个 u）。原来写 lib/libsnmp.so，
+    # os.path.exists 为假，于是 322 KB 的那份库一直躺在 lite 里 —— 而它唯一的
+    # 使用者 snmp_agent_cm 已经被删掉了（grep -rl "libusnmp.so" 只命中那一个二进制）。
+    for rel in ("lib/libusnmp.so", "lib/libsnmp.so", "usr/sbin/snmp_agent_cm", "usr/sbin/snmpcmd"):
         f = os.path.join(rfs, rel)
         if os.path.exists(f):
             freed += os.path.getsize(f)
