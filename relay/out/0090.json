@@ -1,0 +1,44 @@
+{
+    "id":  "0090",
+    "note":  "0089 那单 3.5 KB 的 b64 走 GET 回来是空的（1.7 秒、rc=0、正文 0 字节）。这单做分层定位：① cmd=status 看现在跑的是不是 r85 ② GET 的 sh 通道 ③ GET+b64 的 sh 通道（小载荷）④ **POST /cgi-bin/sh 直接把脚本当正文**（r78 起这条路不过 url_decode，最适合几 KB 的脚本）⑤ 用同一条 POST 把 0089 的全部检查跑完。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T19:37:23",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.15-r85-bball\nepoch=1797161841\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=265 ç§\nmem=30104 kB æ» / 2084 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026c=echo%20hi",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "/var/tmp/cgi.3067: line 1: rg: not found\n__RC=127\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=ZWNobyB0aW55LW9rCg==",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "tiny-ok\n__RC=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "$ echo post-ok; date; echo TZ=${TZ:-none}\n----\npost-ok\nSun Dec 13 19:37:21 HKT 2026\nTZ=HKT-8\n----\nexit=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  1.5,
+                      "out":  "$ BB=/bin/busybox-musl\necho \"===== r85 刷后收口自检 =====\"\necho \"== 1. 版本 ==\"\n$BB grep -E \u0027IMAGE_NAME|VERSION\u0027 /etc/versions 2\u003e/dev/null\necho\necho \"== 2. 开机戳：TZ 有没有在 rcS 最前面就设好 ==\"\n$BB grep -E \u0027block-enter|tz=\u0027 /var/log/boot-stamp 2\u003e/dev/null | $BB head -4\necho\necho \"== 3. 关键的一条：CGI 里的 date（不带任何 TZ= 前缀，就用进程自己的环境）==\"\necho \"--- c=date\";    $BB wget -qO- \u0027http://127.0.0.1/cgi-bin/sh?c=date\u0027 2\u003e\u00261\necho \"--- c=date -u\"; $BB wget -qO- \u0027http://127.0.0.1/cgi-bin/sh?c=date%20-u\u0027 2\u003e\u00261\necho\necho \"== 4. httpd 的 env 里现在应该真的有 TZ ==\"\nfor d in /proc/[0-9]*; do\n    $BB grep -qa \"0.0.0.0:80\" \"$d/cmdline\" 2\u003e/dev/null || continue\n    $BB grep -qa httpd \"$d/cmdline\" 2\u003e/dev/null || continue\n    echo \"  pid=${d#/proc/}  $($BB tr \u0027\\0\u0027 \u0027\\n\u0027 \u003c \"$d/environ\" 2\u003e/dev/null | $BB grep \u0027^TZ=\u0027 || echo \u0027(无 TZ)\u0027)\"\ndone\necho\necho \"== 5. websrv 现在能真的重启了（r85 修的就是这个）==\"\n/etc/init.d/websrv status 2\u003e\u00261 | $BB head -3\nOLD=$($BB cat /var/run/webconsole.pid 2\u003e/dev/null)\necho \"  重启前 pid=$OLD\"\n/etc/init.d/websrv start 2\u003e\u00261 | $BB tail -1\nNEW=$($BB cat /var/run/webconsole.pid 2\u003e/dev/null)\necho \"  重启后 pid=$NEW\"\n[ -n \"$OLD\" ] \u0026\u0026 [ \"$OLD\" != \"$NEW\" ] \u0026\u0026 echo \"  → pid 变了，说明杀掉-重起这条链真的通了\" || echo \"  → pid 没变（有问题）\"\n$BB sleep 1\necho \"  :80 监听=$($BB netstat -ln 2\u003e/dev/null | $BB grep -c \u0027:80 \u0027)\"\necho\necho \"== 6. 原生功能页的列宽规则在不在镜像里 ==\"\n$BB grep -c \u0027t-nat th:nth-child\u0027 /www/index.html 2\u003e/dev/null\n$BB wget -qO- \u0027http://127.0.0.1/\u0027 2\u003e/dev/null | $BB wc -c\necho\necho \"== 7. crond 参数与日志（串口应该已经安静）==\"\nP=$($BB cat /var/run/crond.pid 2\u003e/dev/null)\n$BB tr \u0027\\0\u0027 \u0027 \u0027 \u003c /proc/$P/cmdline 2\u003e/dev/null; echo\necho \"  日志里 log5 的刷屏行数（应为 0）: $($BB grep -c \u0027wakeup dt=\\|entry:(null)\\|file root:\u0027 /var/log/crond.log 2\u003e/dev/null)\"\n$BB tail -3 /var/log/crond.log 2\u003e/dev/null\necho\necho \"== 8. 端口 / FTP 默认关 / 账密 ==\"\n$BB netstat -ln 2\u003e/dev/null | $BB grep -E \u0027:(80|8080|22|2222|2323|21) \u0027 | $BB sort\necho \"  /nvram/ftpd.on: $([ -f /nvram/ftpd.on ] \u0026\u0026 echo 存在 || echo \u0027没有（= 默认关）\u0027)\"\n$BB grep \u0027^cm:\u0027 /etc/passwd 2\u003e/dev/null | $BB cut -c1-40\necho\necho \"== 9. 一键体检全文 ==\"\n$BB wget -qO- \u0027http://127.0.0.1/cgi-bin/health\u0027 2\u003e/dev/null\necho\necho \"== 10. 三个接口 ==\"\necho \"--- tzget\";  $BB wget -qO- \u0027http://127.0.0.1/cgi-bin/api?cmd=tzget\u0027 2\u003e/dev/null\necho \"--- remote\"; $BB wget -qO- \u0027http://127.0.0.1/cgi-bin/api?cmd=remote\u0027 2\u003e/dev/null\necho\necho \"== 11. 七个 CGI 权限 ==\"\n$BB ls -l /www/cgi-bin 2\u003e/dev/null\n----\n===== r85 刷后收口自检 =====\n== 1. 版本 ==\nIMAGE_NAME=sb6120-1_0_6_15-r85-bball.img\nVERSION=1.0.6.15-r85-bball\n\n== 2. 开机戳：TZ 有没有在 rcS 最前面就设好 ==\n2 block-enter\n2 tz=HKT-8\n\n== 3. 关键的一条：CGI 里的 date（不带任何 TZ= 前缀，就用进程自己的环境）==\n--- c=date\n$ date\n----\nSun Dec 13 19:37:21 HKT 2026\n----\nexit=0\n--- c=date -u\n$ date -u\n----\nSun Dec 13 11:37:21 UTC 2026\n----\nexit=0\n\n== 4. httpd 的 env 里现在应该真的有 TZ ==\n  pid=2520  (无 TZ)\n  pid=3114  (无 TZ)\n  pid=3128  TZ=HKT-8\n\n== 5. websrv 现在能真的重启了（r85 修的就是这个）==\nalive\nlistening :80\nimpl: busybox httpd\n  重启前 pid=2520\n"
+                  }
+              ]
+}
