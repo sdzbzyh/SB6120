@@ -779,8 +779,14 @@ python3 tools/make_image.py \
     --script extracted/ubfi1/script.txt \
     --zImage extracted/ubfi1/zImage \
     --slot 1 --actimage 1 --env bootdelay=5 \
+    --env ubootpartsize=0x20000 --env envpartsize=0x10000 --env evalval=0x3f0f18 \
     --out "$WORK/sb6120-web-$VER.bin" | tail -16
+# ★ 这三个变量不是"可选冗余"：槽里那份启动脚本用 eval 做算术、用 envpartsize/ubootpartsize
+#   算分区偏移，缺了 mtdparts 的长度就是空的 -> 内核 VFS panic（见 docs §39）。
+#   所以不论 --base 是原厂 dump 还是真机 dump（哪怕 base 里已经被删掉），这里都强制写回。
 python3 tools/patch_bootcmd_hook.py "$WORK/sb6120-web-$VER.bin" | sed 's/^/   /'
+echo "== 4.5/5 env 必需变量复核"
+python3 tools/env_check.py --image "$WORK/sb6120-web-$VER.bin" | sed 's/^/   /'
 
 echo "== 5/5 slot-1 slice"
 # 切片长度必须从 UBFI 长度表算出来，不能写死（rootfs 一变大就截断了）

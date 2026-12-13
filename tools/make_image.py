@@ -153,7 +153,11 @@ def main():
         checks.append(("env @%#x crc" % off,
                        struct.unpack(">I", blk[0:4])[0] ==
                        (zlib.crc32(blk[5:env_tool.ENV_SIZE]) & 0xFFFFFFFF)))
-    checks.append(("env1 flags preserved", env_blocks[0][1] == 0))
+    # flags 字节跟着 base 走（原厂 dump 是 env1=0/env2=1，但真机上的 env1 可能因为
+    # 被 U-Boot 重写过而是 1）。这里只要求"和 base 一致"，不能写死成 0 ——
+    # 以前这条对真机 dump 是误报（docs §39：真机 dump 的 env1 flags=1）。
+    checks.append(("env flags preserved",
+                   all(img[off + 4] == before[off + 4] for off, _f, _c in env_blocks)))
     # untouched regions: everything except the target slot and the two env blocks
     def untouched(lo, hi):
         return bytes(img[lo:hi]) == before[lo:hi]
