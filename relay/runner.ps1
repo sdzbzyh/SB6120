@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-13 v17"
+$VERSION = "2026-12-13 v19 (empty-output marker; body-less POST)"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -183,7 +183,7 @@ function Invoke-PostStep($path, $body, $bodyB64, $timeout) {
     $uri = "http://${BoxIP}:${HttpPort}${path}"
     $hdr = @{ "X-Requested-With" = "sb6120" }
     # body_b64 is byte-exact (no PowerShell string/encoding surprises); body is plain text.
-    # v18: POST with no body used to crash (GetBytes($null) -> "数组不能为空").
+    # v18: POST with no body used to crash (GetBytes($null) -> ArgumentNullException).
     # A body-less POST is legitimate: the gate only wants the verb + Host + same-origin.
     if ($bodyB64) { $bytes = [Convert]::FromBase64String($bodyB64) }
     elseif ($body) { $bytes = [Text.Encoding]::UTF8.GetBytes($body) }
@@ -364,7 +364,14 @@ foreach ($name in $todo) {
         $out = $r.out
         if (-not $out) { $out = "" }
         if ($out.Length -gt 65536) { $out = $out.Substring(0, 65536) }
-        Say ("  [{0}] {1}s  {2} bytes" -f $i, $dt, $out.Length)
+        # v19: "0 bytes" used to look like a failure. A local wait step has no output by
+        # design (e.g. `timeout /t 10 /nobreak`), so say what it means instead.
+        $note = ""
+        if ($out.Length -eq 0) {
+            if ($s.via -eq "local") { $note = "   (local step, no output = normal)" }
+            else { $note = "   (no output from the device - look at out/*.json)" }
+        }
+        Say ("  [{0}] {1}s  {2} bytes{3}" -f $i, $dt, $out.Length, $note)
         $results += [ordered]@{ via = $s.via; cmd = $s.cmd; rc = $r.rc; sec = $dt; out = $out }
         $i++
     }
