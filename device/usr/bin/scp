@@ -44,8 +44,11 @@ done
 ok()      { $BB printf '\0'; }                                # 一个 NUL = "收到了/继续"
 fail()    { $BB printf '\1%s\n' "$1"; [ "$QUIET" = "1" ] || echo "scp: $1" >&2; exit 1; }
 wait_ack() {                                                   # 读客户端的 1 字节确认
-    b=$($BB dd bs=1 count=1 2>/dev/null | $BB od -An -tu1 | $BB tr -d ' \n')
-    [ "$b" = "0" ] || fail "客户端没有确认（收到字节 $b）"
+    # 不用 od：板上 busybox 的 od 没有 -A（0078 就是这么全线卡住的）。
+    # 把这一字节里的 NUL 删掉再数长度 —— 0 就是 NUL（成功），1 就是失败了。
+    _k=$($BB dd bs=1 count=1 2>/dev/null | $BB tr -d '\000' | $BB wc -c)
+    _k=$($BB echo $_k)
+    [ "$_k" = "0" ] || fail "客户端没有确认"
 }
 
 # 从 stdin 精确取 n 字节写到 $1
@@ -164,10 +167,11 @@ case "$MODE" in
                 send_file "$f"
             fi
         done
-        ok          # 收尾：source() 最后要发一个 NUL
-        # 客户端收到这个 NUL 后还会回一个 ack 再退出；不等它的话，某些实现会 SIGPIPE。
-        # 用 timeout 兜住，最多多等 1 秒。
-        $BB timeout 1 dd bs=1 count=1 >/dev/null 2>&1
+        # 收尾：**什么也不发**，直接退出 —— 通道关闭就是结束信号。
+        # 本地对拍试过三种收尾（见 docs §58）：
+        #   发 NUL 后立刻退出  -> 客户端 SIGPIPE(-13)
+        #   发 NUL 再等一个 ack -> 客户端 rc=1
+        #   什么都不发直接退出  -> 客户端 rc=0   <= 采用这个
         ;;
     *)
         echo "scp: 未知模式 -$MODE" >&2
