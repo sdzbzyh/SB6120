@@ -104,4 +104,11 @@ if [ -r /etc/resolv.conf ]; then
     done < /etc/resolv.conf
 fi
 echo "dns=${DNS:-none}"
+
+# r68：mac 和上次用的地址。路由器的"已连接设备"列表里认的是 MAC；
+# 我们的地址不是租来的，所以那个列表里只会有 MAC，没有租约信息。
+MAC=$(ifconfig "$lan" 2>/dev/null | sed -n 's/.*HWaddr \([0-9A-Fa-f:]*\).*/\1/p' | head -n 1)
+echo "mac=${MAC:-none}"
+LAST=$(cat /nvram/ethauto.last 2>/dev/null)
+echo "last=${LAST:-none}"
 exit 0

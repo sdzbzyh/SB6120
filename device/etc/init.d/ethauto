@@ -218,6 +218,8 @@ case "$1" in
       if [ -n "$router" ]; then
           { echo "nameserver $router"; echo "nameserver 223.5.5.5"; echo "nameserver 8.8.8.8"; } > /var/tmp/resolv.conf 2>/dev/null
       fi
+      echo "$ip" > /nvram/ethauto.last 2>/dev/null
+      ping -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
       : > /var/tmp/net.owned 2>/dev/null
       : > /var/tmp/net.had_upstream 2>/dev/null
       # 对端网段不是 192.168.100.x 时，额外挂一个别名地址，
@@ -483,6 +485,15 @@ pick_gw() {   # $1 = 网段基址  $2 = 首选邻居 IP（可空）
 }
 
 # 在 $1 网段里挑一个没人应答的地址（.200 起，跳过不可用/被占用）
+# r68：主动"报到"。我们的地址是自己配的，路由器**不会**有 DHCP 租约记录；
+# 但几乎所有家用路由器的"已连接设备/在线客户端"列表读的是 **ARP 表**。
+# 所以拿到地址后广播一次、再 ping 一次网关，路由器和交换机立刻就有我们的条目。
+announce() {   # $1 = 网关（可空）
+    ping -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
+    [ -n "$1" ] && ping -c 1 -W 1 "$1" >/dev/null 2>&1
+    return 0
+}
+
 # r67：ping 不通不等于没人用 —— 很多主机关了 ICMP 应答但 ARP 照样回。
 # 所以 ping 之后再查一次 /proc/net/arp，解析到 MAC 的也算被占。
 arp_has() {
@@ -491,6 +502,14 @@ arp_has() {
 }
 
 free_ip_in() {
+    # r68：先看上次用的是哪个地址 —— 换网段时"网段+.200"可预测，
+    # 同一网段重启则地址不变（入口也就不会变）。
+    if [ -r /nvram/ethauto.last ]; then
+        L=$(cat /nvram/ethauto.last 2>/dev/null)
+        if [ -n "$L" ] && in_base "$L" "$1"; then
+            ping_ok "$L" || { arp_has "$L" || { echo "$L"; return 0; }; }
+        fi
+    fi
     for h in 200 201 202 203 204 205 206 207 210 220 230 240 250 251 252 253 254; do
         cand="$1.$h"
         [ "$cand" = "$(cur_ip)" ] && { echo "$cand"; return 0; }
@@ -534,6 +553,8 @@ do_follow() {
     [ -n "$G" ] && GWS="$G"
     echo "${G:-}" > /var/tmp/ethauto.gw 2>/dev/null
     set_dns "$G"
+    echo "$MY" > /nvram/ethauto.last 2>/dev/null    # 下次优先沿用（地址稳定 = 入口稳定）
+    announce "$G"
     : > /var/tmp/net.owned 2>/dev/null      # 告诉 /nvram/0/sb-net.sh：别再插手
     : > /var/tmp/net.had_upstream 2>/dev/null   # 记住"见过上游"，以后不再自动当服务器
     set_state "mode=follow ip=$MY mask=255.255.255.0 gw=$GWS if=$LAN peer=$P alias=$MYIP"
@@ -631,7 +652,7 @@ recheck_role() {
 }
 
 watch_loop() {
-    NOL=""; LEASESZ=$(lease_size); NETFAIL=""
+    NOL=""; LEASESZ=$(lease_size); NETFAIL=""; ANN=""
     while :; do
         sleep 10
         for d in lan0 br0; do
@@ -692,6 +713,14 @@ watch_loop() {
                   fi
                   ;;
             esac
+            # r68：每 5 分钟"报到"一次，免得路由器的 ARP 条目老化后
+            # 它的"设备列表"里就看不到我们了。
+            ANN="$ANN."
+            if [ "${#ANN}" -ge 5 ]; then
+                ANN=""
+                G=$(cat /var/tmp/ethauto.gw 2>/dev/null)
+                announce "$G"
+            fi
             recheck_role
         fi
     done
