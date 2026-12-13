@@ -1,0 +1,13 @@
+echo;
+echo *** SB6120 env restore (r65): put the factory values back ***;
+setenv update_uimage 'tftpboot 0x80000100 uImage && protect off 0x48040000 +${filesize} && erase 0x48040000 +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} 0x48040000 ${filesize} && protect on 0x48040000 +${filesize}';
+setenv update_sqfs 'tftpboot 0x80000100 sqfs.img && protect off 0x483F0000 +${filesize} && erase 0x483F0000 +${filesize} && sleep ${sdelay} && cp.b ${fileaddr} 0x483F0000 ${filesize} && protect on 0x483F0000 +${filesize}';
+setenv mtdinfo '0x20000(U-Boot)ro,0x10000(env1),0x10000(env2),0x3b0000@0x40000(UBFI1),0x3b0000@0x3f0000(UBFI2),0xc70e8@0x3f0f18(Kernel),0x205400(RootFileSystem)';
+setenv rootinfo '/dev/mtdblock6';
+setenv evalval '0x3f0f18';
+setenv ubootpartsize '0x20000';
+setenv envpartsize '0x10000';
+saveenv;
+echo *** restored ***;
+printenv update_uimage update_sqfs mtdinfo rootinfo evalval ubootpartsize envpartsize;
+echo *** env restore done ***;

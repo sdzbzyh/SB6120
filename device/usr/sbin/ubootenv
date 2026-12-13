@@ -1,0 +1,96 @@
+#!/bin/sh
+# ubootenv — 一个入口读写 U-Boot 环境区（替代原厂那对 printenv/setenv + 8 字节符号链接）
+#
+# 底层还是 Motorola 的 fw_env 工具（/usr/sbin/printenv 和指向它的 setenv），
+# 只是把「看 / 备份 / 改 / 删 / 还原」收进一个命令，并且每次改动都先写备份。
+#
+#   ubootenv list                打印整份环境（等同 printenv）
+#   ubootenv get KEY             只打印一个值
+#   ubootenv bak [FILE]          备份到 FILE（默认 /var/tmp/uboot-env-<时间>.txt）
+#   ubootenv set KEY VALUE       写一个变量
+#   ubootenv del KEY [KEY ...]   删变量（先自动备份）
+#   ubootenv restore FILE        用备份文件把整份环境写回去
+#   ubootenv size                用了多少字节 / 还有多少空位
+#
+# 注意：环境区一共 64 KB（env1 0x20000、env2 0x30000 两份），写一次两份都动。
+
+P=/usr/sbin/printenv
+S=/usr/sbin/setenv
+[ -x "$S" ] || S="$P"           # 原厂 setenv 是指向 printenv 的符号链接
+BAKDIR=/var/tmp
+
+die() { echo "ubootenv: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "需要 root"; }
+
+bak() {
+    f=${1:-$BAKDIR/uboot-env-$(date +%Y%m%d-%H%M%S).txt}
+    "$P" > "$f" || die "备份失败"
+    n=$(grep -c . "$f")
+    echo "$f ($n 条)"
+}
+
+case "${1:-list}" in
+list)
+    exec "$P"
+    ;;
+get)
+    [ $# -ge 2 ] || die "用法: ubootenv get KEY"
+    "$P" | sed -n "s/^$2=//p"
+    ;;
+bak)
+    need_root; bak "$2"; ;;
+set)
+    need_root
+    [ $# -ge 3 ] || die "用法: ubootenv set KEY VALUE"
+    bak >/dev/null
+    "$S" "$2" "$3"
+    echo "$2=$("$P" | sed -n "s/^$2=//p")"
+    ;;
+del)
+    need_root
+    shift
+    [ $# -ge 1 ] || die "用法: ubootenv del KEY [KEY ...]"
+    echo "备份: $(bak)"
+    rc=0
+    for k in "$@"; do
+        "$P" | grep -q "^$k=" || { echo "  没有 $k"; continue; }
+        "$S" "$k"
+        if "$P" | grep -q "^$k="; then
+            "$S" "$k" ""           # 某些版本空值才算删
+        fi
+        if "$P" | grep -q "^$k="; then
+            echo "  删不掉: $k"; rc=1
+        else
+            echo "  已删: $k"
+        fi
+    done
+    exit $rc
+    ;;
+restore)
+    need_root
+    [ -f "${2:-}" ] || die "用法: ubootenv restore FILE（先 ubootenv bak 出来）"
+    echo "当前环境先备份: $(bak)"
+    bad=0
+    while IFS= read -r line; do
+        case "$line" in ''|'#'*|*=*) ;; *) continue ;; esac
+        [ "${line#*=}" = "$line" ] && continue
+    k=${line%%=*}
+        v=${line#*=}
+        case "$k" in *[!A-Za-z0-9_]*) echo "  跳过怪名字: $k"; continue ;; esac
+        "$S" "$k" "$v" || { echo "  写失败: $k"; bad=1; }
+    done < "$2"
+    echo "还原完成（$2）"
+    exit $bad
+    ;;
+size)
+    # 每条 KEY=VALUE\0，最后再多一个 \0；分区 64 KB，头部 5 字节
+    used=$("$P" | awk '{ n += length($0) + 1 } END { print n+1 }')
+    echo "已用 ${used} 字节 / 65531，剩余 $((65531 - used))"
+    ;;
+-h|--help|help)
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+*)
+    die "未知子命令 ${1}（试 ubootenv help）"
+    ;;
+esac
