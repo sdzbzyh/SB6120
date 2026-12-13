@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-13 v16"
+$VERSION = "2026-12-13 v17"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -178,11 +178,13 @@ function Invoke-HttpStep($query, $timeout) {
     }
 }
 
-function Invoke-PostStep($path, $body, $timeout) {
+function Invoke-PostStep($path, $body, $bodyB64, $timeout) {
     if (-not $path) { $path = "/cgi-bin/sh" }
     $uri = "http://${BoxIP}:${HttpPort}${path}"
     $hdr = @{ "X-Requested-With" = "sb6120" }
-    $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+    # body_b64 is byte-exact (no PowerShell string/encoding surprises); body is plain text.
+    if ($bodyB64) { $bytes = [Convert]::FromBase64String($bodyB64) }
+    else { $bytes = [Text.Encoding]::UTF8.GetBytes($body) }
     try {
         return (Invoke-WebRequest -Uri $uri -Method POST -Headers $hdr -Body $bytes `
                 -ContentType "application/octet-stream" -UseBasicParsing -TimeoutSec $timeout).Content
@@ -203,7 +205,7 @@ function Invoke-Step($step) {
     if ($step.timeout) { $t = [int]$step.timeout }
     if ($via -eq "telnet") { return @{ rc = 0; out = (Invoke-TelnetStep $step.cmd $t) } }
     if ($via -eq "http")   { return @{ rc = 0; out = (Invoke-HttpStep $step.cmd $t) } }
-    if ($via -eq "post")   { return @{ rc = 0; out = (Invoke-PostStep $step.path $step.body $t) } }
+    if ($via -eq "post")   { return @{ rc = 0; out = (Invoke-PostStep $step.path $step.body $step.body_b64 $t) } }
     if ($via -eq "local")  { return @{ rc = 0; out = (Invoke-LocalStep $step.cmd) } }
     return @{ rc = 1; out = "REFUSED: unknown via=$via (only telnet/http/post/local)" }
 }
