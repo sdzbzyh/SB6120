@@ -39,7 +39,9 @@ running() {
 }
 
 sync_tab() {
-    if [ -f "$SRC" ]; then
+    # r79：/nvram/crontab 存在但是空的，当成"没配"处理 —— 空表等于什么都不做，
+    # 那是 0075 那两次废上传留下的现场，用户会以为"定时任务开了但没生效"。
+    if [ -s "$SRC" ]; then
         if cp "$SRC" "$TAB" 2>/dev/null; then
             log "sync: /nvram/crontab -> spool"
         else
