@@ -1,0 +1,30 @@
+{
+    "id":  "0080",
+    "note":  "r82 的新 busybox（842684 B）现跑：① 对 md5、看 applet 数、确认 udhcpc/ftpd 都在、ARMv6 浮点（awk/seq）没坏 ② 用新 busybox 起一次 ftpd，拿 nc 走一遍 USER/PASS/PWD/TYPE/QUIT（20 秒内自己退出，不留进程）。注意：这一步会让设备在 21 端口短暂开一个 FTP，约 3 秒后关掉。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T18:40:08",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKRj0vdmFyL3RtcC91cGxvYWQuYmluCk5FVz0vdmFyL3RtcC9idXN5Ym94Lm5ldwplY2hvICI9PSDliLDmiYvnmoTkuJzopb8gPT0iCiRCQiBscyAtbCAkRiAyPiYxCmVjaG8gIm1kNTogJCgkQkIgbWQ1c3VtICRGIDI+L2Rldi9udWxsIHwgJEJCIGN1dCAtZCcgJyAtZjEpIgplY2hvICLlupTkuLogMmEwOTYyNTE5ZjcyN2Q0MWQxMzNmYzNjOWZhMzRhM2LvvIhyODIg55qEIC9iaW4vYnVzeWJveC1tdXNs77yJIgpHT1Q9JCgkQkIgbWQ1c3VtICRGIDI+L2Rldi9udWxsIHwgJEJCIGN1dCAtZCcgJyAtZjEpClsgIiRHT1QiID0gIjJhMDk2MjUxOWY3MjdkNDFkMTMzZmMzYzlmYTM0YTNiIiBdIHx8IHsgZWNobyAiISEgbWQ1IOS4jeespu+8jOWBnCI7IGV4aXQgMDsgfQokQkIgY3AgJEYgJE5FVyAmJiAkQkIgY2htb2QgNzU1ICRORVcKCmVjaG8gIj09IOaWsCBidXN5Ym94IOeahOeJiOacrOS4jiBhcHBsZXQg5pWwID09IgokTkVXIDI+JjEgfCAkQkIgaGVhZCAtMgplY2hvICJhcHBsZXQg5pWwOiAkKCRORVcgLS1saXN0IHwgJEJCIHdjIC1sKSIKCmVjaG8gIj09IOaWsOWKoOeahOS4pOS4qiBhcHBsZXQg5Zyo5LiN5ZyoID09IgokTkVXIC0tbGlzdCB8ICRCQiBncmVwIC14RSAndWRoY3BjfGZ0cGQnCmVjaG8gIi0tLSB1ZGhjcGMgLS1oZWxwIC0tLSIKJE5FVyB1ZGhjcGMgLS1oZWxwIDI+JjEgfCAkQkIgaGVhZCAtNQplY2hvICItLS0gZnRwZCAtLWhlbHAgLS0tIgokTkVXIGZ0cGQgLS1oZWxwIDI+JjEgfCAkQkIgaGVhZCAtNAoKZWNobyAiPT0g6ICB6Zeu6aKY6L+Y5Zyo5LiN5Zyo77yIQVJNdjYg5rWu54K577yJ77yaYXdrIC8gc2VxID09IgokTkVXIGF3ayAnQkVHSU57cHJpbnRmICIxLjUrMi4yNT0lLjJmXG4iLCAxLjUrMi4yNX0nIDI+JjEKJE5FVyBzZXEgMSAwLjUgMiAyPiYxIHwgJEJCIHRyICdcbicgJyAnOyBlY2hvCiRORVcgb2QgLUFuIC10dTEgPC9kZXYvbnVsbCAyPiYxIHwgJEJCIGhlYWQgLTEKZWNobyAiICDvvIhvZCAtQSDkuI3mlK/mjIHmmK/mnb/kuIrmnKzmnaXlsLHov5nmoLfvvIxzY3Ag5bey57uP5LiN55So5a6D5LqG77yJIgoKZWNobyAiPT0g6ICBIGFwcGxldCDmir3mn6XvvIjmlrDnvJbnmoTliKvmiorml6fnmoTlvITlnY/vvIk9PSIKZm9yIGEgaW4gc2ggYXdrIHNlZCBncmVwIGZpbmQgeGFyZ3Mgd2dldCBodHRwZCBjcm9uZCBkZCBjdXQgdHIgYmFzZTY0IHRpbWVvdXQ7IGRvCiAgICAkTkVXIC0tbGlzdCB8ICRCQiBncmVwIC1xeCAiJGEiICYmIHByaW50ZiAiJXMgIiAiJGEiIHx8IHByaW50ZiAiW+e8uiAlc10gIiAiJGEiCmRvbmU7IGVjaG8K",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "== 到手的东西 ==\n----------    1    842684 /var/tmp/upload.bin\nmd5: 2a0962519f727d41d133fc3c9fa34a3b\n应为 2a0962519f727d41d133fc3c9fa34a3b（r82 的 /bin/busybox-musl）\n== 新 busybox 的版本与 applet 数 ==\nBusyBox v1.37.0.git (2026-12-13 10:34:35 UTC) multi-call binary.\nBusyBox is copyrighted by many authors between 1998-2015.\napplet 数: 133\n== 新加的两个 applet 在不在 ==\nftpd\nudhcpc\n--- udhcpc --help ---\n--- ftpd --help ---\n== 老问题还在不在（ARMv6 浮点）：awk / seq ==\n1.5+2.25=3.75\n1.0 1.5 2.0 \nod: unrecognized option: A\n  （od -A 不支持是板上本来就这样，scp 已经不用它了）\n== 老 applet 抽查（新编的别把旧的弄坏）==\nsh awk sed grep find xargs wget httpd crond dd cut tr base64 timeout \n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKTkVXPS92YXIvdG1wL2J1c3lib3gubmV3CmVjaG8gIj09IOi1t+S4gOS4qiBGVFDvvIjnlKjmlrAgYnVzeWJveO+8jDIwIOenkuWQjuiHquW3semAgOWHuu+8iT09IgokQkIgbWtkaXIgLXAgL3Zhci9sb2cKJE5FVyBmdHBkIC13IC1TIC8gPiAvdmFyL2xvZy9mdHBkLXRlc3QubG9nIDI+JjEgJgpQPSQhCmVjaG8gIiAgZnRwZCBwaWQ9JFAiCiRCQiBzbGVlcCAxCmVjaG8gIiAgOjIxIOebkeWQrCA9ICQoJEJCIG5ldHN0YXQgLWxuIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLWMgJzoyMSAnKSIKZWNobyAiPT0g55SoIG5jIOi1sOS4gOmBjeeZu+W9le+8iOWSjCBGVFAg5a6i5oi356uv5YGa55qE5LqL5LiA5qC377yJPT0iCiRCQiBwcmludGYgJ1VTRVIgY21cclxuUEFTUyBzYjYxMjBcclxuUFdEXHJcblRZUEUgSVxyXG5RVUlUXHJcbicgfCAkQkIgbmMgLXcgNSAxMjcuMC4wLjEgMjEgMj4mMSB8ICRCQiBoZWFkIC0xMgplY2hvICI9PSDmlLblt6UgPT0iCiRCQiBraWxsICRQIDI+L2Rldi9udWxsCiRCQiBzbGVlcCAxCmVjaG8gIiAgOjIxIOebkeWQrCA9ICQoJEJCIG5ldHN0YXQgLWxuIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLWMgJzoyMSAnKSIKZWNobyAiPT09IGZ0cGQg5pel5b+XID09PSIKJEJCIHRhaWwgLTYgL3Zhci9sb2cvZnRwZC10ZXN0LmxvZyAyPi9kZXYvbnVsbAplY2hvICI9PT0g6LSm5Y+35piv5ZCm5bCx57uq77yIZnRwIOWSjCBzc2gg5YWx55So77yJPT09IgokQkIgZ3JlcCAtYyAnXmNtOicgL3Zhci90bXAvcGFzc3dkIC92YXIvdG1wL3NoYWRvdyAyPi9kZXYvbnVsbAo=",
+                      "rc":  0,
+                      "sec":  2.1,
+                      "out":  "== 起一个 FTP（用新 busybox，20 秒后自己退出）==\n  ftpd pid=18829\n  :21 监听 = 0\n== 用 nc 走一遍登录（和 FTP 客户端做的事一样）==\nnc: can\u0027t connect to remote host (127.0.0.1): Connection refused\n== 收工 ==\n  :21 监听 = 0\n=== ftpd 日志 ===\n=== 账号是否就绪（ftp 和 ssh 共用）===\n/var/tmp/passwd:1\n/var/tmp/shadow:1\n__RC=0\n"
+                  }
+              ]
+}
