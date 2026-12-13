@@ -1,0 +1,29 @@
+{
+    "id":  "0035",
+    "note":  "刷完 r57 后再跑：全部走 HTTP（/cgi-bin/api?cmd=sh\u0026b64=...），验证 telemetry 通道并取回 dmesg/dev/ps，用来定位 telnet 秒断",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T10:18:23",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.14\nepoch=1797128302\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=61 ç§\nmem=30104 kB æ» / 1752 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=dmesg",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  ""
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=ZWNobyAiPT0gdXB0aW1lIjsgY2F0IC9wcm9jL3VwdGltZQplY2hvICI9PSBpbml0IjsgbHMgLWwgL3Byb2MvMS9leGU7IGhlYWQgLWMgOTAgL3Byb2MvMS9jbWRsaW5lOyBlY2hvCmVjaG8gIj09IGRldiI7IGxzIC1sIC9kZXYvdHR5IC9kZXYvemVybyAvZGV2L3B0bXggL2Rldi9jb25zb2xlIC9kZXYvbnVsbAplY2hvICI9PSBwcyI7IHBzIHwgaGVhZCAtMTYKZWNobyAiPT0gYXNoLW5vbmludGVyYWN0aXZlIjsgL2Jpbi9zaCAtYyAnZWNobyBTSC1DLU9LJwplY2hvICI9PSBkbWVzZy10YWlsIjsgZG1lc2cgfCB0YWlsIC0yMAplY2hvICI9PSBib290bG9nIjsgdGFpbCAtNiAvbnZyYW0vYm9vdGxvZy50eHQgMj4vZGV2L251bGwK",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "== uptime\n61.88 40.63\n== init\nlrwxrwxrwx    1         0 /proc/1/exe -\u003e /bin/busybox-musl\nhead: unrecognized option: c\n\n== dev\ncrw-rw----    1    1,   3 /dev/null\ncrw-rw----    1    5,   1 /dev/console\ncrw-rw----    1    5,   2 /dev/ptmx\ncrw-rw----    1    1,   5 /dev/zero\ncrw-rw----    1    5,   0 /dev/tty\n== ps\nhead: unrecognized option: 1\n== ash-noninteractive\nSH-C-OK\n== dmesg-tail\ntail: unrecognized option: 2\n== bootlog\n__RC=1\n"
+                  }
+              ]
+}
