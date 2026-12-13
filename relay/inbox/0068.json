@@ -1,0 +1,18 @@
+{
+  "id": "0068",
+  "note": "补 0067 的第 3 步：bbcheck 只看到 tail，FAIL 明细在 /var/tmp/bbcheck.fails 与 /var/log/bbcheck.log；顺带看内存（MemFree 才 1.4 MB）到底被谁占了。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZmFpbHMg5piO57uGID09IjsgJEJCIGNhdCAvdmFyL3RtcC9iYmNoZWNrLmZhaWxzIDI+L2Rldi9udWxsCmVjaG8gIj09IOaXpeW/l+mHjOeahCBGQUlMIOihjCA9PSI7ICRCQiBncmVwICJGQUlMIiAvdmFyL2xvZy9iYmNoZWNrLmxvZyAyPi9kZXYvbnVsbCB8ICRCQiB0YWlsIC02CmVjaG8gIj09IOWwj+e7k+ihjCA9PSI7ICRCQiBncmVwICJQQVNTPSIgL3Zhci9sb2cvYmJjaGVjay5sb2cgMj4vZGV2L251bGwgfCAkQkIgdGFpbCAtMgo=",
+      "timeout": 90,
+      "note": "bbcheck 那个 FAIL 到底是什么"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZnJlZSA9PSI7ICRCQiBmcmVlCmVjaG8gIj09IOWJjSAxMCDkuKrljaDlhoXlrZjnmoTov5vnqIvvvIhWU1ogS0LvvIk9PSIKJEJCIHBzIHwgJEJCIGdyZXAgLXYgIlBJRCIgfCAkQkIgc29ydCAtazMgLW4gfCAkQkIgdGFpbCAtMTAKZWNobyAiPT0gc2xhYiAvIOe8k+WtmCA9PSI7ICRCQiBncmVwIC1FICJeKE1lbVRvdGFsfE1lbUZyZWV8QnVmZmVyc3xDYWNoZWR8U3dhcFRvdGFsKSIgL3Byb2MvbWVtaW5mbwo=",
+      "timeout": 90,
+      "note": "内存与进程（MemFree 只有 1.4 MB）"
+    }
+  ]
+}
