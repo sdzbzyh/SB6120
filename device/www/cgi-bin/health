@@ -7,9 +7,7 @@
 BB=/bin/busybox-musl
 PING="$BB ping"
 
-echo "Content-Type: text/plain; charset=utf-8"
-printf 'Cache-Control: no-store\r\n'
-echo
+printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 
 say() { printf '%s|%s|%s\n' "$1" "$2" "$3"; }
 
@@ -35,46 +33,60 @@ else say "公网" bad "223.5.5.5 / 8.8.8.8 都不通"; fi
 NS=$($BB grep -c '^nameserver' /etc/resolv.conf 2>/dev/null)
 if [ "${NS:-0}" -gt 0 ] 2>/dev/null; then say "DNS 配置" ok "$($BB grep '^nameserver' /etc/resolv.conf | $BB tr '\n' ' ')"
 else say "DNS 配置" bad "/etc/resolv.conf 里没有 nameserver"; fi
-if $BB nslookup www.baidu.com >/dev/null 2>&1; then say "DNS 解析" ok "www.baidu.com 能解析"
-else say "DNS 解析" warn "解析失败（可能只是外网不通）"; fi
+# nslookup 的退出码和输出里的 "Address" 字样都不可信 —— 解析失败时它也会先打印
+# 服务器自己的地址，所以必须只认 "Name:" 之后的那一行。
+NSIP=$($BB nslookup www.baidu.com 2>/dev/null | $BB awk '/^Name:/{f=1} f&&/^Address/{print $3; exit}')
+if [ -n "$NSIP" ]; then say "DNS 解析" ok "www.baidu.com → $NSIP"
+else say "DNS 解析" warn "解析失败（若「公网」是 ok，问题在 DNS，看「DNS 配置」）"; fi
 
-# ---- 3. 服务 ----
-svc() {   # $1=名称  $2=ps 里的匹配串   $3=端口
-    if $BB ps 2>/dev/null | $BB grep -F "$2" | $BB grep -v grep >/dev/null 2>&1; then
-        case "$3" in
-            '') say "$1" ok "进程在" ;;
-            *)  if $BB netstat -ltn 2>/dev/null | $BB grep -q ":$3 "; then say "$1" ok "进程在，端口 $3 在听"
-                else say "$1" warn "进程在，但端口 $3 没在听"; fi ;;
-        esac
+# ---- 3. 服务 ---------------------------------------------------------------
+# 端口用 netstat 的 Local Address 列精确比对（":22$" 不会命中 2222）；
+# 进程用 ps 的固定串。以前拿 "dropbear-new -p 22" 当匹配串，"-p 2222" 也会命中。
+svcport() {   # $1=名称  $2=端口
+    if $BB netstat -ltn 2>/dev/null | $BB awk '{print $4}' | $BB grep -q ":$2\$"; then
+        say "$1" ok "端口 $2 在听"
     else
-        say "$1" bad "进程不在"
+        say "$1" bad "端口 $2 没在听"
     fi
 }
-svc "网页（80）"     "httpd -f -p 0.0.0.0:80" 80
-svc "SSH（22）"      "dropbear-new -p 22"     22
-svc "SSH（2222）"    "dropbear-new -p 2222"   2222
-svc "telnet（2323）" "utelnetd"               2323
-svc "网口自管"       "/etc/init.d/ethauto"    ""
+svcproc() {   # $1=名称  $2=ps 里的匹配串  $3=不在时的提示
+    if $BB ps 2>/dev/null | $BB grep -F "$2" | $BB grep -vF "grep -F" >/dev/null 2>&1; then
+        say "$1" ok "进程在"
+    else
+        say "$1" warn "${3:-进程不在}"
+    fi
+}
+svcport "网页（80）"     80
+svcport "SSH（22）"      22
+svcport "SSH（2222）"    2222
+svcport "telnet（2323）" 2323
+svcproc "网口自管" "/etc/init.d/ethauto" "没在跑（地址只在开机时设一次）"
+svcproc "定时任务" "crond" "没在跑（/nvram/crontab 不会被执行）"
 
 # ---- 4. 分区与环境 ----
 N=$($BB grep -c '^mtd' /proc/mtd 2>/dev/null)
 if [ "${N:-0}" = 8 ]; then say "分区表" ok "8 个分区（mtdparts 正常）"
 else say "分区表" bad "只有 ${N:-0} 个分区（应为 8 个，mtdparts 可能没拼对）"; fi
 
-AI=$($BB sed -n 's/^ACTIMAGE=//p' /proc/cmdline 2>/dev/null)
-[ -n "$AI" ] || AI=$(/usr/sbin/ubootenv get ACTIMAGE 2>/dev/null)
+# /proc/cmdline 里没有 ACTIMAGE=（它只出现在 U-Boot 环境里），直接问 ubootenv
+AI=$(/usr/sbin/ubootenv get ACTIMAGE 2>/dev/null)
 case "$AI" in 1|2) say "启动槽" ok "ACTIMAGE=$AI" ;; *) say "启动槽" warn "ACTIMAGE=${AI:-未知}" ;; esac
 
+MISSENV=""
 for v in evalval envpartsize ubootpartsize bootcmd; do
-    if /usr/sbin/ubootenv get "$v" >/dev/null 2>&1 && [ -n "$(/usr/sbin/ubootenv get "$v" 2>/dev/null)" ]; then
-        :
-    else
-        say "环境变量 $v" bad "缺失（删了会让 U-Boot 拼不出 mtdparts）"
-    fi
+    val=$(/usr/sbin/ubootenv get "$v" 2>/dev/null)
+    [ -n "$val" ] || MISSENV="$MISSENV $v"
 done
-say "环境变量" ok "evalval/envpartsize/ubootpartsize/bootcmd 都在"
+if [ -n "$MISSENV" ]; then
+    say "环境变量" bad "缺失:$MISSENV（删了会让 U-Boot 拼不出 mtdparts，机器会 VFS panic）"
+else
+    say "环境变量" ok "evalval / envpartsize / ubootpartsize / bootcmd 都在"
+fi
 
-# ---- 5. 资源 ----
+# ---- 5. 版本 / 资源 ----
+if [ -f /etc/sb6120-lite ]; then say "版本" ok "lite（SNMP / BPI / QoS 关闭）"
+else say "版本" ok "full（原厂 DOCSIS 功能全开）"; fi
+
 MF=$($BB sed -n 's/^MemFree:[ \t]*\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null)
 if [ -n "$MF" ] && [ "$MF" -gt 800 ]; then say "内存" ok "MemFree=${MF} kB"
 elif [ -n "$MF" ]; then say "内存" warn "MemFree=${MF} kB（偏紧）"

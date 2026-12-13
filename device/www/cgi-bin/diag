@@ -8,8 +8,7 @@
 # and reload the page -- `rx:` on ttyS0 must grow.  If it stays at 0 while the
 # terminal shows output, the wire/adapter/series-resistor on the board's RX
 # side is the problem (docs/hardware.md 2.1: R271/R272), not the firmware.
-echo "Content-Type: text/plain"
-echo
+printf 'Content-Type: text/plain\r\nCache-Control: no-store\r\n\r\n'
 echo "===== date ====="            ; date
 echo; echo "===== /proc/cmdline =====" ; cat /proc/cmdline
 echo; echo "===== serial ports (rx/tx counters) ====="

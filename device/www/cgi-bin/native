@@ -3,8 +3,7 @@
 #
 # 页面拿这份输出的文本做子串匹配：进程名出现 = 在跑，模块名出现 = 已加载。
 # 不做任何解析，设备上没有 sed/awk/head/tail，越简单的输出越可靠。
-echo "Content-Type: text/plain"
-echo
+printf 'Content-Type: text/plain\r\nCache-Control: no-store\r\n\r\n'
 
 echo "### ps"
 ps 2>/dev/null

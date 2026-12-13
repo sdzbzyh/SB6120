@@ -9,13 +9,20 @@
 # 而排障真正要看的是 ethauto.log / dnsfix.log / sb-net.log / websrv.log。
 BB=/bin/busybox-musl
 
-echo "Content-Type: text/plain; charset=utf-8"
-printf 'Cache-Control: no-store\r\n'
-echo
+printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 
 q=${QUERY_STRING:-}
-f=${q#*f=}; f=${f%%&*}
-n=${q#*n=}; n=${n%%&*}
+# 逐段取参数：以前用 ${q#*f=} 硬切，只带 n= 不带 f= 时会把 "n=300" 当成文件名，
+# 直接落到"列出可用文件"分支（看着像参数没生效）。
+f=""; n=200
+OLDIFS=$IFS; IFS='&'
+for kv in $q; do
+    case "$kv" in
+        f=*) f=${kv#f=} ;;
+        n=*) n=${kv#n=} ;;
+    esac
+done
+IFS=$OLDIFS
 case "$n" in ''|*[!0-9]*) n=200 ;; esac
 [ "$n" -gt 2000 ] 2>/dev/null && n=2000
 

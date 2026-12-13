@@ -134,6 +134,8 @@ cp device/bin/dropbear          "$RFS/usr/sbin/dropbear-new"
 # firmware/tests/dropbearkey-armv6 到 /var/tmp/dropbearkey，/etc/init.d/sshnew 会自动用它。
 cp device/etc/init.d/sshnew     "$RFS/etc/init.d/sshnew"
 cp device/etc/init.d/ntp        "$RFS/etc/init.d/ntp"
+# r75: crond（busybox 自带 applet）+ /nvram/crontab
+cp device/etc/init.d/crond      "$RFS/etc/init.d/crond"
 cp device/etc/httpd-www2.conf   "$RFS/etc/httpd-www2.conf"
 cp device/usr/sbin/usbgadget    "$RFS/usr/sbin/usbgadget"
 cp device/usr/sbin/bbcheck      "$RFS/usr/sbin/bbcheck"
@@ -288,7 +290,9 @@ PY
 # 8080 刷写台：busybox httpd + CGI（原厂 ti_webserver 会吞 POST body）
 mkdir -p "$RFS/www2/cgi-bin"
 cp device/www2/index.html       "$RFS/www2/index.html"
-cp device/www2/cgi-bin/api      "$RFS/www2/cgi-bin/api"
+# r75: 8080 那台不再存一份 api 副本 —— 两份曾经完全一样，改了主站那份就会留下旧逻辑。
+#      现在 8080 直接装主站同一个文件（一个源头）。
+cp device/www/cgi-bin/api       "$RFS/www2/cgi-bin/api"
 cp device/etc/init.d/wwwflash   "$RFS/etc/init.d/wwwflash"
 chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash" "$RFS/www/cgi-bin/health" "$RFS/www/cgi-bin/log"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
@@ -299,6 +303,7 @@ chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "
           "$RFS/etc/init.d/bblinks" "$RFS/etc/init.d/dnsfix" "$RFS/usr/sbin/bbpull" "$RFS/usr/sbin/sshprep"
 chmod 755 "$RFS/usr/sbin/dropbear-new" \
           "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget" \
+          "$RFS/etc/init.d/crond" \
           "$RFS/usr/sbin/bbcheck"
 chmod 644 "$RFS/etc/httpd-www2.conf"
 # dropbear 的主机私钥只给 root 读（原厂是 0644）
@@ -437,6 +442,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 可选 NTP 对时：没有 RTC，开机就是 1970；只有 /nvram/ntpserver 存在才动作。
          b"if [ -x /etc/init.d/ntp ]; then\n"
          b"    /etc/init.d/ntp >/dev/null 2>&1 &\n"
+         b"fi\n"
+         # r75: 定时任务（busybox crond，配置在 /nvram/crontab）。默认表只做对时。
+         # 后台起：它内部有 sleep 1 等 crond 落定，rcS 是阻塞的，不要让它拖慢开机
+         b"if [ -x /etc/init.d/crond ]; then\n"
+         b"    ( /etc/init.d/crond start >/dev/null 2>&1 & )\n"
          b"fi\n"
          # /dev/i2c-0：内核有 i2c-dev，但原厂 /dev 里没有节点，`sbflash i2c` 一上来就
          # cannot open。主设备号从 /proc/devices 现读，不猜。
@@ -752,6 +762,23 @@ if os.environ.get("LITE") == "1":
         out.append(line)
     open(p, "wb").write(b"\n".join(out))
     print("   docsis.pcd: lite -> BPI*/SNMPAGENT/QOSDSXSM = NO，%d 行 START_COND 已摘除依赖" % changed)
+
+    # r75：规则关掉之后，SNMP 那套文件在 lite 里就是死重量 —— 一并摘掉。
+    # 证据：`readelf -d` 扫遍整棵 rootfs，没有任何二进制的 DT_NEEDED 里有 libsnmp.so
+    #      （只有 snmp_agent_cm 自己用）；除 pcd 外只有 productionmode / runmotodebug
+    #      两个**工厂脚本**按名字提到 snmp_agent_cm / snmpcmd，正常开机不会碰。
+    # bpi_* / qos_dsx_sm 只有七十来 KB，留着不删（万一有脚本按名字找它们）。
+    freed = 0
+    for rel in ("lib/libsnmp.so", "usr/sbin/snmp_agent_cm", "usr/sbin/snmpcmd"):
+        f = os.path.join(rfs, rel)
+        if os.path.exists(f):
+            freed += os.path.getsize(f)
+            os.unlink(f)
+    print("   lite: 删掉 SNMP 三件（libsnmp/snmp_agent_cm/snmpcmd），省 %d KB" % (freed // 1024))
+    # 留个标记文件：网页「系统 → 一键体检」会据此说明这是 lite
+    with open(os.path.join(rfs, "etc/sb6120-lite"), "w") as fh:
+        fh.write("lite: SNMP / BPI / QoS 未启用（docsis.pcd 五条规则 ACTIVE=NO\n"
+                 "      + libsnmp.so / snmp_agent_cm / snmpcmd 已移除）。\n")
 
     # 网页「原生功能」页同步标成"关"，别让页面和实际对不上
     p = rfs + "/www/natfeat.htm"

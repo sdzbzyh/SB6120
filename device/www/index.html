@@ -160,6 +160,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
       <option value="websrv">websrv（80 端口）</option>
       <option value="bbcheck">bbcheck</option>
       <option value="bblinks">bblinks</option>
+      <option value="wwwflash">wwwflash（8080 刷写台）</option>
       <option value="boot">boot-stamp</option>
     </select>
     <button class="ghost" onclick="loadLog()">刷新</button>
@@ -317,6 +318,11 @@ function api(q, opt){
       return r.text();
     });
 }
+// r75：凡是"会改变设备状态"的调用一律 POST（服务端也只认 POST）
+function apiPost(q){
+  return fetch('cgi-bin/api?'+q, {method:'POST', body:'', cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
+}
 function kv(text){
   var o={};
   text.split('\n').forEach(function(l){
@@ -407,7 +413,7 @@ function envSave(){
       loadEnv(); return;
     }
     var k=diff[i++];
-    api('cmd=envset&k='+encodeURIComponent(k)+'&v='+encodeURIComponent(now[k]))
+    apiPost('cmd=envset&k='+encodeURIComponent(k)+'&v='+encodeURIComponent(now[k]))
       .then(function(t){
         var d=kv(t);
         if(d.ok==='1') step();
@@ -447,7 +453,7 @@ function writeSlot(){
   if(!state.up){ msg('fl-msg','err','请先上传'); return; }
   if(!confirm('将写入 UBFI'+slot+' 并重启，继续？')) return;
   msg('fl-msg','info','正在擦除并写入 UBFI'+slot+'，请勿断电…');
-  api('cmd=flash&slot='+slot).then(function(t){
+  apiPost('cmd=flash&slot='+slot).then(function(t){
     var d=kv(t);
     if(d.ok==='1'){ msg('fl-msg','ok','写入完成，正在重启…'); setTimeout(function(){location.href='/';},4000); }
     else msg('fl-msg','err','写入失败：'+(d.error||t));
@@ -480,7 +486,7 @@ function fetchT(url,ms){
 function diagRun(k){
   var out=$('sh-out') || $('cli-out');
   if(out) out.textContent='（执行 '+k+' …）';
-  fetch('cgi-bin/sbdiag?'+k,{cache:'no-store'})
+  fetch('cgi-bin/sbdiag?'+k,{method:'POST', body:'', cache:'no-store'})
     .then(function(r){ return r.text(); })
     .then(function(t){ if(out) out.textContent=t; })
     .catch(function(e){ if(out) out.textContent='!! 执行失败：'+e.message; });
@@ -596,7 +602,7 @@ function ethRefresh(){
 }
 function ethDo(m){
   ethShow('执行中：'+m+'（约 5~15 秒）…');
-  fetch('cgi-bin/eth?'+m,{cache:'no-store'}).catch(function(){});
+  fetch('cgi-bin/eth?'+m,{method:'POST', body:'', cache:'no-store'}).catch(function(){});
   var n=0;
   (function tick(){
     if(n>=6) return;
@@ -750,7 +756,7 @@ function runHealth(){
 
 function reboot(){
   if(!confirm('确定重启？')) return;
-  api('cmd=reboot').then(function(){ msg('sys-msg','info','已发送重启命令'); })
+  apiPost('cmd=reboot').then(function(){ msg('sys-msg','info','已发送重启命令'); })
     .catch(function(){ msg('sys-msg','info','已发送重启命令'); });
 }
 // 每个初始化各自独立，任何一个出错都不影响其它标签页

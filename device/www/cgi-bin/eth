@@ -11,13 +11,34 @@
 #
 # 改写地址会让当前 HTTP 连接断掉，所以一律丢到后台执行，网页只负责轮询状态。
 
-echo "Content-Type: text/plain"
-echo
+printf 'Content-Type: text/plain\r\nCache-Control: no-store\r\n\r\n'
+
+# ---- r75：同源检查 ---------------------------------------------------------
+# 只判"请求是不是从别的网站发起来的"：浏览器一定带 Referer 或 Origin，
+# 而 curl / relay / PowerShell 都不带。带且不是本机地址 -> 拒绝；不带 -> 放行。
+# 这样网页里的 <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 打不动设备，
+# 而不改任何脚本的用法（relay 的 runner 照旧）。
+same_origin() {
+    src=${HTTP_ORIGIN:-}
+    [ -n "$src" ] || src=${HTTP_REFERER:-}
+    [ -z "$src" ] && return 0
+    [ -z "${HTTP_HOST:-}" ] && return 0
+    case "$src" in
+        "http://$HTTP_HOST"|"http://$HTTP_HOST/"*) return 0 ;;
+        http://*|https://*) return 1 ;;
+    esac
+    return 0
+}
 
 Q=$(echo "$QUERY_STRING" | cut -d'&' -f1)
 
 case "$Q" in
   auto|client|server|static|follow|staticup)
+      # r75：改角色会断网，也只认 POST（否则一个 <img src="...?server"> 就能把网口变成 DHCP 服务器）
+      if [ "${REQUEST_METHOD:-GET}" != "POST" ] || ! same_origin; then
+          echo "error: '$Q' 只接受本站页面发起的 POST"
+          exit 0
+      fi
       /etc/init.d/ethauto "$Q" >> /var/tmp/ethauto.log 2>&1 &
       echo "started $Q"
       ;;

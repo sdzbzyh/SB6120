@@ -1,0 +1,72 @@
+#!/bin/sh
+# /etc/init.d/crond -- busybox crond（定时任务）。r75 新增。
+#
+# why：这台机器没有 RTC，长时间跑会漂（下过雨的对时只发生在开机）；用户想"每天
+# 凌晨重启一次""每 6 小时校一次时"以前只能自己 ssh 进去挂个 while sleep。
+# busybox 自带 crond/crontab，装个薄壳就能用，配置放在 /nvram（jffs2，重启不丢）。
+#
+# 用法：
+#   /etc/init.d/crond            启动（把 /nvram/crontab 同步进 spool）
+#   /etc/init.d/crond reload     改完 /nvram/crontab 后让它生效
+#   /etc/init.d/crond stop|status
+#
+# 配置格式就是标准 crontab（没有"用户"那一列，整机只有 root）：
+#   cat > /nvram/crontab <<'X'
+#   0 4 * * *    /usr/sbin/sbflash reboot          # 每天 4 点重启
+#   0 */6 * * *  /etc/init.d/ntp once >/dev/null 2>&1
+#   X
+#   /etc/init.d/crond reload
+BB=/bin/busybox-musl
+SRC=/nvram/crontab
+DIR=/var/spool/cron/crontabs
+TAB=$DIR/root
+LOG=/var/log/crond.log
+
+mkdir -p "$DIR" /var/log 2>/dev/null
+
+running() { [ -n "$("$BB" pidof crond 2>/dev/null)" ]; }
+
+sync_tab() {
+    if [ -f "$SRC" ]; then
+        cp "$SRC" "$TAB" || return 1
+    else
+        # 没配置就给一份保守的默认表：只做对时，不做任何会改变状态的事
+        cat > "$TAB" <<'X'
+# 默认表（r75）：每 6 小时对一次时。没有 /nvram/ntpserver 时这条什么也不做。
+0 */6 * * * /etc/init.d/ntp once >/dev/null 2>&1
+X
+        cp "$TAB" "$SRC" 2>/dev/null
+    fi
+    chmod 600 "$TAB" 2>/dev/null
+    return 0
+}
+
+case "$1" in
+  start)
+    if running; then echo "crond 已在运行"; exit 0; fi
+    sync_tab || { echo "无法写入 $TAB"; exit 1; }
+    "$BB" crond -l 0 -c "$DIR" -b >> "$LOG" 2>&1
+    sleep 1
+    if running; then
+        echo "crond 已启动（配置 $SRC，日志 $LOG）"
+    else
+        echo "crond 启动失败，见 $LOG"; exit 1
+    fi
+    ;;
+  stop)
+    if running; then "$BB" kill $("$BB" pidof crond) && echo "crond 已停止"; else echo "crond 没在跑"; fi
+    ;;
+  reload|restart)
+    "$0" stop >/dev/null 2>&1
+    sleep 1
+    "$0" start
+    ;;
+  status)
+    if running; then echo "crond 运行中（pid $("$BB" pidof crond)）"; else echo "crond 没在跑"; fi
+    [ -f "$SRC" ] && echo "配置：$SRC（$("$BB" wc -l < "$SRC") 行）"
+    ;;
+  *)
+    echo "用法：$0 {start|stop|reload|status}"; exit 1
+    ;;
+esac
+exit 0

@@ -4,14 +4,14 @@
 #   GET  /cgi-bin/api?cmd=status        -> 固件/内存/ACTIMAGE/分区
 #   GET  /cgi-bin/api?cmd=parts
 #   GET  /cgi-bin/api?cmd=env
-#   GET  /cgi-bin/api?cmd=envset&k=&v=
+#   POST /cgi-bin/api?cmd=envset&k=&v=
 #   GET  /cgi-bin/api?cmd=log
-#   GET  /cgi-bin/api?cmd=reboot
-#   GET  /cgi-bin/api?cmd=flash&slot=1|2      写「另一个」槽位并改 ACTIMAGE
+#   POST /cgi-bin/api?cmd=reboot
+#   POST /cgi-bin/api?cmd=flash&slot=1|2      写「另一个」槽位并改 ACTIMAGE
 #   POST /cgi-bin/api?cmd=upload              请求体 = puma5_ubfi 镜像，落 /var/tmp/upload.bin
 #   POST /cgi-bin/api?cmd=recv&slot=1|2       请求体直接流式写进槽位（不落盘，省内存）
 #   GET  /cgi-bin/api?cmd=check&slot=1|2      只读校验；也可 cmd=check&part=N
-#   GET  /cgi-bin/api?cmd=settime&t=<epoch>   设系统时间（没有 RTC）
+#   POST /cgi-bin/api?cmd=settime&t=<epoch>   设系统时间（没有 RTC）
 #
 # r56 新增两条「不走 pty」的诊断通道 —— 串口/telnet 都不可用时也能拿到现场：
 #   GET  /cgi-bin/api?cmd=dmesg               内核环形缓冲最后 40 行
@@ -26,6 +26,23 @@
 
 : "${QUERY_STRING:=}"
 
+# ---- r75：同源检查 ---------------------------------------------------------
+# 只判"请求是不是从别的网站发起来的"：浏览器一定带 Referer 或 Origin，
+# 而 curl / relay / PowerShell 都不带。带且不是本机地址 -> 拒绝；不带 -> 放行。
+# 这样网页里的 <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 打不动设备，
+# 而不改任何脚本的用法（relay 的 runner 照旧）。
+same_origin() {
+    src=${HTTP_ORIGIN:-}
+    [ -n "$src" ] || src=${HTTP_REFERER:-}
+    [ -z "$src" ] && return 0
+    [ -z "${HTTP_HOST:-}" ] && return 0
+    case "$src" in
+        "http://$HTTP_HOST"|"http://$HTTP_HOST/"*) return 0 ;;
+        http://*|https://*) return 1 ;;
+    esac
+    return 0
+}
+
 case "$QUERY_STRING" in
   cmd=dmesg*)
     case "$REMOTE_ADDR" in
@@ -33,10 +50,11 @@ case "$QUERY_STRING" in
         *) printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: remote address %s\r\n' "$REMOTE_ADDR"; exit 0 ;;
     esac
     printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
-    dmesg 2>&1 | tail -40
+    /bin/busybox-musl dmesg 2>&1 | /bin/busybox-musl tail -40
     exit 0
     ;;
   cmd=sh*)
+    same_origin || { printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: cross-site request\r\n'; exit 0; }
     case "$REMOTE_ADDR" in
         192.168.*|10.*|127.*|"") ;;
         *) printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: remote address %s\r\n' "$REMOTE_ADDR"; exit 0 ;;
@@ -48,7 +66,7 @@ case "$QUERY_STRING" in
         printf 'usage: cmd=sh&b64=<base64 script>\r\n'
         exit 0
     fi
-    printf '%s' "$b" | base64 -d > /var/tmp/cgi.$$ 2>/dev/null
+    printf '%s' "$b" | /bin/busybox-musl base64 -d > /var/tmp/cgi.$$ 2>/dev/null
     if [ ! -s /var/tmp/cgi.$$ ]; then
         printf 'base64 decode failed (%s bytes of input)\r\n' "${#b}"
         rm -f /var/tmp/cgi.$$
@@ -59,10 +77,25 @@ case "$QUERY_STRING" in
     # 改成先落到普通文件，再 tail 文件：后台子进程拿着普通文件的 fd 不会挡住任何人。
     o=/var/tmp/cgi.$$.out
     { /bin/sh /var/tmp/cgi.$$ >"$o" 2>&1 </dev/null; printf '__RC=%s\n' "$?" >>"$o"; }
-    tail -c 40000 "$o" 2>/dev/null
+    /bin/busybox-musl tail -c 40000 "$o" 2>/dev/null
     rm -f /var/tmp/cgi.$$ "$o"
     exit 0
     ;;
+esac
+
+# ---- r75：写操作只认 POST -------------------------------------------------
+# 以前 `cmd=reboot` / `cmd=flash&slot=2` 用 GET 就能触发 —— 浏览器里随便一个
+# <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 就能把机器重启，刷新槽位同理。
+# 这里把"会改变设备状态"的几条钉死成 POST；读操作（status/parts/env/log/check/dmesg/sh）不受影响。
+case "$QUERY_STRING" in
+  cmd=reboot*|cmd=flash*|cmd=recv*|cmd=upload*|cmd=envset*|cmd=settime*)
+      if [ "${REQUEST_METHOD:-GET}" != "POST" ] || ! same_origin; then
+          printf 'Content-Type: text/plain\r\n\r\n'
+          printf 'error: %s 只接受本站页面发起的 POST（防 CSRF）\r\n' \
+                 "${QUERY_STRING%%&*}"
+          exit 0
+      fi
+      ;;
 esac
 
 exec /usr/sbin/sbflash www "$QUERY_STRING" "${REQUEST_METHOD:-GET}" "${CONTENT_LENGTH:-0}"
