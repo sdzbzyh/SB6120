@@ -1,0 +1,96 @@
+#!/bin/sh
+# /www/cgi-bin/net -- 网口 / 角色 / 地址 的机器可读视图（纯 shell，不需要编译）
+#
+#   GET /cgi-bin/net            -> 一行一个字段，供网页和 relay 的 runner 判断
+#   GET /cgi-bin/net?auto       -> 后台重新侦测（对端是 DHCP 服务器就取地址，否则自己发）
+#   GET /cgi-bin/net?client     -> 强制客户端（失败回落服务器）
+#   GET /cgi-bin/net?server     -> 强制作服务器
+#   GET /cgi-bin/net?static     -> 固定 192.168.100.1，不起 DHCP
+#   GET /cgi-bin/net?staticup   -> 用 /nvram/ethauto.static 里的固定上游
+#
+# 为什么要这个文件：relay 的 runner 在 PC 上，它以前写死连 192.168.3.200；
+# 一旦设备改成 DHCP 客户端（上游换网段）就找不到设备了。现在 runner 只要扫一遍
+# 局域网、按 version= 这一行认出我们，再用本 CGI 读到的 addrs 记住地址。
+#
+# 输出字段（值里不含空格，方便 PC 侧直接按 = 切）：
+#   host=<http 请求到达时用的主机名>
+#   mode=<client|server|static|staticup|factory|unknown>
+#   lan=<网口名>
+#   addrs=<本机在该网口上的全部 IPv4，逗号分隔>
+#   peer=<dhcp-server|none|unknown>
+#   dhcp=<ours|factory|none>
+
+echo "Content-Type: text/plain; charset=utf-8"
+echo "Cache-Control: no-store"
+echo
+
+ETH=/etc/init.d/ethauto
+ST=$($ETH status 2>/dev/null)
+
+q=$(echo "$QUERY_STRING" | cut -d'&' -f1)
+case "$q" in
+  auto|client|server|static|staticup)
+      $ETH "$q" >> /var/tmp/ethauto.log 2>&1 &
+      echo "started=$q"
+      exit 0
+      ;;
+esac
+
+# --- 从 status 的输出里刨字段（数据量很小，逐行看即可） ---
+mode=unknown
+lan=unknown
+addrs=
+peer=unknown
+dhcp=none
+
+while read -r line; do
+    case "$line" in
+      state_file:*)
+          set -- $line
+          for kv in "$@"; do
+              case "$kv" in
+                mode=*) mode=${kv#mode=} ;;
+              esac
+          done
+          ;;
+      lan=*)
+          set -- $line
+          for kv in "$@"; do
+              case "$kv" in
+                lan=*)  lan=${kv#lan=} ;;
+                addrs=*) addrs=${kv#addrs=} ;;
+              esac
+          done
+          ;;
+      dhcp=*) dhcp=${line#dhcp=} ;;
+      *) ;;
+    esac
+done <<EOF
+$ST
+EOF
+
+# 角色 -> 对端的推断
+case "$mode" in
+  client)    peer=dhcp-server ;;
+  server)    peer=dhcp-client ;;
+  staticup)  peer=unknown ;;
+  static)    peer=unknown ;;
+  factory)   peer=factory-dhcp ;;
+esac
+
+# addrs 里的逗号换成空格，网页好显示；这里保持逗号，PC 侧 split 更方便
+echo "host=${HTTP_HOST:-}"
+echo "mode=$mode"
+echo "lan=$lan"
+echo "addrs=${addrs:-none}"
+echo "peer=$peer"
+echo "dhcp=$dhcp"
+
+# 顺带给出网关和 DNS（自己的 /etc/resolv.conf 里有什么就报什么）
+gw=$(route -n 2>/dev/null | while read d g m f rest; do
+        case "$d" in 0.0.0.0) echo "$g"; break ;; esac
+     done | head -n 1)
+echo "gw=${gw:-none}"
+DNS=$(grep -a '^nameserver' /etc/resolv.conf 2>/dev/null | while read k v; do echo -n "$v,"; done)
+echo "dns=${DNS:-none}"
+exit 0

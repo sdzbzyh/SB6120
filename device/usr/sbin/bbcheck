@@ -46,12 +46,15 @@ FAIL=0
 SKIP=0
 
 mkdir -p /var/log /var/tmp 2>/dev/null
+rm -f /var/tmp/bbcheck.fails 2>/dev/null
 echo "=== bbcheck $(date) mode=$MODE" >> "$LOG"
 
 # 计数用「串长度」而不是算术：原厂 busybox 1.15.2 编译时关掉了 $(( ))，
 # 而这脚本的第一个字就是要在**原厂 shell** 下跑起来 —— 用算术它会第 43 行就死。
 ok()   { echo "PASS  $1"; PASS="$PASS."; }
-bad()  { echo "FAIL  $1   [$2]"; FAIL="$FAIL."; echo "FAIL $1 [$2]" >> "$LOG"; }
+FAILS=/var/tmp/bbcheck.fails
+bad()  { echo "FAIL  $1   [$2]"; FAIL="$FAIL."; echo "FAIL $1 [$2]" >> "$LOG"
+         echo "$1   [$2]" >> "$FAILS"; }
 skip() { echo "SKIP  $1   ($2)"; SKIP="$SKIP."; }
 
 cleanup() {
@@ -307,6 +310,10 @@ skip "renice" "会改自己的调度优先级，收益为零"
 echo
 echo "---- 小结 ----"
 echo "PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"
+if [ -s /var/tmp/bbcheck.fails ]; then
+    echo "---- FAIL 明细（子 shell / 重定向里丢掉的也在这里）----"
+    cat /var/tmp/bbcheck.fails
+fi
 audit
 {
     echo "RESULT PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"

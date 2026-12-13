@@ -71,6 +71,32 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <main>
 
 <section id="tab-status" class="on">
+  <h2>快捷入口</h2>
+  <div class="row" id="quick">
+    <a class="btn act" id="lnk-flash" href="#" target="_blank">8080 刷写台（上传 / 写槽 / 改 ACTIMAGE）</a>
+    <a class="btn ghost" href="cgi-bin/sh" target="_blank">HTTP shell 通道</a>
+    <a class="btn ghost" href="cgi-bin/net" target="_blank">网络与角色（机器可读）</a>
+    <a class="btn ghost" href="cgi-bin/api?cmd=status" target="_blank">机器状态（api）</a>
+    <a class="btn ghost" href="cmdmenu.htm" target="_blank">DOCSIS 菜单树</a>
+  </div>
+  <div class="hint">
+    8080 那一套（<code>/www2</code>）是 busybox httpd + 真·POST，能直接把固件写进槽位；
+    本页（80 端口）从 r61 起也是 busybox httpd 了，同样支持请求体。
+  </div>
+
+  <h2>网络 / 角色</h2>
+  <table id="t-net"><tr><th>读取中…</th><td></td></tr></table>
+  <div class="row">
+    <button class="ghost" onclick="loadNet()">刷新</button>
+    <a class="btn ghost" href="cgi-bin/net?auto">重新侦测（自动）</a>
+    <a class="btn ghost" href="cgi-bin/net?server">强制当服务器</a>
+    <a class="btn ghost" href="cgi-bin/net?client">强制当客户端</a>
+  </div>
+  <div class="hint">
+    <b>自动模式</b>：对端有 DHCP 服务器就取地址当客户端，没有就自己发地址当服务器；
+    每 60 秒复判一次，上游换网段/换接法会自动跟上。设备不再依赖固定的 192.168.3.200。
+  </div>
+
   <h2>系统状态</h2>
   <table id="t-status"><tr><th>读取中…</th><td></td></tr></table>
   <div class="row"><button class="ghost" onclick="loadStatus()">刷新</button></div>
@@ -101,11 +127,10 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <section id="tab-flash">
   <h2>刷写固件（UBFI）</h2>
   <div id="fl-warn" class="msg info">
-    这台设备的 <code>ti_webserver</code> <b>不接受请求体</b>（<code>websrv.log</code> 里是
-    <code>WebSrv Error: Read Timeout.</code>），而 30104 KB 内存里只剩约 1 MB 空闲，
-    装不下 3 MB 的镜像 —— <b>网页刷固件在这台机器上走不通</b>。
-    请继续用 TFTP + U-Boot 钩子：电脑上跑 <code>tools/tftp_server.py</code>，
-    U-Boot 里 <code>run update1</code>。下面这些按钮仅供其它设备参考，不会生效。
+    <b>r61 起 80 端口换成 busybox httpd，请求体已经能交给 CGI</b>；不过整包 3 MB 的 UBFI
+    在 30 MB 内存里做缓冲仍有风险，<b>推荐走 8080 刷写台</b>（那边是流式写入 mtd，
+    见本页顶部"快捷入口"），或者 TFTP + U-Boot 钩子
+    （<code>tools/tftp_server.py</code> + <code>run update1</code>）。
   </div>
   <div id="fl-msg" class="msg"></div>
   <div class="row">
@@ -261,6 +286,11 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 var CLI_CHUNKS=6;
 /* CLI_TREE_END */
 var state = {env:null, up:null};
+// 8080 刷写台：用**当前访问的主机名**拼，不写死 IP（上游换网段也能用）
+(function(){
+  var l=document.getElementById('lnk-flash');
+  if(l) l.href='http://'+location.hostname+':8080/';
+})();
 function $(id){return document.getElementById(id);}
 function msg(id, cls, text){var e=$(id); e.className='msg '+cls; e.textContent=text;}
 function api(q, opt){
@@ -303,7 +333,19 @@ function loadStatus(){
     $('hdr-ver').textContent=d.version||'SB6120';
     $('hdr-act').textContent='ACTIMAGE='+(d.actimage||'?');
     loadParts();
+    loadNet();
   }).catch(function(e){ msg('bk-msg','err','状态读取失败：'+e.message); });
+}
+function loadNet(){
+  fetch('cgi-bin/net',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+    var d=kv(t), rows='';
+    var map=[['当前角色','mode'],['网口','lan'],['本机地址','addrs'],['对端类型','peer'],
+             ['DHCP 归属','dhcp'],['默认网关','gw'],['DNS','dns']];
+    map.forEach(function(p){
+      if(d[p[1]]) rows+='<tr><th>'+p[0]+'</th><td><code>'+esc(d[p[1]])+'</code></td></tr>';
+    });
+    $('t-net').innerHTML=rows||'<tr><th>无数据</th><td></td></tr>';
+  }).catch(function(e){ $('t-net').innerHTML='<tr><th>读取失败</th><td>'+esc(e.message)+'</td></tr>'; });
 }
 function loadParts(){
   api('cmd=parts').then(function(t){

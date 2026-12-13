@@ -101,6 +101,8 @@ cp device/www/cgi-bin/sh        "$RFS/www/cgi-bin/sh"
 cp device/www/cgi-bin/eth       "$RFS/www/cgi-bin/eth"
 cp device/www/cgi-bin/native    "$RFS/www/cgi-bin/native"
 cp device/www/cgi-bin/sbdiag    "$RFS/www/cgi-bin/sbdiag"
+# r62: /cgi-bin/net —— 网口/角色/地址的机器可读视图（主页"网络 / 角色"和 relay 的 runner 都用它）
+cp device/www/cgi-bin/net       "$RFS/www/cgi-bin/net"
 cp device/www/natfeat.htm       "$RFS/www/natfeat.htm"
 cp device/www/cmdmenu.htm       "$RFS/www/cmdmenu.htm"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
@@ -285,7 +287,7 @@ cp device/www2/cgi-bin/api      "$RFS/www2/cgi-bin/api"
 cp device/etc/init.d/wwwflash   "$RFS/etc/init.d/wwwflash"
 chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
-chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" \
+chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" "$RFS/www/cgi-bin/net" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
           "$RFS/etc/init.d/scanstop" "$RFS/etc/init.d/climap" \
           "$RFS/etc/init.d/telnetd" "$RFS/etc/init.d/ethauto" "$RFS/etc/init.d/ssh" \
