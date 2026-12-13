@@ -110,4 +110,21 @@ case "$QUERY_STRING" in
       ;;
 esac
 
+# ---- r77：settime 不能把时钟设到 2000 年以前 ------------------------------
+# 0073 里就吃过一次：验收单自己 POST 了 t=1，时钟当场变成 1970，所有日志时间、证书校验
+# 全跟着坏（这台机器没有 RTC，只能等下一次对时）。
+case "$QUERY_STRING" in
+  cmd=settime*)
+      t=${QUERY_STRING#*t=}; t=${t%%&*}
+      case "$t" in
+        ''|*[!0-9]*) : ;;
+        *) if [ "$t" -lt 946684800 ]; then
+               printf 'Content-Type: text/plain\r\n\r\n'
+               printf 'error: 拒绝把时钟设到 2000 年以前（t=%s）；要用 NTP：/etc/init.d/ntp once\r\n' "$t"
+               exit 0
+           fi ;;
+      esac
+      ;;
+esac
+
 exec /usr/sbin/sbflash www "$QUERY_STRING" "${REQUEST_METHOD:-GET}" "${CONTENT_LENGTH:-0}"

@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-13 v15"
+$VERSION = "2026-12-13 v16"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -170,10 +170,24 @@ function Invoke-TelnetStep($cmd, $timeout) {
 
 function Invoke-HttpStep($query, $timeout) {
     $uri = "http://${BoxIP}:${HttpPort}/cgi-bin/api?$query"
-    try { return (Invoke-WebRequest -Uri $uri -UseBasicParsing -TimeoutSec $timeout).Content }
+    $hdr = @{ "X-Requested-With" = "sb6120" }
+    try { return (Invoke-WebRequest -Uri $uri -Headers $hdr -UseBasicParsing -TimeoutSec $timeout).Content }
     catch {
         return ("HTTP failed on $uri : " + $_.Exception.Message +
                 "  (port auto-detect tried 8080 then 80 - override with -HttpPort N)")
+    }
+}
+
+function Invoke-PostStep($path, $body, $timeout) {
+    if (-not $path) { $path = "/cgi-bin/sh" }
+    $uri = "http://${BoxIP}:${HttpPort}${path}"
+    $hdr = @{ "X-Requested-With" = "sb6120" }
+    $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+    try {
+        return (Invoke-WebRequest -Uri $uri -Method POST -Headers $hdr -Body $bytes `
+                -ContentType "application/octet-stream" -UseBasicParsing -TimeoutSec $timeout).Content
+    } catch {
+        return ("POST failed on $uri : " + $_.Exception.Message + "  (body " + $bytes.Length + " bytes)")
     }
 }
 
@@ -189,8 +203,9 @@ function Invoke-Step($step) {
     if ($step.timeout) { $t = [int]$step.timeout }
     if ($via -eq "telnet") { return @{ rc = 0; out = (Invoke-TelnetStep $step.cmd $t) } }
     if ($via -eq "http")   { return @{ rc = 0; out = (Invoke-HttpStep $step.cmd $t) } }
+    if ($via -eq "post")   { return @{ rc = 0; out = (Invoke-PostStep $step.path $step.body $t) } }
     if ($via -eq "local")  { return @{ rc = 0; out = (Invoke-LocalStep $step.cmd) } }
-    return @{ rc = 1; out = "REFUSED: unknown via=$via (only telnet/http/local)" }
+    return @{ rc = 1; out = "REFUSED: unknown via=$via (only telnet/http/post/local)" }
 }
 
 # ---------------------------------------------------------------- inbox / done
