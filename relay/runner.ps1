@@ -109,13 +109,17 @@ function Invoke-TelnetStep($cmd, $timeout) {
     catch { return "TELNET FAILED: cannot connect to ${BoxIP}:${TelnetPort} ($($_.Exception.Message))" }
     $stream = $client.GetStream()
     $stream.ReadTimeout = $timeout * 1000
-    Start-Sleep -Milliseconds 300
+    Start-Sleep -Milliseconds 600
     $enc = [Text.Encoding]::ASCII
-    foreach ($line in @("", $cmd, "echo $marker")) {
-        $b = $enc.GetBytes($line + "`n")
-        $stream.Write($b, 0, $b.Length)
-        $stream.Flush()
-    }
+    # r58: one line, CRLF.
+    #   0034/0035 lesson: feeding "", cmd and "echo marker" as three separate lines
+    #   makes the session EOF after 0.4 s, while the very same commands sent from
+    #   inside the box with nc work fine.  Send "cmd; echo marker" as ONE line and
+    #   terminate with CRLF, so a step never spans more than one prompt cycle.
+    $line = $cmd + "; echo " + $marker
+    $b = $enc.GetBytes($line + "`r`n")
+    $stream.Write($b, 0, $b.Length)
+    $stream.Flush()
     $sb = New-Object Text.StringBuilder
     $buf = New-Object byte[] 4096
     $deadline = (Get-Date).AddSeconds($timeout)
@@ -132,12 +136,12 @@ function Invoke-TelnetStep($cmd, $timeout) {
     $text = $text -replace "(?s)^.*Enter 'help' for a list of built-in commands\.", ""
     $text = $text -replace "[^\x09\x0a\x20-\x7e]", ""
     $text = $text -replace "(?m)^\s*#\s*$", ""
-    $text = $text -replace ("(?m)^\s*#\s*" + [regex]::Escape($cmd) + "\s*$"), ""
+    $text = $text -replace ("(?m)^\s*#\s*" + [regex]::Escape($line) + "\s*$"), ""
     $text = $text -replace "\s*#\s*echo\s*$", ""
     $i = $text.IndexOf($marker)
     if ($i -ge 0) { $text = $text.Substring(0, $i) }
     $lines = $text -split "`n"
-    if ($lines.Count -gt 0 -and $lines[0].Trim() -eq $cmd.Trim()) {
+    if ($lines.Count -gt 0 -and $lines[0].Trim() -eq $line.Trim()) {
         if ($lines.Count -gt 1) { $lines = $lines[1..($lines.Count - 1)] } else { $lines = @() }
     }
     return ($lines -join "`n").Trim()

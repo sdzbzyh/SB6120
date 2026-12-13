@@ -1,0 +1,26 @@
+{
+  "id": "0038",
+  "note": "runner.ps1 改成单行+CRLF 之后的第一批 telnet 探针（盒内 nc 已证明设备侧正常，所以这里测的是客户端）",
+  "steps": [
+    {
+      "via": "telnet",
+      "cmd": "echo MARK-RUNNER",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "cat /proc/uptime",
+      "timeout": 20
+    },
+    {
+      "via": "telnet",
+      "cmd": "ls -l /dev/tty && echo DEV-OK",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 20
+    }
+  ]
+}
