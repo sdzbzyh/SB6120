@@ -33,6 +33,10 @@
 # 三个路径可以用环境变量覆盖 —— 只为在 PC 上拿假二进制跑通流程（真机上不用管）
 BB=${BB:-/bin/busybox-musl}
 STOCK=${STOCK:-/bin/busybox}
+# r58 起原厂 /bin/busybox 已经被删掉（1.37 全面顶替）。凡是「和原厂对照」的检查项，
+# 在它不存在时一律 SKIP —— 不是设备退化，是那份对照物已经不在了。
+HAVE_STOCK=0
+[ -x "$STOCK" ] && HAVE_STOCK=1
 W=${BB_W:-/var/tmp/bbcheck.$$}
 LOG=${BB_LOG:-/var/log/bbcheck.log}
 MODE=${1:-full}
@@ -97,7 +101,11 @@ else
 fi
 
 echo "---- 1. 版本与 applet 清单 ----"
-echo -n "原厂： "; $STOCK 2>&1 | cat
+if [ "$HAVE_STOCK" = 1 ]; then
+    echo -n "原厂： "; $STOCK 2>&1 | cat
+else
+    echo "原厂： （/bin/busybox 已退役，r58 起由 busybox-musl 顶替）"
+fi
 echo -n "自编： "; $BB busybox 2>&1 | cat
 
 $BB busybox --list > applets.txt 2>/dev/null
@@ -165,7 +173,11 @@ else
 fi
 # 算术单独测：原厂那份编译时关掉了 $(( ))，我们这份支持 —— 这是**超集**，
 # 不是缺陷（现网脚本没有一份用到算术，因为它根本跑不了）。所以只记录，不据此判 FAIL。
-A1=$(/bin/busybox sh -c 'echo $((41+1))' 2>&1); R1=$?
+if [ "$HAVE_STOCK" = 1 ]; then
+    A1=$($STOCK sh -c 'echo $((41+1))' 2>&1); R1=$?
+else
+    A1="(原厂已退役)"; R1="-"
+fi
 A2=$($BB sh -c 'echo $((41+1))' 2>&1); R2=$?
 echo "      算术：原厂 rc=$R1 out=[$A1] / 自编 rc=$R2 out=[$A2]"
 if [ "$A2" = "42" ] && [ "$R2" = 0 ]; then
@@ -205,15 +217,27 @@ echo "---- 4. tar 交叉兼容（开机 rcS 就是靠 tar xf var.tar 展开 /var
 mkdir -p td/sub
 echo A > td/a.txt
 echo B > td/sub/b.txt
-if $BB tar cf new.tar td 2>/dev/null && tar tf new.tar 2>/dev/null | grep -q "td/sub/b.txt"; then
-    ok "tar：我们打包 → 原厂能读"; else bad "tar 我们打包/原厂读" "失败"; fi
-if tar cf old.tar td 2>/dev/null && $BB tar tf old.tar 2>/dev/null | grep -q "td/sub/b.txt"; then
-    ok "tar：原厂打包 → 我们能读"; else bad "tar 原厂打包/我们读" "失败"; fi
-mkdir -p x1
-( cd x1 && $BB tar xf ../old.tar 2>/dev/null )
-if cmp -s td/sub/b.txt x1/td/sub/b.txt; then ok "tar：交叉解包内容一致"; else bad "tar 交叉解包" "内容不一致"; fi
+if [ "$HAVE_STOCK" = 1 ]; then
+    if $BB tar cf new.tar td 2>/dev/null && tar tf new.tar 2>/dev/null | grep -q "td/sub/b.txt"; then
+        ok "tar：我们打包 → 原厂能读"; else bad "tar 我们打包/原厂读" "失败"; fi
+    if tar cf old.tar td 2>/dev/null && $BB tar tf old.tar 2>/dev/null | grep -q "td/sub/b.txt"; then
+        ok "tar：原厂打包 → 我们能读"; else bad "tar 原厂打包/我们读" "失败"; fi
+    mkdir -p x1
+    ( cd x1 && $BB tar xf ../old.tar 2>/dev/null )
+    if cmp -s td/sub/b.txt x1/td/sub/b.txt; then ok "tar：交叉解包内容一致"; else bad "tar 交叉解包" "内容不一致"; fi
+else
+    # 原厂没了，改成自己打包自己解包（仍然有意义：验证 tar 的读写自洽）
+    skip "tar 跨版本对照" "原厂 busybox 已退役（r58）"
+    if $BB tar cf new.tar td 2>/dev/null; then
+        mkdir -p x2
+        ( cd x2 && $BB tar xf ../new.tar 2>/dev/null )
+        if cmp -s td/sub/b.txt x2/td/sub/b.txt; then ok "tar：自己打包 → 自己解包内容一致"; else bad "tar 自解包" "内容不一致"; fi
+    else
+        bad "tar 打包" "失败"
+    fi
+fi
 if [ -f /var.tar ]; then
-    tar tf /var.tar 2>/dev/null > l.old
+    if [ "$HAVE_STOCK" = 1 ]; then tar tf /var.tar 2>/dev/null > l.old; else $BB tar tf /var.tar 2>/dev/null > l.old; fi
     $BB tar tf /var.tar 2>/dev/null > l.new
     $BB sort l.old > l.old.s
     $BB sort l.new > l.new.s
@@ -287,7 +311,7 @@ audit
 {
     echo "RESULT PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"
     echo "BB_APPLETS=$NB"
-    echo "STOCK_APPLETS=$($STOCK --list 2>/dev/null | grep -c .)"
+    [ "$HAVE_STOCK" = 1 ] && echo "STOCK_APPLETS=$($STOCK --list 2>/dev/null | grep -c .)"
     echo "DATE=$(date)"
 } >> "$LOG"
 if [ -z "$FAIL" ]; then
