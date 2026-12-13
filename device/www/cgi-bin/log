@@ -1,0 +1,44 @@
+#!/bin/sh
+# /cgi-bin/log -- 看 /var/log 与 /var/tmp 里的日志（只认白名单，不能读任意文件）
+#
+#   GET /cgi-bin/log            -> 默认 messages 最后 200 行
+#   GET /cgi-bin/log?f=ethauto  -> ethauto.log
+#   GET /cgi-bin/log?f=sbnet&n=50
+#
+# why：80 端口那个 api 的 cmd=log 只给 /var/log/messages（那是 sbflash 里的死代码），
+# 而排障真正要看的是 ethauto.log / dnsfix.log / sb-net.log / websrv.log。
+BB=/bin/busybox-musl
+
+echo "Content-Type: text/plain; charset=utf-8"
+printf 'Cache-Control: no-store\r\n'
+echo
+
+q=${QUERY_STRING:-}
+f=${q#*f=}; f=${f%%&*}
+n=${q#*n=}; n=${n%%&*}
+case "$n" in ''|*[!0-9]*) n=200 ;; esac
+[ "$n" -gt 2000 ] 2>/dev/null && n=2000
+
+case "$f" in
+  ''|messages)  p=/var/log/messages ;;
+  ethauto)      p=/var/log/ethauto.log ;;
+  dnsfix)       p=/var/log/dnsfix.log ;;
+  dnsprobe)     p=/var/log/dnsprobe.log ;;
+  sbnet)        p=/var/tmp/sb-net.log ;;
+  websrv)       p=/var/log/websrv.log ;;
+  wwwflash)     p=/var/log/wwwflash.log ;;
+  bbcheck)      p=/var/log/bbcheck.log ;;
+  bblinks)      p=/var/log/bblinks.log ;;
+  boot)         p=/var/log/boot-stamp ;;
+  *)
+      printf 'filenames: messages ethauto dnsfix dnsprobe sbnet websrv wwwflash bbcheck bblinks boot\n'
+      exit 0 ;;
+esac
+
+echo "===== $p  (last $n lines) ====="
+if [ -r "$p" ]; then
+    $BB tail -n "$n" "$p" 2>/dev/null
+else
+    echo "(不存在或不可读：$p)"
+fi
+exit 0

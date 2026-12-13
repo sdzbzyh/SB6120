@@ -103,6 +103,9 @@ cp device/www/cgi-bin/native    "$RFS/www/cgi-bin/native"
 cp device/www/cgi-bin/sbdiag    "$RFS/www/cgi-bin/sbdiag"
 # r62: /cgi-bin/net —— 网口/角色/地址的机器可读视图（主页"网络 / 角色"和 relay 的 runner 都用它）
 cp device/www/cgi-bin/net       "$RFS/www/cgi-bin/net"
+# r74: /cgi-bin/health（一键体检）与 /cgi-bin/log（白名单日志查看）
+cp device/www/cgi-bin/health    "$RFS/www/cgi-bin/health"
+cp device/www/cgi-bin/log       "$RFS/www/cgi-bin/log"
 cp device/www/natfeat.htm       "$RFS/www/natfeat.htm"
 cp device/www/cmdmenu.htm       "$RFS/www/cmdmenu.htm"
 cp device/bin/sbflash           "$RFS/usr/sbin/sbflash"
@@ -287,7 +290,7 @@ mkdir -p "$RFS/www2/cgi-bin"
 cp device/www2/index.html       "$RFS/www2/index.html"
 cp device/www2/cgi-bin/api      "$RFS/www2/cgi-bin/api"
 cp device/etc/init.d/wwwflash   "$RFS/etc/init.d/wwwflash"
-chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash"
+chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash" "$RFS/www/cgi-bin/health" "$RFS/www/cgi-bin/log"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" "$RFS/www/cgi-bin/net" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
@@ -419,9 +422,11 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"if [ -x /etc/init.d/ssh ]; then\n"
          b"    /etc/init.d/ssh start >/dev/null 2>&1\n"
          b"fi\n"
-         # 8080 刷写台（busybox httpd + CGI）：原厂 ti_webserver 不把 POST body
-         # 交给 CGI，所以这一路必须走 busybox httpd。
-         b"if [ -x /etc/init.d/wwwflash ]; then\n"
+         # 8080 刷写台：**r74 起默认不再启动**。它的能力（上传/流式写槽/改 ACTIMAGE）
+         # 已经并进 80 端口的主站（/cgi-bin/api 现在就是 /www2 那份带
+         # REQUEST_METHOD/CONTENT_LENGTH 的版本），一个入口就够。
+         # 想临时开回来：touch /nvram/wwwflash.enable 后重启。
+         b"if [ -x /etc/init.d/wwwflash ] && [ -f /nvram/wwwflash.enable ]; then\n"
          b"    /etc/init.d/wwwflash start >/dev/null 2>&1\n"
          b"fi\n"
          # 第二条远程终端（2222）：自编 dropbear 2026.95。
