@@ -1,0 +1,30 @@
+{
+  "id": "0067",
+  "note": "收尾验收（全部只读，不写槽）：① 两槽 check + env 关键项 ② 22/2222/2323/80/8080 握手 ③ bbcheck 覆盖检查 ④ i2c 扫描与系统快照（uptime/内存/日志上限/nvram 清单）。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gaW5mbyA9PSI7IC91c3Ivc2Jpbi9zYmZsYXNoIGluZm8gMj4mMSB8ICRCQiBoZWFkIC0xMgplY2hvICI9PSBjaGVjayAz77yI5qe9MSDmraPlnKjot5HvvIk9PSI7IC91c3Ivc2Jpbi9zYmZsYXNoIGNoZWNrIDMgMj4mMSB8ICRCQiB0YWlsIC02CmVjaG8gIj09IGNoZWNrIDTvvIjmp70yIOWbnumAgO+8iT09IjsgL3Vzci9zYmluL3NiZmxhc2ggY2hlY2sgNCAyPiYxIHwgJEJCIHRhaWwgLTYKZWNobyAiPT0gZW52ID09IjsgL3Vzci9zYmluL3NiZmxhc2ggZW52Z2V0IDI+JjEgfCAkQkIgZ3JlcCAtRSAiXihBQ1RJTUFHRXx1Ym9vdHBhcnRzaXplfGVudnBhcnRzaXplfGV2YWx2YWx8Ym9vdGRlbGF5fGJvb3RjbWRfbm9ybWFsKT0iIHwgJEJCIGN1dCAtYzEtOTAK",
+      "timeout": 180,
+      "note": "两块槽的状态（只读）"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZm9yIHAgaW4gMjIgMjIyMiAyMzIzOyBkbwogIHByaW50ZiAnXG4nIHwgJEJCIG5jIC13IDIgMTI3LjAuMC4xICRwIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTEgfCAkQkIgc2VkICJzL14vcG9ydCAkcDogLyIKZG9uZQplY2hvICJwb3J0IDgwOiI7IHByaW50ZiAnR0VUIC8gSFRUUC8xLjBcclxuXHJcbicgfCAkQkIgbmMgLXcgMiAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgfCAkQkIgaGVhZCAtMQplY2hvICJwb3J0IDgwODA6IjsgcHJpbnRmICdHRVQgLyBIVFRQLzEuMFxyXG5cclxuJyB8ICRCQiBuYyAtdyAyIDEyNy4wLjAuMSA4MDgwIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTEK",
+      "timeout": 90,
+      "note": "五个服务的握手"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKaWYgWyAteCAvdXNyL3NiaW4vYmJjaGVjayBdOyB0aGVuIC91c3Ivc2Jpbi9iYmNoZWNrIDI+JjEgfCAkQkIgdGFpbCAtMjA7IGVsc2UgZWNobyAiKOayoeaciSBiYmNoZWNrKSI7IGZpCg==",
+      "timeout": 180,
+      "note": "bbcheck：自编 busybox 覆盖检查"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gaTJjID09IjsgL3Vzci9zYmluL3NiZmxhc2ggaTJjIDAgc2NhbiAyPiYxIHwgJEJCIGhlYWQgLTYKZWNobyAiPT0gdXB0aW1lID09IjsgJEJCIGNhdCAvcHJvYy91cHRpbWUKZWNobyAiPT0gbWVtID09IjsgJEJCIGdyZXAgLUUgIk1lbVRvdGFsfE1lbUZyZWUiIC9wcm9jL21lbWluZm8KZWNobyAiPT0g5pel5b+X5aSn5bCPID09IjsgJEJCIGxzIC1sIC92YXIvbG9nIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTYKZWNobyAiPT0gbnZyYW0gPT0iOyAkQkIgbHMgL252cmFtLzAgMj4vZGV2L251bGwgfCAkQkIgaGVhZCAtMTIK",
+      "timeout": 90,
+      "note": "i2c + 系统快照"
+    }
+  ]
+}
