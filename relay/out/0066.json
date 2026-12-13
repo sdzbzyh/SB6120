@@ -1,0 +1,36 @@
+{
+    "id":  "0066",
+    "note":  "r72 验收：① 三个 md5 对版本 ② 首页网络表新增「本机 MAC / 上次用的地址」两行与「路由器里怎么找我」提示 ③ follow 日志的 base= 不再被 announce 覆盖（上一轮写成 base=192.168.3.200） ④ 网关 ARP 条目与连通性收尾。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T16:50:50",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gbWQ177yI5pyf5pybIGV0aGF1dG8gNGM5OTJhYTDigKYgLyBpbmRleC5odG1sIDBjOGUwNjJl4oCmIC8gYnVzeWJveCAyNjJhYTNmZOKApu+8iT09IgokQkIgbWQ1c3VtIC9ldGMvaW5pdC5kL2V0aGF1dG8gL3d3dy9pbmRleC5odG1sIC9iaW4vYnVzeWJveC1tdXNsCmVjaG8gIj09IOmhtemdouaWsOWinuWtl+autSA9PSI7ICRCQiBncmVwIC1jICLmnKzmnLogTUFDIiAvd3d3L2luZGV4Lmh0bWw7ICRCQiBncmVwIC1jICLmjInjgIzmnKzmnLogTUFD44CN6YKj5LiA6KGM5Y675om+IiAvd3d3L2luZGV4Lmh0bWwK",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "== md5（期望 ethauto 4c992aa0… / index.html 0c8e062e… / busybox 262aa3fd…）==\n4c992aa04e11432aa26ac7a2fef8e03c  /etc/init.d/ethauto\n0c8e062e0263b60499d321fc2b54fa60  /www/index.html\n262aa3fd429197559f7bb9243caeb01e  /bin/busybox-musl\n== 页面新增字段 ==\n2\n1\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKcHJpbnRmICdHRVQgL2NnaS1iaW4vbmV0IEhUVFAvMS4wXHJcblxyXG4nIHwgJEJCIG5jIC13IDMgMTI3LjAuMC4xIDgwIDI+L2Rldi9udWxsIHwgJEJCIHRhaWwgLTEyCmVjaG8gIj09IOmmlumhteiDveS4jeiDveWPluWIsCA9PSI7IHByaW50ZiAnR0VUIC8gSFRUUC8xLjBcclxuXHJcbicgfCAkQkIgbmMgLXcgMyAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgfCAkQkIgaGVhZCAtMwo=",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "Cache-Control: no-store\n\nhost=\nmode=staticup\nlan=lan0\naddrs=192.168.3.200\npeer=unknown\ndhcp=没有 DHCP 进程\ngw=192.168.3.1\ndns=192.168.3.1,\nmac=00:22:10:42:79:89\nlast=192.168.3.200\n== 首页能不能取到 ==\nHTTP/1.1 200 OK\r\nConnection: close\r\nContent-type: text/html\r\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKcm0gLWYgL3Zhci90bXAvYXV0b25ldC5vdXQKKCAvZXRjL2luaXQuZC9ldGhhdXRvIGF1dG9uZXQgPiAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPiYxICYgKQokQkIgc2xlZXAgMzUKZWNobyAiPT0gYXV0b25ldCDovpPlh7ogPT0iOyAkQkIgY2F0IC92YXIvdG1wL2F1dG9uZXQub3V0IDI+L2Rldi9udWxsCmVjaG8gIj09IGZvbGxvdyDml6Xlv5fvvIhiYXNlPSDlupTkuLogMTkyLjE2OC4z77yJPT0iOyAkQkIgZ3JlcCAiZm9sbG93OiBwZWVyPSIgL3Zhci90bXAvZXRoYXV0by5sb2cgfCAkQkIgdGFpbCAtMwo=",
+                      "rc":  0,
+                      "sec":  35.1,
+                      "out":  "== autonet 输出 ==\nmode=follow ip=192.168.3.200 gw=192.168.3.1\ninternet=ok\n== follow 日志（base= 应为 192.168.3）==\nSun Dec 13 08:50:21 UTC 2026 follow: peer=192.168.3.135 base=192.168.3 our=192.168.3.200 gw=192.168.3.1（不发 DHCP）\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gQVJQID09IjsgJEJCIGNhdCAvcHJvYy9uZXQvYXJwCmVjaG8gIj09IHN0YXR1cyA9PSI7IC9ldGMvaW5pdC5kL2V0aGF1dG8gc3RhdHVzIDI+JjEKZWNobyAiPT0gcGluZyDnvZHlhbMv5YWs572RID09IjsgJEJCIHBpbmcgLWMgMiAtVyAyIDE5Mi4xNjguMy4xIDI+JjEgfCAkQkIgdGFpbCAtMjsgJEJCIHBpbmcgLWMgMiAtVyAzIDIyMy41LjUuNSAyPiYxIHwgJEJCIHRhaWwgLTIK",
+                      "rc":  0,
+                      "sec":  2.3,
+                      "out":  "== ARP ==\nIP address       HW type     Flags       HW address            Mask     Device\n192.168.3.135    0x1         0x2         6C:88:14:FF:C2:4C     *        lan0\n192.168.3.1      0x1         0x2         B2:8B:06:CA:FA:60     *        lan0\n== status ==\nstate_file: mode=follow ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 peer=192.168.3.135 alias=192.168.100.1\nlan=lan0 ip=192.168.3.200 alias=192.168.100.1\ngw_file=192.168.3.1 dns=nameserver 192.168.3.1 nameserver 223.5.5.5 nameserver 8.8.8.8  owned=yes\naddrs=192.168.3.200\npeers=192.168.3.135 192.168.3.1 \ndhcp=没有 DHCP 进程\n判定：跟随上游模式（192.168.3.200 是自己挑的空闲地址，网关不是 DHCP 给的）\n== ping 网关/公网 ==\n2 packets transmitted, 2 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/5.000/10.001 ms\n2 packets transmitted, 2 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/5.000/10.000 ms\n__RC=0\n"
+                  }
+              ]
+}
