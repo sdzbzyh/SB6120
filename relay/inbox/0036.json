@@ -1,0 +1,21 @@
+{
+  "id": "0036",
+  "note": "HTTP 通道已通(0035 证明)。这批不再靠 telnet：A=看 dmesg/链接/ash 非交互行为，B=盒子里自己用 nc 连一次 2323 抓原始字节（等价于 runner 的 telnet 会话）",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=Qj0vYmluL2J1c3lib3gtbXVzbAplY2hvICI9PSBsaW5rcyI7IGxzIC1sIC9iaW4vaGVhZCAvYmluL3RhaWwgL2Jpbi9kbWVzZyAvYmluL25jIC9iaW4vc2ggMj4mMQplY2hvICI9PSBkbWVzZy1hbGwiOyAkQiBkbWVzZyAyPiYxIHwgJEIgdGFpbCAtbiAzMAplY2hvICI9PSBkbWVzZy1ncmVwIjsgJEIgZG1lc2cgMj4mMSB8ICRCIGdyZXAgLWEgLWkgLWUgc2VnZmF1bHQgLWUgaWxsZWdhbCAtZSAiYXNoIiB8ICRCIHRhaWwgLW4gMTUKZWNobyAiPT0gYXNoLWktbnVsbCI7IC9iaW4vc2ggLWkgPCAvZGV2L251bGwgPiAvdmFyL3RtcC90MSAyPiYxOyBlY2hvICJSQz0kPyI7ICRCIGNhdCAvdmFyL3RtcC90MQplY2hvICI9PSBwcyI7ICRCIHBzIDI+JjEgfCAkQiB0YWlsIC1uIDI1Cg==",
+      "timeout": 45
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc2VsZi10ZWxuZXQgMjMyMyIKJEJCIG5jIC13IDQgMTI3LjAuMC4xIDIzMjMgPiAvdmFyL3RtcC90ZWwub3V0IDI+JjEgPDxFT0YKY2F0IC9wcm9jL3VwdGltZQplY2hvIE1BUkstT0sKRU9GCmVjaG8gIlJDPSQ/IgplY2hvICI9PSByYXctYnl0ZXMiOyAkQkIgd2MgLWMgPCAvdmFyL3RtcC90ZWwub3V0IDI+L2Rldi9udWxsIHx8IGxzIC1sIC92YXIvdG1wL3RlbC5vdXQKZWNobyAiPT0gcmF3IjsgJEJCIGNhdCAvdmFyL3RtcC90ZWwub3V0IHwgJEJCIGdyZXAgLWEgLXYgIl4kIiB8ICRCQiB0YWlsIC1uIDIwCmVjaG8gIj09IGRtZXNnLWFmdGVyIjsgJEJCIGRtZXNnIDI+JjEgfCAkQkIgdGFpbCAtbiA4Cg==",
+      "timeout": 45
+    }
+  ]
+}
