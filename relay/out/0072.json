@@ -1,0 +1,58 @@
+{
+    "id":  "0072",
+    "note":  "r75 验收（重发版）：0071/0070/0069 当时全部 \"无法连接到远程服务器\" —— 原因是 runner v14 的 -HttpPort 默认还是 8080，而 r74 起 8080 已停用。v15 改成自动探测 8080→80。本单与 0071 同内容 + 进程 RSS；最后一是一条 telnet 兜底。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T17:35:36",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g6Lqr5Lu977ya6ZWc5YOP5YaFIG1kNe+8iHI3NSDlupTkuLogaW5kZXggN2RiZjk4MjHigKYgYXBpIDAxNmRjODU04oCmIGhlYWx0aCAzMDUzN2ZmZOKApiBsb2cgNTZiNjg2NzfigKYgY3JvbmQgMGFjM2ZkOGXigKbvvIk9PSIKJEJCIG1kNXN1bSAvd3d3L2luZGV4Lmh0bWwgL3d3dy9jZ2ktYmluL2FwaSAvd3d3L2NnaS1iaW4vaGVhbHRoIC93d3cvY2dpLWJpbi9sb2cgL2V0Yy9pbml0LmQvY3JvbmQgMj4mMQplY2hvICI9PSDniYjmnKwgPT0iCmlmIFsgLWYgL2V0Yy9zYjYxMjAtbGl0ZSBdOyB0aGVuICRCQiBoZWFkIC0xIC9ldGMvc2I2MTIwLWxpdGU7IGVsc2UgZWNobyAiZnVsbO+8iOayoeaciSAvZXRjL3NiNjEyMC1saXRl77yJIjsgZmkKJEJCIGdyZXAgLW8gIjFcLjBcLjZcLjE1LXJbMC05YS16Li1dKiIgL3d3dy9pbmRleC5odG1sIHwgJEJCIGhlYWQgLTEKZWNobyAiPT0g55uR5ZCs56uv5Y+j77yIcjc0IOi1t+S4jeivpeaciSA4MDgw77yJPT0iCiRCQiBuZXRzdGF0IC1sdG4gMj4vZGV2L251bGwgfCAkQkIgZ3JlcCBMSVNURU4KZWNobyAiPT0gR0VUIOWPkeeKtuaAgeaUueWKqO+8iGNtZD1zZXR0aW1l77yM5pWF5oSP5LiN5bimIHQ977yM5LiN5Lya55yf5pS55pe26Ze077yJ77yacjc1IOW/hemhu+WbnuKAnOWPquaOpeWPlyBQT1NU4oCd77yb6ICB5Zu65Lu25Y+q5Lya5Zue5Y+C5pWw6ZSZID09IgpwcmludGYgJ0dFVCAvY2dpLWJpbi9hcGk/Y21kPXNldHRpbWUgSFRUUC8xLjBcclxuXHJcbicgfCAkQkIgbmMgLXcgOCAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgfCAkQkIgdGFpbCAtMwplY2hvICI9PSDlkIzkuIrvvIzkvYbluKblpJbnq5kgUmVmZXJlcu+8muS5n+W/hemhu+iiq+aLkiA9PSIKcHJpbnRmICdHRVQgL2NnaS1iaW4vYXBpP2NtZD1zZXR0aW1lIEhUVFAvMS4wXHJcblJlZmVyZXI6IGh0dHA6Ly9ldmlsLmV4YW1wbGUveFxyXG5cclxuJyB8ICRCQiBuYyAtdyA4IDEyNy4wLjAuMSA4MCAyPi9kZXYvbnVsbCB8ICRCQiB0YWlsIC0zCmVjaG8gIj09IDgwODAg55uR5ZCs5pWw77yI5bqUIDDvvIk9PSIKJEJCIG5ldHN0YXQgLWx0biAyPi9kZXYvbnVsbCB8ICRCQiBncmVwIC1jICI6ODA4MCIK",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 身份：镜像内 md5（r75 应为 index 7dbf9821… api 016dc854… health 30537ffd… log 56b68677… crond 0ac3fd8e…）==\n7dbf982105256f9596ac1415fcb662ef  /www/index.html\n016dc8543edf7329ac4cc98e75d5eb4e  /www/cgi-bin/api\n30537ffd47d780acee34bfa32af307e2  /www/cgi-bin/health\n56b68677c763f50ececc218edbefe625  /www/cgi-bin/log\n0ac3fd8eaa0d3c8b859e19afc9e4cb49  /etc/init.d/crond\n== 版本 ==\nfull（没有 /etc/sb6120-lite）\n== 监听端口（r74 起不该有 8080）==\ntcp        0      0 0.0.0.0:2222            0.0.0.0:*               LISTEN      \ntcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      \ntcp        0      0 0.0.0.0:2323            0.0.0.0:*               LISTEN      \ntcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      \n== GET 发状态改动（cmd=settime，故意不带 t=，不会真改时间）：r75 必须回“只接受 POST”；老固件只会回参数错 ==\nContent-Type: text/plain\r\n\r\nerror: cmd=settime 只接受本站页面发起的 POST（防 CSRF）\r\n== 同上，但带外站 Referer：也必须被拒 ==\nContent-Type: text/plain\r\n\r\nerror: cmd=settime 只接受本站页面发起的 POST（防 CSRF）\r\n== 8080 监听数（应 0）==\n0\n__RC=1\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5LiA6ZSu5L2T5qOAIC9jZ2ktYmluL2hlYWx0aCA9PSIKcHJpbnRmICdHRVQgL2NnaS1iaW4vaGVhbHRoIEhUVFAvMS4wXHJcblxyXG4nIHwgJEJCIG5jIC13IDMwIDEyNy4wLjAuMSA4MCAyPi9kZXYvbnVsbCB8ICRCQiB0YWlsIC0yNQo=",
+                      "rc":  0,
+                      "sec":  0.8,
+                      "out":  "== 一键体检 /cgi-bin/health ==\nHTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n网口地址|ok|lan0=192.168.3.200  别名=192.168.100.1\n默认网关|ok|192.168.3.1\n网关可达|ok|ping 192.168.3.1 通\n公网|ok|223.5.5.5 通\nDNS 配置|ok|nameserver 192.168.3.1 \nDNS 解析|ok|www.baidu.com → 153.3.238.28\n网页（80）|ok|端口 80 在听\nSSH（22）|ok|端口 22 在听\nSSH（2222）|ok|端口 2222 在听\ntelnet（2323）|ok|端口 2323 在听\n网口自管|ok|进程在\n定时任务|warn|没在跑（/nvram/crontab 不会被执行）\n分区表|ok|8 个分区（mtdparts 正常）\n启动槽|ok|ACTIMAGE=1\n环境变量|ok|evalval / envpartsize / ubootpartsize / bootcmd 都在\n版本|ok|full（原厂 DOCSIS 功能全开）\n内存|ok|MemFree=1632 kB\n系统时间|ok|Sun Dec 13 09:34:10 UTC 2026\nnvram 兜底脚本|ok|sb-net.sh 在\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gY3JvbmQg54q25oCBID09IgovZXRjL2luaXQuZC9jcm9uZCBzdGF0dXMKJEJCIHBzIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgY3JvbmQgfCAkQkIgZ3JlcCAtdiBncmVwCmVjaG8gIj09IC9udnJhbS9jcm9udGFiID09IgokQkIgY2F0IC9udnJhbS9jcm9udGFiIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTUKZWNobyAiPT0g55yf6LeR5LiA5qyh77ya5q+P5YiG6ZKfIHRvdWNoIC92YXIvdG1wL2Nyb250ZXN0ID09IgpjcCAvbnZyYW0vY3JvbnRhYiAvdmFyL3RtcC9jcm9udGFiLmJhayAyPi9kZXYvbnVsbAplY2hvICIqICogKiAqICogL2Jpbi90b3VjaCAvdmFyL3RtcC9jcm9udGVzdCIgPiAvbnZyYW0vY3JvbnRhYgokQkIgcm0gLWYgL3Zhci90bXAvY3JvbnRlc3QKL2V0Yy9pbml0LmQvY3JvbmQgcmVsb2FkCnNsZWVwIDc1CmlmIFsgLWYgL3Zhci90bXAvY3JvbnRlc3QgXTsgdGhlbiBlY2hvICJDUk9OIE9LIjsgZWxzZSBlY2hvICJDUk9OIEZBSUwiOyBmaQpjcCAvdmFyL3RtcC9jcm9udGFiLmJhayAvbnZyYW0vY3JvbnRhYiAyPi9kZXYvbnVsbAovZXRjL2luaXQuZC9jcm9uZCByZWxvYWQK",
+                      "rc":  0,
+                      "sec":  75.5,
+                      "out":  "== crond 状态 ==\ncrond 运行中（pid 3557）\n== /nvram/crontab ==\n== 真跑一次：每分钟 touch /var/tmp/crontest ==\nTerminated\nCRON FAIL\nTerminated\n__RC=143\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKU1o9JCgkQkIgc3RhdCAtYyAlcyAvd3d3L2luZGV4Lmh0bWwpCmVjaG8gIj09IOmmlumhteWtl+iKguaVsO+8iOaWh+S7tu+8iTogJFNaID09IgplY2hvICI9PSDlj6rluKYgbj0g55qEIGxvZ++8iOWbnuW9ku+8muS4jeiDveiiq+W9k+aIkOaWh+S7tuWQje+8iT09IgpwcmludGYgJ0dFVCAvY2dpLWJpbi9sb2c/bj01IEhUVFAvMS4wXHJcblxyXG4nIHwgJEJCIG5jIC13IDggMTI3LjAuMC4xIDgwIDI+L2Rldi9udWxsIHwgJEJCIHRhaWwgLTQKZWNobyAiPT0g6aaW6aG15a6M5pW06YCB6L6+77yfPSDmr5TovoMgQ29udGVudC1MZW5ndGgg5LiO5paH5Lu25aSn5bCPID09IgpwcmludGYgJ0dFVCAvaW5kZXguaHRtbCBIVFRQLzEuMFxyXG5cclxuJyB8ICRCQiBuYyAtdyAxMCAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgPiAvdmFyL3RtcC9wYWdlLm91dAokQkIgZ3JlcCAtaSAiXmNvbnRlbnQtbGVuZ3RoIiAvdmFyL3RtcC9wYWdlLm91dAokQkIgdGFpbCAtYyAkU1ogL3Zhci90bXAvcGFnZS5vdXQgfCAkQkIgbWQ1c3VtCiRCQiBtZDVzdW0gL3d3dy9pbmRleC5odG1sIHwgJEJCIGN1dCAtZCcgJyAtZjEKJEJCIHJtIC1mIC92YXIvdG1wL3BhZ2Uub3V0Cg==",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 首页字节数（文件）: 36383 ==\n== 只带 n= 的 log（回归：不能被当成文件名）==\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n===== /var/log/messages  (last 5 lines) =====\n== 首页完整送达？= 比较 Content-Length 与文件大小 ==\nContent-Length: 36383\r\n7dbf982105256f9596ac1415fcb662ef  -\n7dbf982105256f9596ac1415fcb662ef\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gYmJjaGVja++8iOW6lCBQQVNTIOWkmiAvIEZBSUw9MO+8iT09IgovdXNyL3NiaW4vYmJjaGVjayAyPiYxIHwgJEJCIHRhaWwgLTQKZWNobyAiPT0g5YaF5a2YID09IgokQkIgZnJlZSAyPi9kZXYvbnVsbCB8fCAkQkIgZ3JlcCAtRSAiTWVtVG90YWx8TWVtRnJlZSIgL3Byb2MvbWVtaW5mbwo=",
+                      "rc":  0,
+                      "sec":  7.7,
+                      "out":  "== bbcheck（应 PASS 多 / FAIL=0）==\n/bin/ash   -\u003e busybox-musl\n/sbin/init -\u003e ../bin/busybox-musl\n\u003e\u003e\u003e 全过：可以考虑下一轮改指向\n\u003e\u003e\u003e   ./tools/build_device_firmware.sh --bb-repoint base\n== 内存 ==\n              total        used        free      shared  buff/cache   available\nMem:          30104       20220        1288           0        8596           0\n-/+ buffers/cache:        20220        9884\nSwap:             0           0           0\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5q+P5Liq6L+b56iL55qEIFJTUyhLQinvvIzliY0gMTAgPT0iCmZvciBkIGluIC9wcm9jL1swLTldKjsgZG8KICBwPSR7ZCMvcHJvYy99CiAgU1o9JCgkQkIgYXdrICd7cHJpbnQgJDJ9JyAiJGQvc3RhdG0iIDI+L2Rldi9udWxsKQogIFsgLW4gIiRTWiIgXSB8fCBjb250aW51ZQogIENNRD0kKCRCQiB0ciAnXDAnICcgJyA8ICIkZC9jbWRsaW5lIiAyPi9kZXYvbnVsbCB8ICRCQiBjdXQgLWMxLTQ2KQogIFsgLW4gIiRDTUQiIF0gfHwgQ01EPSQoJEJCIGNhdCAiJGQvY29tbSIgMj4vZGV2L251bGwpCiAgZWNobyAiJFNaICRwICRDTUQiCmRvbmUgfCAkQkIgc29ydCAtbiB8ICRCQiB0YWlsIC0xMAplY2hvICI9PSBtZW1pbmZvID09IgokQkIgZ3JlcCAtRSAiXihNZW1Ub3RhbHxNZW1GcmVlfENhY2hlZHxCdWZmZXJzfFNsYWIpIiAvcHJvYy9tZW1pbmZvCg==",
+                      "rc":  0,
+                      "sec":  1.7,
+                      "out":  "== 每个进程的 RSS(KB)，前 10 ==\n266 1184 /usr/sbin/downstream_manager 2 6 \n277 1185 /usr/sbin/downstream_manager 1 5 \n289 1099 /usr/sbin/mlx -d DOCINT -n 8 \n296 1133 /usr/sbin/qos_dsx_sm \n314 1135 /usr/sbin/bpi_auth \n337 1131 /usr/sbin/ledd -c -i 500 \n408 1202 /usr/sbin/docsis_mac_manager \n450 1134 /usr/sbin/dispatcher \n451 1137 /usr/sbin/docsis_mac_driver \n513 1132 /usr/sbin/snmp_agent_cm -c /etc/agent_cm.cnf -\n== meminfo ==\nMemTotal:        30104 kB\nMemFree:          1344 kB\nBuffers:          1436 kB\nCached:           7008 kB\nSlab:             4108 kB\n__RC=0\n"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "md5sum /www/index.html /www/cgi-bin/api /www/cgi-bin/health /www/cgi-bin/log 2\u003e\u00261; netstat -ltn 2\u003e/dev/null | grep LISTEN; cat /etc/sb6120-lite 2\u003e/dev/null || echo full",
+                      "rc":  0,
+                      "sec":  0.8,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-13 08:12:36 UTC) built-in shell (ash)"
+                  }
+              ]
+}
