@@ -28,7 +28,10 @@ start() {
     if running; then echo "ftpd 已在运行（pid $(cat $PIDF)）"; exit 0; fi
     [ -x /usr/sbin/sshprep ] && /usr/sbin/sshprep
     mkdir -p /var/log 2>/dev/null
-    $BB ftpd -w -S "$ROOT" >> "$LOG" 2>&1 &
+    # busybox 的 ftpd 是**inetd 服务**（0080 真机证据：直接跑 ftpd 不监听任何端口，
+    # 它等着被 inetd/tcpsvd 逐连接拉起）。所以用 tcpsvd 当监听者：
+    #   tcpsvd -vE 0.0.0.0 21 ftpd -w /      —— -v 记日志，-E 不设环境变量
+    $BB tcpsvd -vE 0.0.0.0 21 $BB ftpd -w "$ROOT" >> "$LOG" 2>&1 &
     echo $! > "$PIDF"
     $BB sleep 1
     if running; then

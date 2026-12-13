@@ -60,7 +60,9 @@ PROBE=/var/tmp/udhcpc.probe
 # 每个地址都空着）。r70 重编 busybox 打开了 FANCY_PING，并把调用点钉死到这里。
 PING="/bin/busybox-musl ping"
 DHCPC=/sbin/udhcpc
-if [ -x /bin/busybox-musl ] && /bin/busybox-musl udhcpc --help >/dev/null 2>&1; then
+# r83: 别再拿 `udhcpc --help` 当探针 —— 我们这份 busybox 编译时关掉了 CONFIG_SHOW_USAGE，
+#      `--help` 什么都不打印、退出码也不可靠（0080 真机）。用 --list 查 applet 名。
+if [ -x /bin/busybox-musl ] && /bin/busybox-musl --list 2>/dev/null | grep -qx udhcpc; then
     DHCPC="/bin/busybox-musl udhcpc"
 fi
 PDIR=/var/run

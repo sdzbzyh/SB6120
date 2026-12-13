@@ -104,7 +104,54 @@ posix_from_offset() {
 }
 
 # 拿到"时区名 偏移"两行；成功就 echo "POSIX|名字|来源"
+# 取一个 URL 的正文（最多 400 字节），失败返回 1
+fetch() {
+    _o=$($BB wget -T 12 -q -O - "$1" 2>/dev/null)
+    [ -n "$_o" ] || return 1
+    echo "$_o"
+}
+
+# 从"时区名 + 偏移"两行里挑出可用的 POSIX 串；$1=名字 $2=偏移 $3=来源
+try_pair() {
+    [ -n "$1" ] || return 1
+    if p=$(posix_from_name "$1"); then
+        echo "$p|$1|auto:$3"
+        return 0
+    fi
+    case "$2" in
+        ''|*[!0-9-]*) return 1 ;;
+    esac
+    if p=$(posix_from_offset "$2"); then
+        echo "$p|$1|auto:$3(offset)"
+        return 0
+    fi
+    return 1
+}
+
 detect() {
+    # ① 香港/大陆的网络里，境外域名的 A 记录常被代理改成 198.18.x.x（假 IP），
+    #    纯 http 于是连不通（0079 真机：四个源全部 timed out）。
+    #    https 反而能过（代理会转发 443），而且 busybox 的 wget 不校验证书，
+    #    所以 https 端点排在前面。
+    o=$(fetch "https://ipapi.co/timezone/" 2>/dev/null)
+    o=$(echo "$o" | $BB head -1 | $BB tr -d '\r\n ')
+    try_pair "$o" "" "ipapi.co" && return 0
+
+    o=$(fetch "https://worldtimeapi.org/api/ip.txt" 2>/dev/null)
+    n=$(echo "$o" | $BB sed -n 's/^timezone:[ ]*//p' | $BB tr -d '\r\n ')
+    try_pair "$n" "" "worldtimeapi" && return 0
+
+    o=$(fetch "https://ipinfo.io/timezone" 2>/dev/null)
+    n=$(echo "$o" | $BB head -1 | $BB tr -d '\r\n ')
+    try_pair "$n" "" "ipinfo.io" && return 0
+
+    # ② 原始 IP（不走 DNS）：ip-api.com = 208.95.112.1，第一行时区名、第二行偏移
+    o=$(fetch "http://208.95.112.1/line/?fields=timezone,offset" 2>/dev/null)
+    n=$(echo "$o" | $BB sed -n 1p | $BB tr -d '\r\n ')
+    f=$(echo "$o" | $BB sed -n 2p | $BB tr -d '\r\n ')
+    try_pair "$n" "$f" "ip-api(ip)" && return 0
+
+    # ③ 老路子：纯 http（DNS 正常的网络里最好用）
     out=$($BB wget -T 10 -q -O - "http://ip-api.com/line/?fields=timezone,offset" 2>/dev/null)
     name=$(echo "$out" | $BB sed -n 1p | $BB tr -d '\r')
     off=$(echo "$out" | $BB sed -n 2p | $BB tr -d '\r')
@@ -138,6 +185,14 @@ detect() {
             return 0
         fi
     fi
+    # 全挂了：记一条，体检里能看到"为什么没探到"
+    {
+        echo "== $(date)"
+        echo "https ipapi.co     : $(fetch https://ipapi.co/timezone/ 2>/dev/null | $BB head -1)"
+        echo "https worldtimeapi : $(fetch https://worldtimeapi.org/api/ip.txt 2>/dev/null | $BB head -1)"
+        echo "http  208.95.112.1 : $($BB wget -T 8 -q -O - 'http://208.95.112.1/line/?fields=timezone' 2>&1 | $BB head -2 | $BB tr '\n' ' ')"
+        echo "http  ip-api.com   : $($BB wget -T 8 -q -O - 'http://ip-api.com/line/?fields=timezone' 2>&1 | $BB head -2 | $BB tr '\n' ' ')"
+    } >> /var/tmp/tzauto.log 2>&1
     return 1
 }
 

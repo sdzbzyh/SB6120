@@ -107,6 +107,7 @@ sync
 syslogd
 tail
 tar
+tcpsvd
 telnet
 test
 tftp
