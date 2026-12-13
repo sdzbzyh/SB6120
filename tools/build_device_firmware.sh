@@ -305,6 +305,28 @@ chmod 755 "$RFS/usr/sbin/dropbear-new" \
           "$RFS/etc/init.d/sshnew" "$RFS/etc/init.d/ntp" "$RFS/usr/sbin/usbgadget" \
           "$RFS/etc/init.d/crond" \
           "$RFS/usr/sbin/bbcheck"
+# r80: /etc/versions 的 VERSION 改成我们这批的号（sbflash 的 `cmd=status`、网页顶部都读它）。
+# 原来它一直是原厂的 1.0.6.14，刷了哪一版从设备上根本看不出来 —— 这轮 relay 就为此多跑了两趟。
+if [ -f "$RFS/etc/versions" ]; then
+    python3 - "$RFS/etc/versions" "$VER" <<'PYV'
+import sys
+p, ver = sys.argv[1], sys.argv[2]
+lines = open(p).read().splitlines()
+out, seen = [], False
+for l in lines:
+    if l.startswith("VERSION="):
+        out.append("VERSION=" + ver); seen = True
+    elif l.startswith("IMAGE_NAME="):
+        out.append("IMAGE_NAME=sb6120-" + ver.replace(".", "_") + ".img")
+    else:
+        out.append(l)
+if not seen:
+    out.append("VERSION=" + ver)
+open(p, "w").write("\n".join(out) + "\n")
+print("   /etc/versions: VERSION=" + ver)
+PYV
+fi
+
 chmod 644 "$RFS/etc/httpd-www2.conf"
 # dropbear 的主机私钥只给 root 读（原厂是 0644）
 chmod 600 "$RFS/etc/rsa_key.priv"
