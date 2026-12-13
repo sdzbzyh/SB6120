@@ -54,8 +54,13 @@ case "$QUERY_STRING" in
         rm -f /var/tmp/cgi.$$
         exit 0
     fi
-    { /bin/sh /var/tmp/cgi.$$ 2>&1; printf '__RC=%s\n' "$?"; } | tail -c 40000
-    rm -f /var/tmp/cgi.$$
+    # r59: 不能把脚本的输出直接接到 `tail -c` 的管道上 —— 脚本里任何留在后台的子进程
+    # 都会继承管道写端，tail 看不到 EOF 就干等到那个子进程退出（0044 就是这么 300 秒超时的）。
+    # 改成先落到普通文件，再 tail 文件：后台子进程拿着普通文件的 fd 不会挡住任何人。
+    o=/var/tmp/cgi.$$.out
+    { /bin/sh /var/tmp/cgi.$$ >"$o" 2>&1 </dev/null; printf '__RC=%s\n' "$?" >>"$o"; }
+    tail -c 40000 "$o" 2>/dev/null
+    rm -f /var/tmp/cgi.$$ "$o"
     exit 0
     ;;
 esac
