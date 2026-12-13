@@ -109,11 +109,13 @@ for h in LOGIN LOGOUT LOGWTMP UPDWTMP UPDWTMPX PUTUTLINE PUTUTXLINE; do
 done
 
 # ---- build -------------------------------------------------------------------
-CCARM_IGNORE=1 make -j4 PROGRAMS="dropbear dropbearkey" > "$WORK/make.log" 2>&1 || {
+# r82: 多编一个 sftp-server —— WinSCP / FileZilla / 手机上的文件管理器默认走 SFTP，
+#      板上原先只有 dropbear，缺了它就只能退到 SCP 模式。
+CCARM_IGNORE=1 make -j4 PROGRAMS="dropbear dropbearkey sftp-server" > "$WORK/make.log" 2>&1 || {
     grep -m5 "error:" "$WORK/make.log"; exit 1; }
 
-ls -l dropbear dropbearkey
-python3 - "$SRC/dropbear" "$SRC/dropbearkey" <<'PY'
+ls -l dropbear dropbearkey sftp-server 2>/dev/null || ls -l dropbear dropbearkey
+python3 - "$SRC/dropbear" "$SRC/dropbearkey" "$SRC/sftp-server" <<'PY'
 import struct, sys
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_BIG_ENDIAN
 REAL = {'movw','movt','sdiv','udiv','bfi','bfc','ubfx','sbfx'}

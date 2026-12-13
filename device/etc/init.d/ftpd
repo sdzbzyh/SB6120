@@ -1,0 +1,71 @@
+#!/bin/sh
+# ftpd —— 局域网拖文件（r82，默认关）
+#
+# 为什么是 FTP 而不是 SFTP：
+#   板上只有 dropbear，**它不带 sftp-server**（源码里根本没有那个 target，已验证）。
+#   OpenSSH 的 sftp-server 静态编出来 120 KB 上下，而槽 1 只剩 ~130 KB —— 塞得进但没余量，
+#   而且要在 BE32 上从头编 OpenSSH。busybox 自带的 ftpd 只要 ~20 KB，
+#   FileZilla / Windows 资源管理器 / 手机文件管理器都能直接浏览、上传、下载。
+#
+# 开关：/nvram/ftpd.on 存在才起（网页「系统 → 远程访问 → 开启 FTP」就是 touch 这个文件）
+# 账号：cm / sb6120 —— 和 SSH 同一份，由 /usr/sbin/sshprep 写进 /var/tmp/passwd + shadow
+# 端口：21（标准，客户端直接 ftp://设备IP 就能连）
+#
+#   /etc/init.d/ftpd start|stop|restart|status
+
+BB=/bin/busybox-musl
+PIDF=/var/run/ftpd.pid
+LOG=/var/log/ftpd.log
+ENABLE=/nvram/ftpd.on
+ROOT=/
+
+running() {
+    [ -f "$PIDF" ] && $BB kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
+}
+
+start() {
+    [ -f "$ENABLE" ] || { echo "FTP 没开（缺 $ENABLE）"; exit 1; }
+    if running; then echo "ftpd 已在运行（pid $(cat $PIDF)）"; exit 0; fi
+    [ -x /usr/sbin/sshprep ] && /usr/sbin/sshprep
+    mkdir -p /var/log 2>/dev/null
+    $BB ftpd -w -S "$ROOT" >> "$LOG" 2>&1 &
+    echo $! > "$PIDF"
+    $BB sleep 1
+    if running; then
+        echo "ftpd 已启动（pid $(cat $PIDF)，port 21，根目录 $ROOT，可写）"
+        echo "== $(date) 启动 ftpd 根=$ROOT" >> "$LOG"
+    else
+        echo "ftpd 起不来，看 $LOG"
+        $BB tail -5 "$LOG" 2>/dev/null
+        rm -f "$PIDF"
+        exit 1
+    fi
+}
+
+stop() {
+    if running; then
+        $BB kill "$(cat "$PIDF")" 2>/dev/null
+        $BB sleep 1
+        running && $BB kill -9 "$(cat "$PIDF")" 2>/dev/null
+        echo "ftpd 已停止"
+    else
+        echo "ftpd 没在跑"
+    fi
+    rm -f "$PIDF"
+}
+
+status() {
+    if [ -f "$ENABLE" ]; then
+        if running; then echo "开（pid $(cat $PIDF)，port 21）"; else echo "开关是开的，但进程没在跑"; fi
+    else
+        if running; then echo "关（但进程还在跑，pid $(cat $PIDF)）"; else echo "关"; fi
+    fi
+}
+
+case "$1" in
+    start)   start ;;
+    stop)    stop ;;
+    restart) stop; start ;;
+    status)  status ;;
+    *)       echo "用法: $0 start|stop|restart|status"; exit 1 ;;
+esac

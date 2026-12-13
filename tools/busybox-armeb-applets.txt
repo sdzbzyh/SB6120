@@ -30,6 +30,7 @@ false
 find
 fold
 free
+ftpd
 ftpget
 ftpput
 getopt
@@ -115,6 +116,7 @@ top
 touch
 tr
 true
+udhcpc
 umount
 uname
 uniq

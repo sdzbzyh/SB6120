@@ -86,8 +86,11 @@ fi
 SCPBIN=$($BB ls /usr/bin/scp 2>/dev/null)
 S22=$($BB netstat -ln 2>/dev/null | $BB grep -c ':22 ')
 S2222=$($BB netstat -ln 2>/dev/null | $BB grep -c ':2222 ')
+FTPE=off; [ -f /nvram/ftpd.on ] && FTPE=on
+S21=$($BB netstat -ln 2>/dev/null | $BB grep -c ':21 ')
 R="ssh:22=$S22 ssh:2222=$S2222"
 if [ -n "$SCPBIN" ]; then R="$R scp=有"; else R="$R scp=缺"; fi
+R="$R ftp=$FTPE/listen:$S21"
 if [ "$S22" != "0" ] || [ "$S2222" != "0" ]; then
     say "远程访问" ok "$R（用户 cm，口令 sb6120）"
 else

@@ -90,6 +90,19 @@ case "$QUERY_STRING" in
     printf 'dropbear=%s\r\n' "$(/bin/busybox-musl ps 2>/dev/null | /bin/busybox-musl grep -c '[d]ropbear')"
     exit 0
     ;;
+  cmd=ftpget*)
+    # r82 只读：FTP 开没开、进程在不在、21 端口有没有人听
+    printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    en=off; [ -f /nvram/ftpd.on ] && en=on
+    pidp=$(/bin/busybox-musl cat /var/run/ftpd.pid 2>/dev/null | /bin/busybox-musl tr -d '\r\n')
+    if [ -n "$pidp" ] && /bin/busybox-musl kill -0 "$pidp" 2>/dev/null; then run=on; else run=off; fi
+    ls21=$(/bin/busybox-musl netstat -ln 2>/dev/null | /bin/busybox-musl grep -c ':21 ')
+    printf 'enable=%s\r\n' "$en"
+    printf 'running=%s\r\n' "$run"
+    printf 'pid=%s\r\n' "$pidp"
+    printf 'listen21=%s\r\n' "$ls21"
+    exit 0
+    ;;
   cmd=sh*)
     same_origin || { printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: cross-site request\r\n'; exit 0; }
     case "$REMOTE_ADDR" in
@@ -125,7 +138,7 @@ esac
 # <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 就能把机器重启，刷新槽位同理。
 # 这里把"会改变设备状态"的几条钉死成 POST；读操作（status/parts/env/log/check/dmesg/sh）不受影响。
 case "$QUERY_STRING" in
-  cmd=reboot*|cmd=flash*|cmd=recv*|cmd=upload*|cmd=envset*|cmd=settime*|cmd=tzset*|cmd=tzauto*)
+  cmd=reboot*|cmd=flash*|cmd=recv*|cmd=upload*|cmd=envset*|cmd=settime*|cmd=tzset*|cmd=tzauto*|cmd=ftpset*)
       if [ "${REQUEST_METHOD:-GET}" != "POST" ] || [ -z "${HTTP_HOST:-}" ] || ! same_origin; then
           printf 'Content-Type: text/plain\r\n\r\n'
           printf 'error: %s 只接受本站页面发起的 POST（防 CSRF）\r\n' \
@@ -179,6 +192,29 @@ case "$QUERY_STRING" in
       /usr/sbin/tzauto -f 2>&1 | /bin/busybox-musl tail -3
       printf 'tz=%s\r\n' "$(/bin/busybox-musl head -c 120 /nvram/timezone 2>/dev/null | /bin/busybox-musl tr -d '\r\n')"
       printf 'now=%s\r\n' "$(/bin/busybox-musl date)"
+      exit 0
+      ;;
+esac
+
+# ---- r82：FTP 开关 ----------------------------------------------------------
+case "$QUERY_STRING" in
+  cmd=ftpset*)
+      printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+      on=${QUERY_STRING#*on=}; on=${on%&*}
+      case "$on" in
+        1|on|yes)
+            : > /nvram/ftpd.on
+            /etc/init.d/ftpd start 2>&1 | /bin/busybox-musl tail -3
+            ;;
+        0|off|no)
+            rm -f /nvram/ftpd.on
+            /etc/init.d/ftpd stop 2>&1 | /bin/busybox-musl tail -2
+            ;;
+        *)
+            printf 'usage: cmd=ftpset&on=1|0\r\n'
+            ;;
+      esac
+      printf 'state=%s\r\n' "$(/etc/init.d/ftpd status 2>&1)"
       exit 0
       ;;
 esac

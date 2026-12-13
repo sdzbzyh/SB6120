@@ -125,6 +125,8 @@ cp device/usr/sbin/tzauto       "$RFS/usr/sbin/tzauto"
 # r81: scp 服务端（板上原本只有 dropbear，没有 scp/sftp-server；SSH 客户端拖文件
 #      时会 ssh 上来执行 `scp -t/-f`，没有这个就报 "scp: command not found"）
 cp device/usr/bin/scp           "$RFS/usr/bin/scp"
+# r82: FTP（busybox ftpd，默认关；网页里一键开）
+cp device/etc/init.d/ftpd       "$RFS/etc/init.d/ftpd"
 cp device/usr/sbin/sshprep      "$RFS/usr/sbin/sshprep"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
@@ -300,7 +302,7 @@ cp device/www2/index.html       "$RFS/www2/index.html"
 cp device/www/cgi-bin/api       "$RFS/www2/cgi-bin/api"
 cp device/etc/init.d/wwwflash   "$RFS/etc/init.d/wwwflash"
 chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash" "$RFS/www/cgi-bin/health" "$RFS/www/cgi-bin/log"
-chmod 755 "$RFS/usr/sbin/tzauto" "$RFS/usr/bin/scp"
+chmod 755 "$RFS/usr/sbin/tzauto" "$RFS/usr/bin/scp" "$RFS/etc/init.d/ftpd"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" "$RFS/www/cgi-bin/net" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
@@ -484,6 +486,10 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"fi\n"
          b"if [ -x /usr/sbin/tzauto ]; then\n"
          b"    ( /usr/sbin/tzauto -q >/dev/null 2>&1 & )\n"
+         b"fi\n"
+         # r82: FTP —— 只有 /nvram/ftpd.on 存在才起（默认关）
+         b"if [ -x /etc/init.d/ftpd ] && [ -f /nvram/ftpd.on ]; then\n"
+         b"    ( /etc/init.d/ftpd start >/dev/null 2>&1 & )\n"
          b"fi\n"
          # /dev/i2c-0：内核有 i2c-dev，但原厂 /dev 里没有节点，`sbflash i2c` 一上来就
          # cannot open。主设备号从 /proc/devices 现读，不猜。
