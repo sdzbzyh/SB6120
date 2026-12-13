@@ -75,11 +75,14 @@ fi
 # r81：时区 —— 没配过、配了但变了，都要能在体检里一眼看出来
 TZV=$($BB head -c 120 /nvram/timezone 2>/dev/null | $BB tr -d '\r\n')
 TZS=$($BB head -c 120 /nvram/timezone.src 2>/dev/null | $BB tr -d '\r\n')
+if [ -z "$TZV" ]; then
+    TZV=$($BB head -c 40 /etc/TZ 2>/dev/null | $BB tr -d '\r\n')
+    [ -n "$TZV" ] || TZV=UTC0
+    TZS="镜像默认值（还没探测到）"
+fi
 if [ -n "$TZV" ]; then
     TZNOW=$(TZ="$TZV" $BB date 2>/dev/null)
     say "时区" ok "$TZV　$TZS　现在 $TZNOW"
-else
-    say "时区" warn "还没配（UTC）；点「系统 → 时区 → 重新自动检测」或刷机后等开机自动识别"
 fi
 
 # r81：远程访问 —— SSH 与 scp（能不能拖文件就看这两行）

@@ -292,9 +292,10 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 
   <h2>时区（自动）</h2>
   <div class="hint" style="margin:0 0 8px">
-    这台机器没有 RTC、也没有 zoneinfo：开机就是 1970，原厂一律 UTC。现在按公网出口 IP 自动认出时区，
-    存成一行 POSIX 串（<code>/nvram/timezone</code>），开机 export 给所有进程；有夏令时的地区由规则自己算，
-    不用 tzdata。
+    这台机器没有 RTC、也没有 zoneinfo：开机就是 1970。现在按公网出口 IP 自动认出时区（优先 https，
+    因为本网把境外域名的解析改成了 198.18.x.x 假 IP），存成一行 POSIX 串（<code>/nvram/timezone</code>），
+    开机 export 给所有进程；有夏令时的地区由规则自己算，不用 tzdata。<b>探不到时用镜像里的默认值
+    <code>CST-8</code>（中国标准时区）</b>，不再是 UTC。
   </div>
   <div class="row" style="gap:6px;margin-bottom:18px">
     <span id="tz-state" class="hint" style="margin:0">读取中…</span>

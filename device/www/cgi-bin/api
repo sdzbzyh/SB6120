@@ -72,7 +72,12 @@ case "$QUERY_STRING" in
     printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
     tz=$(/bin/busybox-musl head -c 120 /nvram/timezone 2>/dev/null | /bin/busybox-musl tr -d '\r\n')
     src=$(/bin/busybox-musl head -c 120 /nvram/timezone.src 2>/dev/null | /bin/busybox-musl tr -d '\r\n')
-    [ -n "$tz" ] || tz="(not set)"
+    if [ -z "$tz" ]; then
+        # 没探测过就用镜像里的默认值（r84 起是 CST-8，不是 UTC）
+        tz=$(/bin/busybox-musl head -c 40 /etc/TZ 2>/dev/null | /bin/busybox-musl tr -d '\r\n')
+        [ -n "$tz" ] || tz="UTC0"
+        src="(default)"
+    fi
     [ -n "$src" ] || src="(not set)"
     printf 'tz=%s\r\n' "$tz"
     printf 'src=%s\r\n' "$src"

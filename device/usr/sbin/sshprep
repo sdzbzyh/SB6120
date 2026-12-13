@@ -14,12 +14,18 @@ BB=/bin/busybox-musl
 
 [ -f "$PASSWD" ] || exit 0          # var.tar 还没展开（开机早期）就不管
 
-"$BB" grep -q '^cm:' "$PASSWD" 2>/dev/null || \
-    echo 'cm:x:0:0:root:/:/bin/sh' >> "$PASSWD"
+# 0082 真机：ftp（busybox ftpd）用 cm/sb6120 登录报 530 —— 它拿到的是 /etc/passwd 里的 "x"，
+# 没有去查 shadow。所以密码字段里**直接放哈希**：查 passwd 的实现拿得到，查 shadow 的也一样。
+HASH='$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/'
+if "$BB" grep -q '^cm:' "$PASSWD" 2>/dev/null; then
+    "$BB" sed -i "s|^cm:[^:]*:|cm:$HASH:|" "$PASSWD"
+else
+    echo "cm:$HASH:0:0:root:/:/bin/sh" >> "$PASSWD"
+fi
 
 [ -f "$SHADOW" ] || exit 0
 # 口令 sb6120 的 MD5-crypt（和 8080 刷写台那份同一个哈希）
 "$BB" grep -q '^cm:' "$SHADOW" 2>/dev/null || \
-    echo 'cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:10063:0:99999:7:::' >> "$SHADOW"
+    echo "cm:$HASH:10063:0:99999:7:::" >> "$SHADOW"
 
 exit 0

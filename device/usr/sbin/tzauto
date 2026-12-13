@@ -221,7 +221,9 @@ fi
 
 r=$(detect)
 if [ -z "$r" ]; then
-    say "探测失败，保持原样（$cur）"
+    d=$(head -c 40 /etc/TZ 2>/dev/null | tr -d '\r\n')
+    [ -n "$cur" ] || cur="$d"
+    say "探测失败，保持原样（${cur:-无}）"
     [ -n "$cur" ] && { TZ="$cur"; export TZ; }
     exit 1
 fi

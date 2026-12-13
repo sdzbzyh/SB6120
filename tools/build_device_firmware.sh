@@ -127,6 +127,8 @@ cp device/usr/sbin/tzauto       "$RFS/usr/sbin/tzauto"
 cp device/usr/bin/scp           "$RFS/usr/bin/scp"
 # r82: FTP（busybox ftpd，默认关；网页里一键开）
 cp device/etc/init.d/ftpd       "$RFS/etc/init.d/ftpd"
+# r84: 默认时区（自动探测失败时的兜底）：中国标准时区 CST-8，不是 UTC
+cp device/etc/TZ                "$RFS/etc/TZ"
 cp device/usr/sbin/sshprep      "$RFS/usr/sbin/sshprep"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
@@ -481,9 +483,9 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # r81: 时区。POSIX TZ 串放 /nvram/timezone（tzauto 维护），这里先 export 出去，
          # 后面起的 httpd / DSDK / ssh 全继承；tzauto 后台再探一次（开机时 WAN 往往还没起来，
          # 探不到就保持现状，下次开机或网页点「重新自动检测」再来）。
-         b"if [ -s /nvram/timezone ]; then\n"
-         b"    TZ=`cat /nvram/timezone`; export TZ\n"
-         b"fi\n"
+         b"TZ=`cat /nvram/timezone 2>/dev/null`\n"
+         b"[ -n \"$TZ\" ] || TZ=`cat /etc/TZ 2>/dev/null`\n"
+         b"[ -n \"$TZ\" ] && export TZ\n"
          b"if [ -x /usr/sbin/tzauto ]; then\n"
          b"    ( /usr/sbin/tzauto -q >/dev/null 2>&1 & )\n"
          b"fi\n"
