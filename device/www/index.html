@@ -48,6 +48,15 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 .clicmd button{background:#2563eb;color:#fff;border:0;border-radius:4px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer}
 .clicmd button:disabled{background:#9ca3af}
 .natg td{background:#eef2f7;font-weight:600}
+/* 原生功能表：四列。全局 th{width:34%} 是为「键/值」两列表面写的，套到这张四列表上
+   就会三列各占 34%、把最后一列「说明」挤成一条缝。这里改成：前三列按内容收窄，说明吃掉剩下的。 */
+#t-nat{table-layout:auto}
+#t-nat th,#t-nat td{width:auto}
+#t-nat th:nth-child(1),#t-nat td:nth-child(1),
+#t-nat th:nth-child(2),#t-nat td:nth-child(2),
+#t-nat th:nth-child(3),#t-nat td:nth-child(3){width:1%;white-space:nowrap}
+#t-nat th:nth-child(4),#t-nat td:nth-child(4){width:auto;white-space:normal;word-break:normal;line-height:1.55}
+#t-nat td:nth-child(2),#t-nat td:nth-child(3){text-align:center}
 .nat-on,.nat-run{color:#0a7d32;font-weight:600}
 .nat-off{color:#9ca3af}
 .nat-auto{color:#2563eb;font-weight:600}
