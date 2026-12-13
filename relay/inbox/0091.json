@@ -1,0 +1,33 @@
+{
+  "id": "0091",
+  "note": "0090 的收尾：① boot-stamp 全文看清楚 tz 行 ② 现在有几个 httpd、各自的爹/出生时间/TZ（0090 里 2520 没 TZ、3128 有 TZ，要弄清是两代进程还是父子）③ 0089 被截断的 6~11 项 ④ **把 websrv 重启安排在本 CGI 退出之后**（否则它会 kill 掉自己这条连接，0090 就是这么被截断的），再取新 pid 验证杀掉-重起真的通了。",
+  "steps": [
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\necho \"== A. boot-stamp 前 8 行（看清楚 tz 那一行到底怎么写进去的）==\"\n$BB head -8 /var/log/boot-stamp 2>/dev/null\necho \"  /etc/TZ=$($BB cat /etc/TZ 2>/dev/null)  /nvram/timezone=$($BB cat /nvram/timezone 2>/dev/null)\"\necho\necho \"== B. 现在到底有几个 httpd、各自的爹和出生时间、有没有 TZ ==\"\nfor d in /proc/[0-9]*; do\n    $BB grep -qa \"0.0.0.0:80\" \"$d/cmdline\" 2>/dev/null || continue\n    $BB grep -qa httpd \"$d/cmdline\" 2>/dev/null || continue\n    p=${d#/proc/}\n    echo \"  pid=$p ppid=$($BB cut -d' ' -f4 \"$d/stat\" 2>/dev/null) starttime=$($BB cut -d' ' -f22 \"$d/stat\" 2>/dev/null) tz=$($BB tr '\\0' '\\n' < \"$d/environ\" 2>/dev/null | $BB grep '^TZ=' || echo none)\"\ndone\necho \"  uptime: $($BB cat /proc/uptime 2>/dev/null)\"\necho \"  pidfile: $($BB cat /var/run/webconsole.pid 2>/dev/null)\"\necho\necho \"== C. 0089 里被截断的后半段（6~11 项）==\"\necho \"-- 6. 原生功能页列宽规则 / 首页字节\"\necho \"   规则条数: $($BB grep -c 't-nat th:nth-child' /www/index.html 2>/dev/null)\"\necho \"   首页字节: $($BB wget -qO- 'http://127.0.0.1/' 2>/dev/null | $BB wc -c)\"\necho \"-- 7. crond\"\nP=$($BB cat /var/run/crond.pid 2>/dev/null)\necho \"   pid=$P  cmd=$($BB tr '\\0' ' ' < /proc/$P/cmdline 2>/dev/null)\"\necho \"   log5 刷屏行数(应 0): $($BB grep -c 'wakeup dt=\\|entry:(null)\\|file root:' /var/log/crond.log 2>/dev/null)\"\necho \"-- 8. 端口\"\n$BB netstat -ln 2>/dev/null | $BB grep -E ':(80|8080|22|2222|2323|21) ' | $BB sort\necho \"   /nvram/ftpd.on: $([ -f /nvram/ftpd.on ] && echo 存在 || echo 没有=默认关)\"\necho \"-- 9. 体检\"\n$BB wget -qO- 'http://127.0.0.1/cgi-bin/health' 2>/dev/null\necho \"-- 10. 接口\"\n$BB wget -qO- 'http://127.0.0.1/cgi-bin/api?cmd=tzget' 2>/dev/null\n$BB wget -qO- 'http://127.0.0.1/cgi-bin/api?cmd=remote' 2>/dev/null\necho \"-- 11. CGI\"\n$BB ls -l /www/cgi-bin 2>/dev/null\n",
+      "timeout": 120,
+      "note": "① boot-stamp ② httpd 进程谱系 ③ 6~11 项"
+    },
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "# 把 websrv 的重启安排在本 CGI 退出之后 —— 否则它会把我们这条连接一起杀掉（0090 就是这么被截断的）\nBB=/bin/busybox-musl\n$BB cat /var/run/webconsole.pid 2>/dev/null > /var/tmp/webold\necho \"重启前 pid=$(cat /var/tmp/webold 2>/dev/null)\"\n$BB nohup /bin/sh -c \"$BB sleep 4; /etc/init.d/websrv start\" >/var/log/websrv-restart.log 2>&1 &\necho \"已安排 4 秒后重启 websrv\"\n",
+      "timeout": 30,
+      "note": "④ 安排 4 秒后重启 websrv（本 CGI 先退出）"
+    },
+    {
+      "via": "local",
+      "cmd": "timeout /t 10 /nobreak >nul",
+      "timeout": 30,
+      "note": "等 PC 侧 10 秒，让设备上的重启完成"
+    },
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\nOLD=$($BB cat /var/tmp/webold 2>/dev/null)\nNEW=$($BB cat /var/run/webconsole.pid 2>/dev/null)\necho \"重启前 pid=$OLD\"\necho \"重启后 pid=$NEW\"\n[ -n \"$OLD\" ] && [ \"$OLD\" != \"$NEW\" ] && echo \"→ pid 变了：杀掉-重起这条链在 r85 上真的通了\" || echo \"→ pid 没变：还有问题\"\necho \":80 监听=$($BB netstat -ln 2>/dev/null | $BB grep -c ':80 ')\"\n/etc/init.d/websrv status 2>&1 | $BB head -3\necho \"--- /var/log/websrv-restart.log\"\n$BB tail -6 /var/log/websrv-restart.log 2>/dev/null\necho \"--- 重新取一次 c=date（新 httpd 也得有 TZ）\"\n$BB wget -qO- 'http://127.0.0.1/cgi-bin/sh?c=date' 2>&1 | $BB tail -3\n",
+      "timeout": 60,
+      "note": "⑤ 新 pid / :80 / websrv status / 重启日志 / 新 httpd 下的 date"
+    }
+  ]
+}

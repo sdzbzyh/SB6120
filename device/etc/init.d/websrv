@@ -64,9 +64,12 @@ alive() {
     if [ -f "$PID" ]; then
         kill -0 "$(cat "$PID" 2>/dev/null)" 2>/dev/null && return 0
     fi
+    # r85：这里原来是第二份「带空格的 cmdline 串」—— 和 find_bb80 一样永远匹配不到（NUL 分隔）。
+    # 已改成和 find_bb80 一致的按单 argv 匹配，两处别再分叉。
     for d in /proc/[0-9]*; do
         grep -qa ti_webserver "$d/cmdline" 2>/dev/null && return 0
-        grep -qa "httpd -f -p 0.0.0.0:80 " "$d/cmdline" 2>/dev/null && return 0
+        grep -qa "0.0.0.0:80" "$d/cmdline" 2>/dev/null \
+            && grep -qa httpd "$d/cmdline" 2>/dev/null && return 0
     done
     return 1
 }
