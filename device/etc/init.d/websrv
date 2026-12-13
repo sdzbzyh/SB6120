@@ -34,19 +34,29 @@ find_servers() {
 }
 
 find_bb80() {
+    # r85：/proc/<pid>/cmdline 是 **NUL 分隔**的。老代码 grep 的是
+    #   "httpd -f -p 0.0.0.0:80 "（参数之间是空格）
+    # 这个串在 cmdline 里根本不存在，于是 kill_servers / alive 全都看不见真正的 httpd。
+    # 0086 真机实测的后果：pid 325 从开机一直活到最后，`websrv start` 只是又起了一个
+    # 抢不到 :80 的进程然后自己死掉；watchdog 每 30 秒再来一次，日志里全是 DIED。
+    # 改成按单个 argv 匹配（"0.0.0.0:80" 是一个参数里的连续字节，NUL 也挡不住）。
     for d in /proc/[0-9]*; do
-        grep -qa "httpd -f -p 0.0.0.0:80 " "$d/cmdline" 2>/dev/null && echo "${d#/proc/}"
+        grep -qa "0.0.0.0:80" "$d/cmdline" 2>/dev/null || continue
+        grep -qa "httpd" "$d/cmdline" 2>/dev/null || continue
+        echo "${d#/proc/}"
     done
 }
 
 kill_servers() {
-    for p in $(find_servers); do
+    for p in $(find_servers) $(find_bb80); do
         [ "$p" = "$$" ] && continue
         kill "$p" 2>/dev/null
     done
-    for p in $(find_bb80); do
+    # 给它 1 秒体面退出，还在的就 -9（否则 start 会撞端口，见上面 find_bb80 的注释）
+    sleep 1
+    for p in $(find_servers) $(find_bb80); do
         [ "$p" = "$$" ] && continue
-        kill "$p" 2>/dev/null
+        kill -9 "$p" 2>/dev/null
     done
 }
 
