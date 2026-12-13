@@ -1,0 +1,36 @@
+{
+    "id":  "0034",
+    "note":  "只测 telnet 是否恢复（r56 补了 /dev/tty 等静态节点）。每条都是独立会话，输出短，方便一眼看出是不是又秒断。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T10:07:44",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/uptime",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)\n\n60.01 38.97\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /dev/tty /dev/zero /dev/ptmx /dev/console",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)\n\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ps | head -8",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)\n\necho"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "echo TELNET-OK",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)\n\necho"
+                  }
+              ]
+}
