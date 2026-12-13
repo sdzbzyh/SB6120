@@ -1,0 +1,37 @@
+{
+    "id":  "0091",
+    "note":  "0090 的收尾：① boot-stamp 全文看清楚 tz 行 ② 现在有几个 httpd、各自的爹/出生时间/TZ（0090 里 2520 没 TZ、3128 有 TZ，要弄清是两代进程还是父子）③ 0089 被截断的 6~11 项 ④ **把 websrv 重启安排在本 CGI 退出之后**（否则它会 kill 掉自己这条连接，0090 就是这么被截断的），再取新 pid 验证杀掉-重起真的通了。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T19:39:48",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  1.6,
+                      "out":  "$ BB=/bin/busybox-musl\necho \"== A. boot-stamp 前 8 行（看清楚 tz 那一行到底怎么写进去的）==\"\n$BB head -8 /var/log/boot-stamp 2\u003e/dev/null\necho \"  /etc/TZ=$($BB cat /etc/TZ 2\u003e/dev/null)  /nvram/timezone=$($BB cat /nvram/timezone 2\u003e/dev/null)\"\necho\necho \"== B. 现在到底有几个 httpd、各自的爹和出生时间、有没有 TZ ==\"\nfor d in /proc/[0-9]*; do\n    $BB grep -qa \"0.0.0.0:80\" \"$d/cmdline\" 2\u003e/dev/null || continue\n    $BB grep -qa httpd \"$d/cmdline\" 2\u003e/dev/null || continue\n    p=${d#/proc/}\n    echo \"  pid=$p ppid=$($BB cut -d\u0027 \u0027 -f4 \"$d/stat\" 2\u003e/dev/null) starttime=$($BB cut -d\u0027 \u0027 -f22 \"$d/stat\" 2\u003e/dev/null) tz=$($BB tr \u0027\\0\u0027 \u0027\\n\u0027 \u003c \"$d/environ\" 2\u003e/dev/null | $BB grep \u0027^TZ=\u0027 || echo none)\"\ndone\necho \"  uptime: $($BB cat /proc/uptime 2\u003e/dev/null)\"\necho \"  pidfile: $($BB cat /var/run/webconsole.pid 2\u003e/dev/null)\"\necho\necho \"== C. 0089 里被截断的后半段（6~11 项）==\"\necho \"-- 6. 原生功能页列宽规则 / 首页字节\"\necho \"   规则条数: $($BB grep -c \u0027t-nat th:nth-child\u0027 /www/index.html 2\u003e/dev/null)\"\necho \"   首页字节: $($BB wget -qO- \u0027http://127.0.0.1/\u0027 2\u003e/dev/null | $BB wc -c)\"\necho \"-- 7. crond\"\nP=$($BB cat /var/run/crond.pid 2\u003e/dev/null)\necho \"   pid=$P  cmd=$($BB tr \u0027\\0\u0027 \u0027 \u0027 \u003c /proc/$P/cmdline 2\u003e/dev/null)\"\necho \"   log5 刷屏行数(应 0): $($BB grep -c \u0027wakeup dt=\\|entry:(null)\\|file root:\u0027 /var/log/crond.log 2\u003e/dev/null)\"\necho \"-- 8. 端口\"\n$BB netstat -ln 2\u003e/dev/null | $BB grep -E \u0027:(80|8080|22|2222|2323|21) \u0027 | $BB sort\necho \"   /nvram/ftpd.on: $([ -f /nvram/ftpd.on ] \u0026\u0026 echo 存在 || echo 没有=默认关)\"\necho \"-- 9. 体检\"\n$BB wget -qO- \u0027http://127.0.0.1/cgi-bin/health\u0027 2\u003e/dev/null\necho \"-- 10. 接口\"\n$BB wget -qO- \u0027http://127.0.0.1/cgi-bin/api?cmd=tzget\u0027 2\u003e/dev/null\n$BB wget -qO- \u0027http://127.0.0.1/cgi-bin/api?cmd=remote\u0027 2\u003e/dev/null\necho \"-- 11. CGI\"\n$BB ls -l /www/cgi-bin 2\u003e/dev/null\n----\n== A. boot-stamp 前 8 行（看清楚 tz 那一行到底怎么写进去的）==\n2 nvram-ok mtd=7\n2 icc-start rc=0\n2 block-enter\n2 tz=HKT-8\n7 websrv-started\n8 bblinks-done\n8 dnsfix-started\n8 ethauto-started\n  /etc/TZ=CST-8  /nvram/timezone=HKT-8\n\n== B. 现在到底有几个 httpd、各自的爹和出生时间、有没有 TZ ==\n  pid=3779 ppid=1 starttime=27014 tz=TZ=HKT-8\n  pid=4079 ppid=3779 starttime=39885 tz=TZ=HKT-8\n  pid=4093 ppid=4080 starttime=39889 tz=TZ=HKT-8\n  uptime: 399.27 367.80\n  pidfile: 3779\n\n== C. 0089 里被截断的后半段（6~11 项）==\n-- 6. 原生功能页列宽规则 / 首页字节\n   规则条数: 4\n   首页字节: 41112\n-- 7. crond\n   pid=1100  cmd=/bin/busybox-musl crond -l 8 -L /var/log/crond.log -c /var/spool/cron/crontabs -f \n   log5 刷屏行数(应 0): 0\n-- 8. 端口\ntcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      \ntcp        0      0 0.0.0.0:2222            0.0.0.0:*               LISTEN      \ntcp        0      0 0.0.0.0:2323            0.0.0.0:*               LISTEN      \ntcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      \n   /nvram/ftpd.on: 没有=默认关\n-- 9. 体检\n网口地址|ok|lan0=192.168.3.200  别名=192.168.100.1\n默认网关|ok|192.168.3.1\n网关可达|ok|ping 192.168.3.1 通\n公网|ok|223.5.5.5 通\nDNS 配置|ok|nameserver 192.168.3.1 \nDNS 解析|ok|www.baidu.com → 153.3.238.28\n网页（80）|ok|端口 80 在听\nSSH（22）|ok|端口 22 在听\nSSH（2222）|ok|端口 2222 在听\ntelnet（2323）|ok|端口 2323 在听\n网口自管|ok|进程在\n定时任务|ok|crond 在跑（pid 1100）\n时区|ok|HKT-8　Asia/Hong_Kong|auto:ipapi.co　现在 Sun Dec 13 19:39:35 HKT 2026\n远程访问|ok|ssh:22=1 ssh:2222=1 scp=有 ftp=off/listen:0（用户 cm，口令 sb6120）\n分区表|ok|8 个分区（mtdparts 正常）\n启动槽|ok|ACTIMAGE=1\n环境变量|ok|evalval / envpartsize / ubootpartsize / bootcmd 都在\n版本|ok|full（原厂 DOCSIS 功能全开）\n内存|ok|MemFree=1476 kB\n系统时间|ok|Sun Dec 13 19:39:35 HKT 2026\nnvram 兜底脚本|ok|sb-net.sh 在\n-- 10. 接口\ntz=HKT-8\r\nsrc=Asia/Hong_Kong|auto:ipapi.co\r\nnow=Sun Dec 13 19:39:35 HKT 2026\r\nutc=Sun Dec 13 11:39:35 UTC 2026\r\nscp=none\r\nssh22=1\r\nssh2222=1\r\ndropbear=2\r\n-- 11. CGI\n-rwxr-xr-x    1      6265 Sep 13  2020 sh\n-rwxr-xr-x    1      6602 Sep 13  2020 sbdiag\n-rwxr-xr-x    1      4923 Sep 13  2020 net\n-rwxr-xr-x    1       545 Sep 13  2020 native\n-rwxr-xr-x    1      1981 Sep 13  2020 log\n-rwxr-xr-x    1      7105 Sep 13  2020 health\n-rwxr-xr-x    1      2442 Sep 13  2020 eth\n-rwxr-xr-x    1      3345 Sep 13  2020 diag\n-rwxr-xr-x    1     11284 Sep 13  2020 api\n----\nexit=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "$ # 把 websrv 的重启安排在本 CGI 退出之后 —— 否则它会把我们这条连接一起杀掉（0090 就是这么被截断的）\nBB=/bin/busybox-musl\n$BB cat /var/run/webconsole.pid 2\u003e/dev/null \u003e /var/tmp/webold\necho \"重启前 pid=$(cat /var/tmp/webold 2\u003e/dev/null)\"\n$BB nohup /bin/sh -c \"$BB sleep 4; /etc/init.d/websrv start\" \u003e/var/log/websrv-restart.log 2\u003e\u00261 \u0026\necho \"已安排 4 秒后重启 websrv\"\n----\n重启前 pid=3779\n已安排 4 秒后重启 websrv\n----\nexit=0\n"
+                  },
+                  {
+                      "via":  "local",
+                      "cmd":  "timeout /t 10 /nobreak \u003enul",
+                      "rc":  0,
+                      "sec":  12.1,
+                      "out":  ""
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "$ BB=/bin/busybox-musl\nOLD=$($BB cat /var/tmp/webold 2\u003e/dev/null)\nNEW=$($BB cat /var/run/webconsole.pid 2\u003e/dev/null)\necho \"重启前 pid=$OLD\"\necho \"重启后 pid=$NEW\"\n[ -n \"$OLD\" ] \u0026\u0026 [ \"$OLD\" != \"$NEW\" ] \u0026\u0026 echo \"→ pid 变了：杀掉-重起这条链在 r85 上真的通了\" || echo \"→ pid 没变：还有问题\"\necho \":80 监听=$($BB netstat -ln 2\u003e/dev/null | $BB grep -c \u0027:80 \u0027)\"\n/etc/init.d/websrv status 2\u003e\u00261 | $BB head -3\necho \"--- /var/log/websrv-restart.log\"\n$BB tail -6 /var/log/websrv-restart.log 2\u003e/dev/null\necho \"--- 重新取一次 c=date（新 httpd 也得有 TZ）\"\n$BB wget -qO- \u0027http://127.0.0.1/cgi-bin/sh?c=date\u0027 2\u003e\u00261 | $BB tail -3\n----\n重启前 pid=3779\n重启后 pid=4819\n→ pid 变了：杀掉-重起这条链在 r85 上真的通了\n:80 监听=1\nalive\nlistening :80\nimpl: busybox httpd\n--- /var/log/websrv-restart.log\nwebsrv: started (log: /var/log/websrv.log)\n--- 重新取一次 c=date（新 httpd 也得有 TZ）\nSun Dec 13 19:39:48 HKT 2026\n----\nexit=0\n----\nexit=0\n"
+                  }
+              ]
+}
