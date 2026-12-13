@@ -1,0 +1,36 @@
+{
+  "id": "0064",
+  "note": "r70 验收：① ping 认得 -c（本机/网关/公网/广播）② staticup 写了 ethauto.gw、cgi net 正常 ③ 8080 只有一个 httpd ④ autonet 现在会自己返回、不再把 CGI 挂到超时 ⑤ 跑完再确认一次联网。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5pys5py6ID09IjsgJEJCIHBpbmcgLWMgMSAxMjcuMC4wLjEgMj4mMSB8ICRCQiB0YWlsIC0yOyBlY2hvICJyYz0kPyIKZWNobyAiPT0g572R5YWzID09IjsgJEJCIHBpbmcgLWMgMiAtVyAyIDE5Mi4xNjguMy4xIDI+JjEgfCAkQkIgdGFpbCAtMwplY2hvICI9PSDlhaznvZEgMjIzLjUuNS41ID09IjsgJEJCIHBpbmcgLWMgMiAtVyAzIDIyMy41LjUuNSAyPiYxIHwgJEJCIHRhaWwgLTMKZWNobyAiPT0g5bm/5pKtID09IjsgJEJCIHBpbmcgLWMgMSAtVyAxIC1iIDI1NS4yNTUuMjU1LjI1NSAyPiYxIHwgJEJCIHRhaWwgLTIKZWNobyAiPT0gYXBwbGV0ID09IjsgJEJCIHBpbmcgMj4mMSB8ICRCQiBoZWFkIC0yCg==",
+      "timeout": 90,
+      "note": "ping 能不能认 -c（r70 的核心修复）"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZXRoYXV0by5ndyA9PSI7ICRCQiBjYXQgL3Zhci90bXAvZXRoYXV0by5ndyAyPi9kZXYvbnVsbDsgZWNobwplY2hvICI9PSByZXNvbHYgPT0iOyAkQkIgY2F0IC92YXIvdG1wL3Jlc29sdi5jb25mIDI+L2Rldi9udWxsCmVjaG8gIj09IGV0aG1vZGUgPT0iOyAkQkIgY2F0IC92YXIvdG1wL2V0aG1vZGUgMj4vZGV2L251bGwKZWNobyAiPT0gY2dpIG5ldCA9PSI7ICRCQiBzaCAvd3d3L2NnaS1iaW4vbmV0IDI+JjEgfCAkQkIgaGVhZCAtMTQK",
+      "timeout": 90,
+      "note": "网关上文件 + cgi net（bug③）"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gODA4MCDov5vnqIvmlbAgPT0iOyAkQkIgcHMgfCAkQkIgZ3JlcCAiaHR0cGQgLWYgLXAgMC4wLjAuMDo4MDgwIiB8ICRCQiBncmVwIC12IGdyZXAgfCAkQkIgd2MgLWwKZWNobyAiPT0g5YWo6YOoIGh0dHBkID09IjsgJEJCIHBzIHwgJEJCIGdyZXAgaHR0cGQgfCAkQkIgZ3JlcCAtdiBncmVwCmVjaG8gIj09IG10ZCA9PSI7ICRCQiBjYXQgL3Byb2MvbXRkIHwgJEJCIHRhaWwgLTgKZWNobyAiPT0gL3d3dyBtZDUgPT0iOyAkQkIgbWQ1c3VtIC93d3cvaW5kZXguaHRtbAo=",
+      "timeout": 90,
+      "note": "8080 单实例 + 版本 + 分区（bug④）"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc3RhdHVz77yI6LeR5LmL5YmN77yJPT0iOyAvZXRjL2luaXQuZC9ldGhhdXRvIHN0YXR1cyAyPiYxIHwgJEJCIGhlYWQgLTYKcm0gLWYgL3Zhci90bXAvYXV0b25ldC5vdXQKKCAvZXRjL2luaXQuZC9ldGhhdXRvIGF1dG9uZXQgPiAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPiYxICYgKQokQkIgc2xlZXAgNDUKZWNobyAiPT0gNDUg56eS5ZCO55qE6L6T5Ye6ID09IjsgJEJCIGNhdCAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPi9kZXYvbnVsbAplY2hvICI9PSDov5jlnKjot5HlkJcgPT0iOyAkQkIgcHMgfCAkQkIgZ3JlcCAiZXRoYXV0byBhdXRvbmV0IiB8ICRCQiBncmVwIC12IGdyZXAgfHwgZWNobyAiICDlt7Lnu5PmnZ/vvIjkuI3mjILvvIkiCg==",
+      "timeout": 120,
+      "note": "autonet 会不会再挂住（bug②）"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc3RhdHVzID09IjsgL2V0Yy9pbml0LmQvZXRoYXV0byBzdGF0dXMgMj4mMQplY2hvICI9PSBldGhhdXRvLmxvZyDlsL4gPT0iOyAkQkIgdGFpbCAtMTIgL3Zhci90bXAvZXRoYXV0by5sb2cKZWNobyAiPT0g5YaN55yLIHBpbmcgPT0iOyAkQkIgcGluZyAtYyAyIC1XIDMgMjIzLjUuNS41IDI+JjEgfCAkQkIgdGFpbCAtMwo=",
+      "timeout": 90,
+      "note": "跑完的状态 + 日志"
+    }
+  ]
+}
