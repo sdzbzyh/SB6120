@@ -87,6 +87,12 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <code>/cgi-bin/net</code>（同一份内容也是给 relay 的 runner 自动发现设备用的）。
   </div>
   <div class="hint">
+    在路由器后台怎么找这台机器：<b>按「本机 MAC」那一行去找</b>。我们的地址是自己挑的、
+    没有 DHCP 租约，所以「DHCP 客户端 / 租约」列表里不会出现；「已连接设备 / 在线客户端」
+    列表里会有一行，主机名是空的，只有 MAC。入口就是「本机地址」那一行的地址（80 端口），
+    <code>192.168.100.1</code> 是常驻别名，直连电脑时也能打开。
+  </div>
+  <div class="hint">
     机器可读：<code><a href="cgi-bin/api?cmd=status" target="_blank">/cgi-bin/api?cmd=status</a></code> ·
     <code><a href="cgi-bin/net" target="_blank">/cgi-bin/net</a></code>
   </div>
@@ -343,7 +349,8 @@ function loadNet(){
   fetch('cgi-bin/net',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     var d=kv(t), rows='';
     var map=[['当前角色','mode'],['网口','lan'],['本机地址','addrs'],['对端类型','peer'],
-             ['DHCP 归属','dhcp'],['默认网关','gw'],['DNS','dns']];
+             ['DHCP 归属','dhcp'],['默认网关','gw'],['DNS','dns'],
+             ['本机 MAC','mac'],['上次用的地址','last']];
     map.forEach(function(p){
       if(d[p[1]]) rows+='<tr><th>'+p[0]+'</th><td><code>'+esc(d[p[1]])+'</code></td></tr>';
     });

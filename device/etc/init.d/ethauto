@@ -500,14 +500,23 @@ pick_gw() {   # $1 = 网段基址  $2 = 首选邻居 IP（可空）
 # 所以拿到地址后广播一次、再 ping 一次网关，路由器和交换机立刻就有我们的条目。
 announce() {   # $1 = 网关（可空）
     # r71：busybox 的 ping 没有 -b（FANCY_PING 也不提供），它自己 setsockopt(SO_BROADCAST)，
-    # 所以直接 ping 255.255.255.255 就够；另外再 ping 一次本网段的 .255，
-    # 有些家用路由器只对"子网广播"应答/记 ARP。
+    # 所以直接 ping 255.255.255.255 就够。
+    # r72：真机实测（0065）两种广播 ping **都是 100% 丢包** —— Linux 默认
+    # icmp_echo_ignore_broadcasts=1，家用路由器也不理。所以广播只是"顺手打一下"，
+    # 真正让路由器 ARP 表里出现我们的是下面那两下：ping 网关 + TCP 连网关 80。
     $PING -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
-    B=$(cur_ip)
-    case "$B" in
-        *.*.*.*) $PING -c 1 -W 1 "${B%.*}.255" >/dev/null 2>&1 ;;
+    # 变量名别用 B：do_follow 里的 B 是网段基址，announce 在它后面被调用，
+    # 一覆盖日志就写成 "base=192.168.3.200"（0065 里就是这么暴露的）。
+    _ANIP=$(cur_ip)
+    case "$_ANIP" in
+        *.*.*.*) $PING -c 1 -W 1 "${_ANIP%.*}.255" >/dev/null 2>&1 ;;
     esac
-    [ -n "$1" ] && $PING -c 1 -W 1 "$1" >/dev/null 2>&1
+    if [ -n "$1" ]; then
+        $PING -c 1 -W 1 "$1" >/dev/null 2>&1
+        # 路由器若屏蔽 ICMP，ping 就没用了；TCP 连一下它的 80 端口，效果一样
+        # （对方要回包，先得 ARP 到我们，"已连接设备"列表里也就能看到）。
+        /bin/busybox-musl nc -w 1 "$1" 80 </dev/null >/dev/null 2>&1
+    fi
     return 0
 }
 

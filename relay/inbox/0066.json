@@ -1,0 +1,30 @@
+{
+  "id": "0066",
+  "note": "r72 验收：① 三个 md5 对版本 ② 首页网络表新增「本机 MAC / 上次用的地址」两行与「路由器里怎么找我」提示 ③ follow 日志的 base= 不再被 announce 覆盖（上一轮写成 base=192.168.3.200） ④ 网关 ARP 条目与连通性收尾。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gbWQ177yI5pyf5pybIGV0aGF1dG8gNGM5OTJhYTDigKYgLyBpbmRleC5odG1sIDBjOGUwNjJl4oCmIC8gYnVzeWJveCAyNjJhYTNmZOKApu+8iT09IgokQkIgbWQ1c3VtIC9ldGMvaW5pdC5kL2V0aGF1dG8gL3d3dy9pbmRleC5odG1sIC9iaW4vYnVzeWJveC1tdXNsCmVjaG8gIj09IOmhtemdouaWsOWinuWtl+autSA9PSI7ICRCQiBncmVwIC1jICLmnKzmnLogTUFDIiAvd3d3L2luZGV4Lmh0bWw7ICRCQiBncmVwIC1jICLmjInjgIzmnKzmnLogTUFD44CN6YKj5LiA6KGM5Y675om+IiAvd3d3L2luZGV4Lmh0bWwK",
+      "timeout": 90,
+      "note": "身份核对（r72）"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKcHJpbnRmICdHRVQgL2NnaS1iaW4vbmV0IEhUVFAvMS4wXHJcblxyXG4nIHwgJEJCIG5jIC13IDMgMTI3LjAuMC4xIDgwIDI+L2Rldi9udWxsIHwgJEJCIHRhaWwgLTEyCmVjaG8gIj09IOmmlumhteiDveS4jeiDveWPluWIsCA9PSI7IHByaW50ZiAnR0VUIC8gSFRUUC8xLjBcclxuXHJcbicgfCAkQkIgbmMgLXcgMyAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgfCAkQkIgaGVhZCAtMwo=",
+      "timeout": 90,
+      "note": "cgi net 走 httpd + 两个新字段的值"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKcm0gLWYgL3Zhci90bXAvYXV0b25ldC5vdXQKKCAvZXRjL2luaXQuZC9ldGhhdXRvIGF1dG9uZXQgPiAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPiYxICYgKQokQkIgc2xlZXAgMzUKZWNobyAiPT0gYXV0b25ldCDovpPlh7ogPT0iOyAkQkIgY2F0IC92YXIvdG1wL2F1dG9uZXQub3V0IDI+L2Rldi9udWxsCmVjaG8gIj09IGZvbGxvdyDml6Xlv5fvvIhiYXNlPSDlupTkuLogMTkyLjE2OC4z77yJPT0iOyAkQkIgZ3JlcCAiZm9sbG93OiBwZWVyPSIgL3Zhci90bXAvZXRoYXV0by5sb2cgfCAkQkIgdGFpbCAtMwo=",
+      "timeout": 120,
+      "note": "follow 日志里 base= 不再被冲掉"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gQVJQID09IjsgJEJCIGNhdCAvcHJvYy9uZXQvYXJwCmVjaG8gIj09IHN0YXR1cyA9PSI7IC9ldGMvaW5pdC5kL2V0aGF1dG8gc3RhdHVzIDI+JjEKZWNobyAiPT0gcGluZyDnvZHlhbMv5YWs572RID09IjsgJEJCIHBpbmcgLWMgMiAtVyAyIDE5Mi4xNjguMy4xIDI+JjEgfCAkQkIgdGFpbCAtMjsgJEJCIHBpbmcgLWMgMiAtVyAzIDIyMy41LjUuNSAyPiYxIHwgJEJCIHRhaWwgLTIK",
+      "timeout": 90,
+      "note": "ARP 里网关那条还在 + 状态"
+    }
+  ]
+}
