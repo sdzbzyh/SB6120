@@ -1,0 +1,22 @@
+{
+    "id":  "0046",
+    "note":  "r59 验证：init 加了 1 秒超时后，孤儿应≤1 秒被收掉（基线僵尸数、连造孤儿、静止 15 秒）、/mot 已移除、CGI 不再被后台子进程挂住。全 HTTP。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T11:30:34",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.14\nepoch=1797132602\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=77 ç§\nmem=30104 kB æ» / 1480 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKemwoKXsgZm9yIGQgaW4gL3Byb2MvWzAtOV0qOyBkbyBzPSQoJEJCIGNhdCAkZC9zdGF0IDI+L2Rldi9udWxsKSB8fCBjb250aW51ZTsgc2V0IC0tICRzCiAgaWYgWyAiJDMiID0gIloiIF07IHRoZW4gZWNobyAiICAgWiAkMSAkezIjKH0gcHBpZD0kNCI7IGZpOyBkb25lOyB9CmNudCgpeyB6bCB8ICRCQiB3YyAtbDsgfQplY2hvICI9PSByNTkg54mI5pysL3VwdGltZSI7ICRCQiBjYXQgL3Byb2MvdXB0aW1lCmVjaG8gIj09IOWfuue6v+WDteWwuCI7IGVjaG8gIiAgIOWFsSAkKGNudCkiOyB6bAplY2hvICI9PSDmtYvor5VB77ya56uL5Yi76YCA5Ye655qE5a2k5YS/77yMMiDnp5LlkI7lupTor6XooqsgaW5pdCDmlLbmjokiCiRCQiBzaCAtYyAiJEJCIHRydWUgPC9kZXYvbnVsbCA+L2Rldi9udWxsIDI+JjEgJiBleGl0IDAiCiRCQiBzbGVlcCAyOyBlY2hvICIgICBBIOWQjuWFsSAkKGNudCkiOyB6bAplY2hvICI9PSDmtYvor5VBIOWGjeetiSAzIOenkiI7ICRCQiBzbGVlcCAzOyBlY2hvICIgICDlhbEgJChjbnQpIgplY2hvICI9PSDov57pgKAgNiDkuKrlraTlhL/vvIzmr48gMiDnp5LpgKDkuIDkuKrvvIzovrnpgKDovrnnnIsiCiRCQiBzaCAtYyAiJEJCIHRydWUgPC9kZXYvbnVsbCA+L2Rldi9udWxsIDI+JjEgJiBleGl0IDAiOyAkQkIgc2xlZXAgMjsgZWNobyAiICAgKzEgLT4gJChjbnQpIgokQkIgc2ggLWMgIiRCQiB0cnVlIDwvZGV2L251bGwgPi9kZXYvbnVsbCAyPiYxICYgZXhpdCAwIjsgJEJCIHNsZWVwIDI7IGVjaG8gIiAgICsyIC0+ICQoY250KSIKJEJCIHNoIC1jICIkQkIgdHJ1ZSA8L2Rldi9udWxsID4vZGV2L251bGwgMj4mMSAmIGV4aXQgMCI7ICRCQiBzbGVlcCAyOyBlY2hvICIgICArMyAtPiAkKGNudCkiCmVjaG8gIj09IOmdmeatoiAxNSDnp5IiOyAkQkIgc2xlZXAgMTU7IGVjaG8gIiAgIOWFsSAkKGNudCkiOyB6bAplY2hvICI9PSBpbml0IOi/mOaYr+S4jeaYr+a0u+eahCI7ICRCQiBwcyB8ICRCQiBncmVwIC1hIC1lICIgMSAiIHwgJEJCIGhlYWQgLTMKZWNobyAiPT0g6Z2i5p2/77yaL21vdCDmmK/lkKbov5jlnKgiOyAkQkIgbHMgLWxkIC9tb3QgMj4mMQplY2hvICI9PSBDR0kg566h6YGT5L+u5aSN77ya6ISa5pys6YeM55WZ5Liq5ZCO5Y+w5a2Q6L+b56iL77yM6K+35rGC5bqU5b2T56uL5Y2z6L+U5ZueIgokQkIgc2ggLWMgIiRCQiBzbGVlcCAxMjAgPC9kZXYvbnVsbCA+L2Rldi9udWxsIDI+JjEgJiBlY2hvIGJnLW9rIgplY2hvICI9PSB1cHRpbWUvbG9hZGF2ZyI7ICRCQiBjYXQgL3Byb2MvdXB0aW1lOyAkQkIgY2F0IC9wcm9jL2xvYWRhdmcK",
+                      "rc":  0,
+                      "sec":  31.4,
+                      "out":  "== r59 版本/uptime\n77.61 56.93\n== 基线僵尸\n   共 0\n== 测试A：立刻退出的孤儿，2 秒后应该被 init 收掉\n   A 后共 0\n== 测试A 再等 3 秒\n   共 0\n== 连造 6 个孤儿，每 2 秒造一个，边造边看\n   +1 -\u003e 0\n   +2 -\u003e 0\n   +3 -\u003e 0\n== 静止 15 秒\n   共 0\n== init 还是不是活的\n    1 root       904 S    /sbin/init\n 1107 root     36668 S    /usr/sbin/downstream_manager 1 5\n 1113 root     36356 S    /usr/sbin/upstream_manager 1 24\n== 面板：/mot 是否还在\nls: /mot: No such file or directory\n== CGI 管道修复：脚本里留个后台子进程，请求应当立即返回\nbg-ok\n== uptime/loadavg\n108.94 81.79\n0.00 0.00 0.00 2/89 3307\n__RC=0\n"
+                  }
+              ]
+}
