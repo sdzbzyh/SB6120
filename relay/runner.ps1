@@ -183,8 +183,11 @@ function Invoke-PostStep($path, $body, $bodyB64, $timeout) {
     $uri = "http://${BoxIP}:${HttpPort}${path}"
     $hdr = @{ "X-Requested-With" = "sb6120" }
     # body_b64 is byte-exact (no PowerShell string/encoding surprises); body is plain text.
+    # v18: POST with no body used to crash (GetBytes($null) -> "数组不能为空").
+    # A body-less POST is legitimate: the gate only wants the verb + Host + same-origin.
     if ($bodyB64) { $bytes = [Convert]::FromBase64String($bodyB64) }
-    else { $bytes = [Text.Encoding]::UTF8.GetBytes($body) }
+    elseif ($body) { $bytes = [Text.Encoding]::UTF8.GetBytes($body) }
+    else { $bytes = [byte[]]@() } 
     try {
         return (Invoke-WebRequest -Uri $uri -Method POST -Headers $hdr -Body $bytes `
                 -ContentType "application/octet-stream" -UseBasicParsing -TimeoutSec $timeout).Content

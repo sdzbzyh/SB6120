@@ -6,7 +6,8 @@
       "via": "post",
       "path": "/cgi-bin/api?cmd=tzauto",
       "timeout": 120,
-      "note": "① 真的走一次 cmd=tzauto（POST + Host + 同源），验证闸门与处理器串起来是通的"
+      "note": "① 真的走一次 cmd=tzauto（POST + Host + 同源），验证闸门与处理器串起来是通的",
+      "body": ""
     },
     {
       "via": "http",

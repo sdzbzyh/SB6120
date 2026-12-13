@@ -199,7 +199,6 @@ case "$QUERY_STRING" in
       ;;
   cmd=tzauto*)
       printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
-      rm -f /nvram/timezone
       /usr/sbin/tzauto -f 2>&1 | /bin/busybox-musl tail -3
       printf 'tz=%s\r\n' "$(/bin/busybox-musl head -c 120 /nvram/timezone 2>/dev/null | /bin/busybox-musl tr -d '\r\n')"
       printf 'now=%s\r\n' "$(/bin/busybox-musl date)"
