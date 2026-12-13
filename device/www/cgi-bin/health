@@ -72,6 +72,28 @@ else
     say "定时任务" warn "crond 没在跑（/nvram/crontab 不会被执行）"
 fi
 
+# r81：时区 —— 没配过、配了但变了，都要能在体检里一眼看出来
+TZV=$($BB head -c 120 /nvram/timezone 2>/dev/null | $BB tr -d '\r\n')
+TZS=$($BB head -c 120 /nvram/timezone.src 2>/dev/null | $BB tr -d '\r\n')
+if [ -n "$TZV" ]; then
+    TZNOW=$(TZ="$TZV" $BB date 2>/dev/null)
+    say "时区" ok "$TZV　$TZS　现在 $TZNOW"
+else
+    say "时区" warn "还没配（UTC）；点「系统 → 时区 → 重新自动检测」或刷机后等开机自动识别"
+fi
+
+# r81：远程访问 —— SSH 与 scp（能不能拖文件就看这两行）
+SCPBIN=$($BB ls /usr/bin/scp 2>/dev/null)
+S22=$($BB netstat -ln 2>/dev/null | $BB grep -c ':22 ')
+S2222=$($BB netstat -ln 2>/dev/null | $BB grep -c ':2222 ')
+R="ssh:22=$S22 ssh:2222=$S2222"
+if [ -n "$SCPBIN" ]; then R="$R scp=有"; else R="$R scp=缺"; fi
+if [ "$S22" != "0" ] || [ "$S2222" != "0" ]; then
+    say "远程访问" ok "$R（用户 cm，口令 sb6120）"
+else
+    say "远程访问" warn "$R（没在监听：/etc/init.d/ssh start）"
+fi
+
 # ---- 4. 分区与环境 ----
 N=$($BB grep -c '^mtd' /proc/mtd 2>/dev/null)
 if [ "${N:-0}" = 8 ]; then say "分区表" ok "8 个分区（mtdparts 正常）"

@@ -290,6 +290,29 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
     <span id="eth-state" class="hint" style="margin:0">读取中…</span>
   </div>
 
+  <h2>时区（自动）</h2>
+  <div class="hint" style="margin:0 0 8px">
+    这台机器没有 RTC、也没有 zoneinfo：开机就是 1970，原厂一律 UTC。现在按公网出口 IP 自动认出时区，
+    存成一行 POSIX 串（<code>/nvram/timezone</code>），开机 export 给所有进程；有夏令时的地区由规则自己算，
+    不用 tzdata。
+  </div>
+  <div class="row" style="gap:6px;margin-bottom:18px">
+    <span id="tz-state" class="hint" style="margin:0">读取中…</span>
+    <button class="ghost" onclick="tzAuto()">重新自动检测</button>
+    <input id="tz-in" placeholder="Asia/Hong_Kong 或 HKT-8" style="width:190px">
+    <button class="ghost" onclick="tzSet()">设为手动</button>
+  </div>
+
+  <h2>远程访问（SSH / scp 拖文件）</h2>
+  <div class="hint" style="margin:0 0 8px">
+    <code>ssh cm@设备IP</code>，口令 <code>sb6120</code>（22 端口自编 dropbear；2222 另有一份）。
+    拖文件请用 <b>SCP</b> 模式：WinSCP 文件协议选 <b>SCP</b>（默认的 SFTP 这台没有）、
+    FileZilla 选 <b>SFTP</b> 后把协议换成 SCP，命令行则是
+    <code>scp -r cm@设备IP:/nvram .</code>。上传/下载的权限位会跟着保留。
+  </div>
+  <div class="row" style="margin-bottom:18px"><button class="ghost" onclick="remoteShow()">看当前状态</button>
+    <span id="remote-state" class="hint" style="margin:0"></span></div>
+
   <h2>一键体检</h2>
   <div class="row"><button class="act" onclick="runHealth()">开始体检</button>
     <span class="hint" style="margin:0">地址 / 网关 / 公网 / DNS / 四个端口 / 分区 / 环境变量 / 内存 / 时间，一次跑完</span></div>
@@ -342,6 +365,7 @@ document.querySelectorAll('nav button').forEach(function(b){
     b.classList.add('on'); $('tab-'+b.dataset.tab).classList.add('on');
     if(b.dataset.tab==='log') loadLog();
     if(b.dataset.tab==='cmd') $('sh-cmd').focus();
+    if(b.dataset.tab==='sys'){ tzShow(); remoteShow(); }
   };
 });
 // ---- status ----
@@ -738,6 +762,32 @@ function loadLog(){
   fetch('cgi-bin/log'+q,{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     var l=document.getElementById('log'); l.textContent=t; l.scrollTop=l.scrollHeight;
   }).catch(function(e){ document.getElementById('log').textContent='读取失败: '+e.message; });
+}
+// r81：时区
+function tzShow(){
+  fetch('cgi-bin/api?cmd=tzget',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+    var d=kv(t);
+    $('tz-state').innerHTML='<b>'+esc(d.tz||'?')+'</b>　'+esc(d.src||'')+'　现在 '+esc((d.now||'').trim());
+  }).catch(function(e){ $('tz-state').textContent='读取失败: '+e.message; });
+}
+function tzAuto(){
+  $('tz-state').textContent='探测中（最多 30 秒）…';
+  apiPost('cmd=tzauto').then(function(t){
+    $('tz-state').textContent=t.trim().split('\n').slice(-2).join(' · ');
+    tzShow();
+  }).catch(function(e){ $('tz-state').textContent='失败: '+e.message; });
+}
+function tzSet(){
+  var v=$('tz-in').value.trim();
+  if(!v){ alert('先填时区名（Asia/Hong_Kong）或 POSIX 串（HKT-8）'); return; }
+  apiPost('cmd=tzset&z='+encodeURIComponent(v)).then(function(t){ alert(t.trim()); tzShow(); })
+    .catch(function(e){ alert('失败: '+e.message); });
+}
+function remoteShow(){
+  fetch('cgi-bin/api?cmd=remote',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+    var d=kv(t);
+    $('remote-state').textContent='scp: '+d.scp+'　:22 '+d.ssh22+' 个监听　:2222 '+d.ssh2222+' 个　dropbear 进程 '+d.dropbear;
+  }).catch(function(e){ $('remote-state').textContent='读取失败: '+e.message; });
 }
 function runHealth(){
   var tb=document.getElementById('t-health');

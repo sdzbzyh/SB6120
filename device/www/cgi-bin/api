@@ -67,6 +67,29 @@ case "$QUERY_STRING" in
     /bin/busybox-musl dmesg 2>&1 | /bin/busybox-musl tail -40
     exit 0
     ;;
+  cmd=tzget*)
+    # r81 只读：当前时区是什么、谁定的、设备现在几点
+    printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    tz=$(/bin/busybox-musl head -c 120 /nvram/timezone 2>/dev/null | /bin/busybox-musl tr -d '\r\n')
+    src=$(/bin/busybox-musl head -c 120 /nvram/timezone.src 2>/dev/null | /bin/busybox-musl tr -d '\r\n')
+    [ -n "$tz" ] || tz="(not set)"
+    [ -n "$src" ] || src="(not set)"
+    printf 'tz=%s\r\n' "$tz"
+    printf 'src=%s\r\n' "$src"
+    printf 'now=%s\r\n' "$(TZ="$tz" /bin/busybox-musl date 2>/dev/null)"
+    printf 'utc=%s\r\n' "$(TZ=UTC0 /bin/busybox-musl date 2>/dev/null)"
+    exit 0
+    ;;
+  cmd=remote*)
+    # r81 只读：SSH/scp 的现况（用户刷完机要确认"能不能拖文件"）
+    printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    scp=$(command -v scp 2>/dev/null); [ -n "$scp" ] || scp=none
+    printf 'scp=%s\r\n' "$scp"
+    printf 'ssh22=%s\r\n' "$(/bin/busybox-musl netstat -ln 2>/dev/null | /bin/busybox-musl grep -c ':22 ')"
+    printf 'ssh2222=%s\r\n' "$(/bin/busybox-musl netstat -ln 2>/dev/null | /bin/busybox-musl grep -c ':2222 ')"
+    printf 'dropbear=%s\r\n' "$(/bin/busybox-musl ps 2>/dev/null | /bin/busybox-musl grep -c '[d]ropbear')"
+    exit 0
+    ;;
   cmd=sh*)
     same_origin || { printf 'Content-Type: text/plain\r\n\r\n'; printf 'denied: cross-site request\r\n'; exit 0; }
     case "$REMOTE_ADDR" in
@@ -102,7 +125,7 @@ esac
 # <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 就能把机器重启，刷新槽位同理。
 # 这里把"会改变设备状态"的几条钉死成 POST；读操作（status/parts/env/log/check/dmesg/sh）不受影响。
 case "$QUERY_STRING" in
-  cmd=reboot*|cmd=flash*|cmd=recv*|cmd=upload*|cmd=envset*|cmd=settime*)
+  cmd=reboot*|cmd=flash*|cmd=recv*|cmd=upload*|cmd=envset*|cmd=settime*|cmd=tzset*|cmd=tzauto*)
       if [ "${REQUEST_METHOD:-GET}" != "POST" ] || [ -z "${HTTP_HOST:-}" ] || ! same_origin; then
           printf 'Content-Type: text/plain\r\n\r\n'
           printf 'error: %s 只接受本站页面发起的 POST（防 CSRF）\r\n' \
@@ -126,6 +149,37 @@ case "$QUERY_STRING" in
                exit 0
            fi ;;
       esac
+      ;;
+esac
+
+# ---- r81：时区设置 / 重新探测 -----------------------------------------------
+# 上面那道闸已经保证：POST + 带 Host + 同源。这里只管内容。
+case "$QUERY_STRING" in
+  cmd=tzset*)
+      z=${QUERY_STRING#*z=}
+      z=${z%%&*}
+      z=$(printf '%s' "$z" | /bin/busybox-musl sed 's/+/ /g')
+      [ -z "$z" ] && { printf 'Content-Type: text/plain\r\n\r\n'; printf 'error: 缺少 z=（时区名或 POSIX 串，例如 Asia/Hong_Kong 或 HKT-8）\r\n'; exit 0; }
+      clean=$(printf '%s' "$z" | /bin/busybox-musl tr -cd 'A-Za-z0-9/_+:,.<>-')
+      if [ "$clean" != "$z" ]; then
+          printf 'Content-Type: text/plain\r\n\r\n'
+          printf 'error: 时区里只允许 A-Z a-z 0-9 / _ + : , . < > -\r\n'
+          exit 0
+      fi
+      printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+      printf '%s' "$z" > /nvram/timezone
+      rm -f /nvram/timezone.src
+      /usr/sbin/tzauto 2>&1 | /bin/busybox-musl tail -3
+      printf 'tz=%s\r\n' "$(/bin/busybox-musl head -c 120 /nvram/timezone | /bin/busybox-musl tr -d '\r\n')"
+      exit 0
+      ;;
+  cmd=tzauto*)
+      printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+      rm -f /nvram/timezone
+      /usr/sbin/tzauto -f 2>&1 | /bin/busybox-musl tail -3
+      printf 'tz=%s\r\n' "$(/bin/busybox-musl head -c 120 /nvram/timezone 2>/dev/null | /bin/busybox-musl tr -d '\r\n')"
+      printf 'now=%s\r\n' "$(/bin/busybox-musl date)"
+      exit 0
       ;;
 esac
 

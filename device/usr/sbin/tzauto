@@ -1,0 +1,182 @@
+#!/bin/sh
+# tzauto —— 自动时区（r81）
+#
+# 这台机器没有 RTC、没有 zoneinfo，开机时间是 1970；原厂的 /etc/versions、
+# 日志、网页全都是 UTC。用户在香港，看到的时间却差 8 小时 —— 这就是"易用性"里最扎眼的一条。
+#
+# 做法：
+#   · 自动：按公网出口 IP 反查时区（纯 HTTP，不依赖 TLS），只取"时区名 + UTC 偏移"两样；
+#   · 落到 /nvram/timezone：一行 POSIX TZ 字符串（musl 直接认，不需要 zoneinfo 文件）；
+#   · /nvram/timezone.src 记"怎么定的"，体检页/网页据此显示；
+#   · 手动：把 IANA 名（如 Asia/Hong_Kong）或 POSIX 串（如 HKT-8）写进 /nvram/timezone，
+#     本脚本第一次跑会把它换成 POSIX 串并标记 manual，之后 -f 才覆盖。
+#
+# 用法：
+#   tzauto          没配过才自动探测（rcS 开机后台跑一次）
+#   tzauto -f       强制重新探测（网页上「重新自动检测」）
+#   tzauto -q       安静模式（crond 里跑）
+#
+# 退出码：0 成功（含"已经是好的，没动"），1 探测失败（保持原样）
+
+BB=${BB:-/bin/busybox-musl}
+# 验收时可以用 TZFILE/TZSRC 指到 /var/tmp，不碰真配置（0078 就是这么测的）
+TZF=${TZFILE:-/nvram/timezone}
+SRCF=${TZSRC:-/nvram/timezone.src}
+FORCE=0
+QUIET=0
+for a in "$@"; do
+    case "$a" in
+        -f) FORCE=1 ;;
+        -q) QUIET=1 ;;
+    esac
+done
+say() { [ "$QUIET" = "1" ] || echo "tzauto: $*"; }
+
+# ---------------------------------------------------------------------------
+# IANA 时区名 -> POSIX TZ 字符串
+# 带夏令时的用 M 规则（POSIX 由 musl 自己算，不需要 tzdata）。
+# 表里没有的，退回"用 IP 给的 UTC 偏移造一个固定时区"。
+# ---------------------------------------------------------------------------
+posix_from_name() {
+    case "$1" in
+        Asia/Hong_Kong|Asia/Macau)                        echo "HKT-8" ;;
+        Asia/Shanghai|Asia/Chongqing|Asia/Harbin|Asia/Urumqi|PRC) echo "CST-8" ;;
+        Asia/Taipei|Asia/Singapore|Asia/Kuala_Lumpur|Asia/Manila|Asia/Brunei|Asia/Jakarta|Asia/Makassar)
+                                                          echo "<+08>-8" ;;
+        Asia/Tokyo|Asia/Seoul|Asia/Pyongyang)             echo "JST-9" ;;
+        Asia/Bangkok|Asia/Ho_Chi_Minh|Asia/Phnom_Penh|Asia/Vientiane|Asia/Yangon)
+                                                          echo "<+07>-7" ;;
+        Asia/Dhaka|Asia/Almaty)                           echo "<+06>-6" ;;
+        Asia/Kolkata|Asia/Calcutta|Asia/Colombo)          echo "IST-5:30" ;;
+        Asia/Kathmandu)                                   echo "<+0545>-5:45" ;;
+        Asia/Karachi|Asia/Tashkent)                       echo "PKT-5" ;;
+        Asia/Dubai|Asia/Muscat|Asia/Baku|Asia/Tbilisi)    echo "<+04>-4" ;;
+        Asia/Tehran)                                      echo "<+0330>-3:30" ;;
+        Asia/Riyadh|Asia/Baghdad|Asia/Kuwait|Asia/Qatar|Asia/Bahrain|Europe/Moscow|Europe/Istanbul|Africa/Nairobi|Africa/Cairo)
+                                                          echo "<+03>-3" ;;
+        Asia/Jerusalem|Asia/Beirut|Asia/Amman|Asia/Damascus|Europe/Athens|Europe/Helsinki|Europe/Kiev|Europe/Bucharest|Europe/Sofia|Europe/Riga|Europe/Tallinn|Europe/Vilnius)
+                                                          echo "EET-2EEST,M3.5.0/3,M10.5.0/4" ;;
+        Africa/Lagos|Africa/Algiers|Africa/Tunis)          echo "<+01>-1" ;;
+        Africa/Johannesburg)                              echo "SAST-2" ;;
+        Europe/London|Europe/Belfast|Europe/Dublin|Europe/Lisbon|Atlantic/Canary)
+                                                          echo "GMT0BST,M3.5.0/1,M10.5.0" ;;
+        Europe/Berlin|Europe/Paris|Europe/Madrid|Europe/Rome|Europe/Amsterdam|Europe/Vienna|Europe/Prague|Europe/Warsaw|Europe/Stockholm|Europe/Oslo|Europe/Zurich|Europe/Budapest|Europe/Copenhagen|Europe/Bratislava|Europe/Ljubljana|Europe/Zagreb|Europe/Belgrade)
+                                                          echo "CET-1CEST,M3.5.0,M10.5.0/3" ;;
+        Europe/Minsk)                                     echo "MSK-3" ;;
+        Atlantic/Reykjavik)                               echo "GMT0" ;;
+        America/St_Johns)                                 echo "NST3:30NDT,M3.2.0,M11.1.0" ;;
+        America/Halifax)                                  echo "AST4ADT,M3.2.0,M11.1.0" ;;
+        America/New_York|America/Toronto|America/Detroit|America/Montreal|America/Bogota|America/Lima|America/Panama|America/Jamaica)
+                                                          echo "EST5EDT,M3.2.0,M11.1.0" ;;
+        America/Chicago|America/Winnipeg|America/Mexico_City|America/Guatemala|America/El_Salvador|America/Costa_Rica)
+                                                          echo "CST6CDT,M3.2.0,M11.1.0" ;;
+        America/Denver|America/Edmonton|America/Boise)    echo "MST7MDT,M3.2.0,M11.1.0" ;;
+        America/Phoenix)                                  echo "MST7" ;;
+        America/Los_Angeles|America/Vancouver|America/Tijuana)
+                                                          echo "PST8PDT,M3.2.0,M11.1.0" ;;
+        America/Anchorage)                                echo "AKST9AKDT,M3.2.0,M11.1.0" ;;
+        Pacific/Honolulu)                                 echo "HST10" ;;
+        America/Sao_Paulo|America/Argentina/Buenos_Aires|America/Montevideo)
+                                                          echo "<-03>3" ;;
+        America/Santiago)                                 echo "<-04>4<-03>,M9.1.6/24,M4.1.6/24" ;;
+        Australia/Sydney|Australia/Melbourne|Australia/Canberra|Australia/Hobart)
+                                                          echo "AEST-10AEDT,M10.1.0,M4.1.0/3" ;;
+        Australia/Brisbane|Australia/Adelaide|Australia/Darwin)
+                                                          echo "AEST-10" ;;
+        Australia/Perth)                                  echo "AWST-8" ;;
+        Pacific/Auckland)                                 echo "NZST-12NZDT,M9.5.0,M4.1.0/3" ;;
+        UTC|Etc/UTC|Etc/GMT|GMT|UCT|Zulu)                 echo "UTC0" ;;
+        *) return 1 ;;
+    esac
+}
+
+# 秒数偏移 -> 固定时区的 POSIX 串：+28800 -> "<+08>-8"
+posix_from_offset() {
+    echo "$1" | $BB awk '{
+        s = $1 + 0
+        v = (s < 0) ? -s : s
+        h = int(v / 3600); m = int((v % 3600) / 60)
+        sign = (s < 0) ? "-" : "+"
+        # POSIX 的符号是反的：UTC+8 要写成 -8
+        if (m == 0) printf "<%s%02d>%s%d\n", sign, h, (s < 0) ? "+" : "-", h
+        else        printf "<%s%02d:%02d>%s%d:%02d\n", sign, h, m, (s < 0) ? "+" : "-", h, m
+    }' 2>/dev/null
+}
+
+# 拿到"时区名 偏移"两行；成功就 echo "POSIX|名字|来源"
+detect() {
+    out=$($BB wget -T 10 -q -O - "http://ip-api.com/line/?fields=timezone,offset" 2>/dev/null)
+    name=$(echo "$out" | $BB sed -n 1p | $BB tr -d '\r')
+    off=$(echo "$out" | $BB sed -n 2p | $BB tr -d '\r')
+    if [ -n "$name" ]; then
+        if p=$(posix_from_name "$name"); then
+            echo "$p|$name|auto:ip-api.com"
+            return 0
+        fi
+        case "$off" in
+            ''|*[!0-9-]*) : ;;
+            *) if p=$(posix_from_offset "$off"); then
+                   echo "$p|$name|auto:ip-api.com(offset)"
+                   return 0
+               fi ;;
+        esac
+    fi
+
+    name=$($BB wget -T 10 -q -O - "http://ipinfo.io/timezone" 2>/dev/null | $BB tr -d '\r\n ')
+    if [ -n "$name" ]; then
+        if p=$(posix_from_name "$name"); then
+            echo "$p|$name|auto:ipinfo.io"
+            return 0
+        fi
+    fi
+
+    name=$($BB wget -T 10 -q -O - "http://worldtimeapi.org/api/ip.txt" 2>/dev/null | $BB sed -n 's/^timezone:[ ]*//p')
+    name=$(echo "$name" | $BB tr -d '\r\n ')
+    if [ -n "$name" ]; then
+        if p=$(posix_from_name "$name"); then
+            echo "$p|$name|auto:worldtimeapi"
+            return 0
+        fi
+    fi
+    return 1
+}
+
+# ---------------------------------------------------------------------------
+# 主流程
+# ---------------------------------------------------------------------------
+cur=""
+[ -f "$TZF" ] && cur=$($BB head -c 200 "$TZF" | $BB tr -d '\r\n')
+
+# 手写的 IANA 名 -> 就地换成 POSIX 串（幂等：换过之后就不再匹配任何名字）
+if [ -n "$cur" ]; then
+    if p=$(posix_from_name "$cur"); then
+        echo "$p" > "$TZF"
+        echo "$cur|manual|user:$cur" > "$SRCF"
+        say "手动时区 $cur -> $p"
+        TZ="$p"; export TZ
+        exit 0
+    fi
+fi
+
+if [ -n "$cur" ] && [ "$FORCE" = "0" ]; then
+    say "已经配好：$cur（要重测请加 -f）"
+    TZ="$cur"; export TZ
+    exit 0
+fi
+
+r=$(detect)
+if [ -z "$r" ]; then
+    say "探测失败，保持原样（$cur）"
+    [ -n "$cur" ] && { TZ="$cur"; export TZ; }
+    exit 1
+fi
+
+p=${r%%|*}
+rest=${r#*|}
+n=${rest%%|*}
+src=${rest#*|}
+echo "$p" > "$TZF"
+echo "$n|$src" > "$SRCF"
+say "自动时区 $p（$n，来源 $src）"
+TZ="$p"; export TZ
+exit 0

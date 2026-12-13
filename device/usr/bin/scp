@@ -1,0 +1,176 @@
+#!/bin/sh
+# scp —— 最小可用的 scp 服务端（r81）
+#
+# 为什么要有它：板上只有 dropbear 0.50，**没有 scp 也没有 sftp-server**。
+# SSH 客户端要拖文件时，会先 ssh 上来执行 `scp -t <目录>`（上传）或
+# `scp -f <文件>`（下载），由这个程序在标准输入输出上跑 scp 协议。
+# 所以补上它，WinSCP / FileZilla（SCP 模式）/ `scp` 命令行就能直接浏览、上传、下载。
+#
+# 支持：
+#   scp -t 目录       接收（上传）
+#   scp -f 文件...    发送（下载）
+#   -r 递归、-p 保留时间戳（只接受、不报错）、-d、-q、-v
+#
+# 不支持：sftp 协议（那需要另一个程序）；文件名带换行的怪名字。
+# 依赖：/bin/busybox-musl 的 dd / od / cut / awk / mkdir / chmod / date。
+
+BB=${BB:-/bin/busybox-musl}
+MODE=""
+TARGET=""
+RECURSE=0
+QUIET=0
+
+for a in "$@"; do
+    case "$a" in
+        -t|-f) MODE=$(echo "$a" | $BB cut -c2) ;;
+        -r) RECURSE=1 ;;
+        -p|-d|-B|-q) [ "$a" = "-q" ] && QUIET=1 ;;
+        -v) ;;
+        -P|-o|-i|-F|-S|-c|-l)
+            # 这些带参数，值在下一个参数里；服务端一般见不到，忽略即可
+            SKIP=1 ;;
+        -*)  ;;
+        *)
+            if [ "$SKIP" = "1" ]; then SKIP=0
+            else TARGET=$TARGET"$a"   # 多个文件时拼起来，下面按需拆
+            fi ;;
+    esac
+done
+
+[ -z "$MODE" ] && { echo "scp: 只作为服务端使用（-t / -f）" >&2; exit 1; }
+[ -z "$TARGET" ] && { echo "scp: 缺少路径" >&2; exit 1; }
+
+# ---- 协议小工具 -------------------------------------------------------------
+ok()      { $BB printf '\0'; }                                # 一个 NUL = "收到了/继续"
+fail()    { $BB printf '\1%s\n' "$1"; [ "$QUIET" = "1" ] || echo "scp: $1" >&2; exit 1; }
+wait_ack() {                                                   # 读客户端的 1 字节确认
+    b=$($BB dd bs=1 count=1 2>/dev/null | $BB od -An -tu1 | $BB tr -d ' \n')
+    [ "$b" = "0" ] || fail "客户端没有确认（收到字节 $b）"
+}
+
+# 从 stdin 精确取 n 字节写到 $1
+read_into() {
+    _n=$(echo "$2" | $BB awk '{printf "%d", int($1/8192)}')
+    _r=$(echo "$2" | $BB awk '{printf "%d", $1%8192}')
+    { [ "$_n" -gt 0 ] && $BB dd bs=8192 count="$_n" 2>/dev/null
+      [ "$_r" -gt 0 ] && $BB dd bs=1 count="$_r" 2>/dev/null
+    } > "$1"
+}
+
+# 文件的八进制权限：优先 stat，stat 不在才退回解析 ls -l
+perm_of() {
+    p=$($BB stat -c %a "$1" 2>/dev/null)
+    if [ -n "$p" ]; then echo "$p"; return 0; fi
+    $BB ls -ld "$1" 2>/dev/null | $BB cut -c1-10 | $BB awk '{
+        s = substr($0, 2, 9); p = 0
+        # 权重必须是**十进制**的八进制位值，最后 %04o 一起印（以前写成 400/200/100，出来的 674 是错的）
+        v[1]=256; v[2]=128; v[3]=64; v[4]=32; v[5]=16; v[6]=8; v[7]=4; v[8]=2; v[9]=1
+        for (i = 1; i <= 9; i++) if (substr(s, i, 1) != "-") p += v[i]
+        printf "%04o", p
+    }'
+}
+
+# ---- 接收 -------------------------------------------------------------------
+sink() {   # $1 = 目录（末尾带 /）
+    dir=$1
+    while :; do
+        hdr=""
+        # 对端关掉管道时 read 返回非 0 —— 那是"传完了"，不是错误
+        IFS= read -r hdr || return 0
+        [ -z "$hdr" ] && return 0
+        case "$hdr" in
+            T*)   # 时间戳：接受但不保留
+                ok ;;
+            C*)
+                perm=$(echo "$hdr" | $BB cut -c2-5)
+                size=$(echo "$hdr" | $BB cut -d' ' -f2)
+                name=$(echo "$hdr" | $BB cut -d' ' -f3-)
+                case "$size" in ''|*[!0-9]*) fail "长度不对：$hdr" ;; esac
+                path="$dir$name"
+                case "$path" in *"/../"*|*".."*) fail "拒绝 .. 路径：$name" ;; esac
+                ok
+                read_into "$path" "$size"
+                [ -f "$path" ] && $BB chmod "$perm" "$path" 2>/dev/null
+                wait_ack
+                ok ;;
+            D*)
+                name=$(echo "$hdr" | $BB cut -d' ' -f3-)
+                case "$name" in *".."*) fail "拒绝 .. 路径：$name" ;; esac
+                $BB mkdir -p "$dir$name" 2>/dev/null || fail "建目录失败：$dir$name"
+                ok
+                sink "$dir$name/" ;;
+            E*)
+                ok; return 0 ;;
+            *)    fail "不认识的指令：$hdr" ;;
+        esac
+    done
+}
+
+# ---- 发送 -------------------------------------------------------------------
+send_file() {
+    f=$1
+    [ -f "$f" ] || fail "没有这个文件：$f"
+    size=$($BB wc -c < "$f" | $BB tr -d ' ')
+    p=$(perm_of "$f")
+    # 协议里权限是 4 位八进制（C0644），stat 给的是 644，要补零
+    case "${#p}" in
+        1) p=000$p ;;
+        2) p=00$p ;;
+        3) p=0$p ;;
+    esac
+    $BB printf 'C%s %s %s\n' "$p" "$size" "${f##*/}"
+    wait_ack
+    $BB dd if="$f" bs=4096 2>/dev/null
+    ok
+    wait_ack
+}
+
+send_rec() {
+    d=$1
+    $BB printf 'D0755 0 %s\n' "${d##*/}"
+    wait_ack
+    for e in "$d"/*; do
+        [ -e "$e" ] || continue
+        if [ -d "$e" ]; then send_rec "$e"; else send_file "$e"; fi
+    done
+    # 目录结束要发一条 "E"，不是 NUL（发成 NUL 的话客户端当成空命令，双方对等死锁）
+    $BB printf 'E\n'
+    wait_ack
+}
+
+# ---- 分派 -------------------------------------------------------------------
+case "$MODE" in
+    t)
+        ok
+        if [ -d "$TARGET" ]; then
+            case "$TARGET" in */) : ;; *) TARGET="$TARGET/" ;; esac
+            sink "$TARGET"
+        else
+            # 目标是文件：按"临时目录 + 改名"处理
+            $BB mkdir -p /var/tmp/scp.$$ || fail "建临时目录失败"
+            ( cd /var/tmp/scp.$$ && sink "./" ) || exit 1
+            for f in /var/tmp/scp.$$/*; do cp -f "$f" "$TARGET" 2>/dev/null || mv -f "$f" "$TARGET"; done
+            $BB rm -rf /var/tmp/scp.$$
+        fi
+        ;;
+    f)
+        # 注意：这里**不能**先发 ack。OpenSSH 的 sink() 一上来就等 "C..." 那一行，
+        # 先塞一个 NUL 会被当成"空行 = 结束"，后面全乱（r81 本地对拍时踩过一次）。
+        for f in $TARGET; do
+            if [ -d "$f" ]; then
+                [ "$RECURSE" = "1" ] || fail "$f 是目录（要用 -r）"
+                send_rec "$f"
+            else
+                send_file "$f"
+            fi
+        done
+        ok          # 收尾：source() 最后要发一个 NUL
+        # 客户端收到这个 NUL 后还会回一个 ack 再退出；不等它的话，某些实现会 SIGPIPE。
+        # 用 timeout 兜住，最多多等 1 秒。
+        $BB timeout 1 dd bs=1 count=1 >/dev/null 2>&1
+        ;;
+    *)
+        echo "scp: 未知模式 -$MODE" >&2
+        exit 1 ;;
+esac
+exit 0

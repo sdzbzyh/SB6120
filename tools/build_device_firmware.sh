@@ -120,6 +120,11 @@ cp device/etc/profile           "$RFS/etc/profile"
 # r45: bbpull —— 盒子自己从仓库取文件（DNS/TLS/时间三件事通了之后才成立）
 cp device/usr/sbin/bbpull       "$RFS/usr/sbin/bbpull"
 # r46: 账号准备（22 / 2222 共用）
+# r81: 自动时区（/nvram/timezone 是 POSIX TZ 串，rcS 里 export 给所有子进程）
+cp device/usr/sbin/tzauto       "$RFS/usr/sbin/tzauto"
+# r81: scp 服务端（板上原本只有 dropbear，没有 scp/sftp-server；SSH 客户端拖文件
+#      时会 ssh 上来执行 `scp -t/-f`，没有这个就报 "scp: command not found"）
+cp device/usr/bin/scp           "$RFS/usr/bin/scp"
 cp device/usr/sbin/sshprep      "$RFS/usr/sbin/sshprep"
 cp device/etc/init.d/scanstop   "$RFS/etc/init.d/scanstop"
 cp device/etc/init.d/climap     "$RFS/etc/init.d/climap"
@@ -295,6 +300,7 @@ cp device/www2/index.html       "$RFS/www2/index.html"
 cp device/www/cgi-bin/api       "$RFS/www2/cgi-bin/api"
 cp device/etc/init.d/wwwflash   "$RFS/etc/init.d/wwwflash"
 chmod 755 "$RFS/www2/cgi-bin/api" "$RFS/etc/init.d/wwwflash" "$RFS/www/cgi-bin/health" "$RFS/www/cgi-bin/log"
+chmod 755 "$RFS/usr/sbin/tzauto" "$RFS/usr/bin/scp"
 chmod 644 "$RFS"/www/climenu-*.htm 2>/dev/null
 chmod 755 "$RFS/www/cgi-bin/api" "$RFS/www/cgi-bin/diag" "$RFS/www/cgi-bin/sh" "$RFS/www/cgi-bin/eth" "$RFS/www/cgi-bin/native" "$RFS/www/cgi-bin/sbdiag" "$RFS/www/cgi-bin/net" \
           "$RFS/usr/sbin/sbflash" "$RFS/etc/init.d/websrv" "$RFS/etc/init.d/logcap" \
@@ -469,6 +475,15 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # 后台起：它内部有 sleep 1 等 crond 落定，rcS 是阻塞的，不要让它拖慢开机
          b"if [ -x /etc/init.d/crond ]; then\n"
          b"    ( /etc/init.d/crond start >/dev/null 2>&1 & )\n"
+         b"fi\n"
+         # r81: 时区。POSIX TZ 串放 /nvram/timezone（tzauto 维护），这里先 export 出去，
+         # 后面起的 httpd / DSDK / ssh 全继承；tzauto 后台再探一次（开机时 WAN 往往还没起来，
+         # 探不到就保持现状，下次开机或网页点「重新自动检测」再来）。
+         b"if [ -s /nvram/timezone ]; then\n"
+         b"    TZ=`cat /nvram/timezone`; export TZ\n"
+         b"fi\n"
+         b"if [ -x /usr/sbin/tzauto ]; then\n"
+         b"    ( /usr/sbin/tzauto -q >/dev/null 2>&1 & )\n"
          b"fi\n"
          # /dev/i2c-0：内核有 i2c-dev，但原厂 /dev 里没有节点，`sbflash i2c` 一上来就
          # cannot open。主设备号从 /proc/devices 现读，不猜。
