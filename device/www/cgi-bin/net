@@ -29,7 +29,7 @@ ST=$($ETH status 2>/dev/null)
 
 q=$(echo "$QUERY_STRING" | cut -d'&' -f1)
 case "$q" in
-  auto|client|server|static|staticup)
+  auto|client|server|static|staticup|follow)
       $ETH "$q" >> /var/tmp/ethauto.log 2>&1 &
       echo "started=$q"
       exit 0
@@ -72,6 +72,7 @@ EOF
 # 角色 -> 对端的推断
 case "$mode" in
   client)    peer=dhcp-server ;;
+  follow)    peer=upstream-router ;;
   server)    peer=dhcp-client ;;
   staticup)  peer=unknown ;;
   static)    peer=unknown ;;

@@ -256,6 +256,11 @@ do_client_daemon() {
 }
 
 do_server() {
+    # r63：硬保护 —— ARP 里有外部邻居就绝不起 udhcpd（避免和上游路由器抢着发地址）
+    if lan_peers | grep -q . && [ -z "$FORCE_SERVER" ]; then
+        log "guard: 拒绝在已有邻居的网络上启动 udhcpd（要强制就 export FORCE_SERVER=1）"
+        return 1
+    fi
     stop_dhcp
     wait_link
     apply_ip
@@ -329,7 +334,98 @@ do_static() {
 #   2) server/static 模式下地址被 DSDK 冲掉了就补回去。
 # 这条是为了兜住"rcS 比 pcd 早跑"这个固有的竞态：ethauto 在 00:00:21 就把
 # 地址配好了，而 br0/lan0 是 pcd 在 00:00:35 左右才建的。
-# r62：角色复判。上游是会变的（家里路由换成别的网段、把网线从直连换到交换机……），
+# ---------------------------------------------------------------- r63：跟随上游 --
+# 背景（r39/r62 的教训，两次都踩在同一个坑上）：
+#   * 这台机器的 DHCP **客户端**是被平台拦住的（0053：udhcpc 一启动就被 Killed，
+#     连 OFFER 都收不到），所以**不能用"我拿不到租约"来推断"对端没有 DHCP 服务器"**；
+#   * 家里 LAN 上其实有路由器在发地址（PC 的 192.168.3.135 就是自动获取的），
+#     如果设备也起 udhcpd，就是两个 DHCP 服务器抢答 —— 会把现网搞乱。
+# 所以判据换成**独立信号**：/proc/net/arp 里有没有外部邻居。
+#   有邻居  -> mode=follow：学邻居的 /24 网段，自己在里面挑一个空闲地址，
+#              绝不发 DHCP；上游换网段（3.x -> 192.168.1.x）时自动跟过去。
+#   没邻居  -> 才允许当 DHCP 服务器（而且启动前后各查一次 ARP 作为硬保护）。
+lan_peers() {
+    [ -r /proc/net/arp ] || return 0
+    while read -r ip hwtype flags hw mask dev; do
+        case "$ip" in
+            IP|"") continue ;;
+        esac
+        [ "$dev" = "$LAN" ] || continue
+        [ "$flags" = "0x2" ] || continue      # 0x2 = 完整条目（真的通过）
+        echo "$ip"
+    done < /proc/net/arp
+}
+
+peer_base() {   # 192.168.3.135 -> 192.168.3
+    echo "$1" | cut -d. -f1-3
+}
+
+in_base() {     # $1 = ip, $2 = 网段基址
+    PREFIX="$2."
+    case "$1" in "$PREFIX"*) return 0 ;; esac
+    return 1
+}
+
+ping_ok() {
+    ping -c 1 -W 1 "$1" >/dev/null 2>&1
+}
+
+cur_ip() {
+    /sbin/ifconfig "$LAN" 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p' | head -n 1
+}
+
+# 在 $1 网段里挑一个没人应答的地址（.200 起，跳过不可用/被占用）
+free_ip_in() {
+    for h in 200 201 202 203 204 205 206 207 210 220 230 240 250 251 252 253 254; do
+        cand="$1.$h"
+        [ "$cand" = "$(cur_ip)" ] && { echo "$cand"; return 0; }
+        ping_ok "$cand" && continue
+        echo "$cand"; return 0
+    done
+    return 1
+}
+
+# 开机时 ARP 表往往还是空的。发一次广播 ping 把同网段的邻居"叫醒"，
+# 让它们把 ARP 条目灌进来 —— 这是我们判断"线上有没有别的网络管理者"的关键证据。
+# 广播 ping 失败也没关系（不是所有内核/工具都允许），只是少一次加速。
+wake_arp() {
+    ping -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1 || ping -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
+    G=$(route -n 2>/dev/null | while read d g m f rest; do case "$d" in 0.0.0.0) echo "$g"; break ;; esac; done | head -n 1)
+    [ -n "$G" ] && ping -c 1 -W 1 "$G" >/dev/null 2>&1
+    if [ -r /nvram/ethauto.static ]; then
+        read SU_IP SU_MASK SU_GW < /nvram/ethauto.static
+        [ -n "$SU_GW" ] && ping -c 1 -W 1 "$SU_GW" >/dev/null 2>&1
+    fi
+    sleep 1
+    return 0
+}
+
+do_follow() {
+    P=$(lan_peers | head -n 1)
+    if [ -z "$P" ]; then
+        log "follow: ARP 里没有外部邻居，放弃跟随"
+        return 1
+    fi
+    B=$(peer_base "$P")
+    stop_dhcp
+    wait_link
+    MY=$(free_ip_in "$B") || MY="$B.200"
+    /sbin/ifconfig "$LAN" "$MY" netmask 255.255.255.0 up 2>/dev/null
+    # 保留 192.168.100.1 别名：直连一台电脑时那边仍然能打开页面
+    /sbin/ifconfig "$LAN":0 "$MYIP" netmask 255.255.255.0 up 2>/dev/null
+    GWS="-"
+    if ping_ok "$B.1"; then
+        /sbin/route del default 2>/dev/null
+        /sbin/route add default gw "$B.1" 2>/dev/null
+        GWS="$B.1"
+    fi
+    echo "$B.1" > /var/tmp/ethauto.gw 2>/dev/null
+    set_state "mode=follow ip=$MY mask=255.255.255.0 gw=$GWS if=$LAN peer=$P alias=$MYIP"
+    log "follow: peer=$P base=$B our=$MY gw=$GWS（不发 DHCP）"
+    return 0
+}
+
+# r62/r63：角色复判。上游是会变的（家里路由换成别的网段、把网线从直连换到交换机……），
 # 只在开机判一次角色，之后就会一直错下去。这里每 60 秒看一眼：
 #   服务器模式：连续 5 分钟没有任何客户端领过租约（租约文件大小不变）就主动去探一次
 #               "对端到底有没有 DHCP 服务器"，有就切成客户端，没有就继续当服务器；
@@ -349,19 +445,50 @@ udhcpc_alive() {
 
 recheck_role() {
     case "$MODE" in
+      follow)
+          # 上游换了网段就重新跟一次；同一网段什么都不做
+          P=$(lan_peers | head -n 1)
+          if [ -n "$P" ]; then
+              B=$(peer_base "$P")
+              if ! in_base "$(cur_ip)" "$B"; then
+                  log "recheck: 邻居在 $B 网段而我们不在 -> 重新跟随"
+                  do_follow
+              fi
+          fi
+          ;;
+      staticup)
+          # 以前固定的上游地址可能已经飘走了（换了网段/换了路由器）：邻居一旦出现，
+          # 就用邻居的网段重新学一遍，不再依赖 /nvram/ethauto.static 里的旧值。
+          P=$(lan_peers | head -n 1)
+          if [ -n "$P" ]; then
+              B=$(peer_base "$P")
+              if ! in_base "$SU_IP" "$B"; then
+                  log "recheck: 静态上游 $SU_IP 与邻居网段 $B 不符 -> 改为跟随上游"
+                  MODE=follow
+                  do_follow
+              fi
+          fi
+          ;;
       client)
           if ! udhcpc_alive; then
-              log "recheck: udhcpc 不在了 -> 重新探测对端"
-              if do_client; then
+              log "recheck: udhcpc 不在了 -> 重新判角色"
+              if lan_peers | grep -q .; then
+                  MODE=follow; do_follow
+              elif do_client; then
                   MODE=client; do_client_daemon; log "recheck: 仍是对端发地址"
               else
-                  log "recheck: 探不到 DHCP 服务器 -> 转服务器模式"
                   MODE=server; do_server
               fi
           fi
           ;;
       server)
-          # 有人领到地址就清零，说明这网段里确实有客户端，我们该当服务器
+          # ★ 硬保护：只要 ARP 里冒出外部邻居，立刻停掉 udhcpd（绝不当流氓服务器）
+          if lan_peers | grep -q .; then
+              log "guard: ARP 里出现了外部邻居 -> 停掉 udhcpd，改为跟随上游"
+              MODE=follow
+              do_follow
+              return 0
+          fi
           if [ "$(lease_size)" != "$LEASESZ" ]; then
               LEASESZ=$(lease_size); NOL=""
               log "recheck: 有新租约 -> 继续当服务器"
@@ -371,10 +498,13 @@ recheck_role() {
           if [ "${#NOL}" -lt 5 ]; then
               return 0
           fi
-          log "recheck: 5 分钟没人领地址 -> 探一次对端是不是 DHCP 服务器"
+          log "recheck: 5 分钟没人领地址且 ARP 为空 -> 探一次对端"
           if do_client; then
-              log "recheck: 对端是 DHCP 服务器 -> 切客户端模式"
+              log "recheck: 收到租约 -> 切客户端模式"
               MODE=client; do_client_daemon
+          elif lan_peers | grep -q .; then
+              log "recheck: 探测期间出现邻居 -> 跟随上游"
+              MODE=follow; do_follow
           else
               log "recheck: 对端仍没有 DHCP -> 继续服务器模式"
               MODE=server; do_server
@@ -455,6 +585,14 @@ case "$1" in
       pick_lan
       do_server
       ;;
+  follow)
+      takeover
+      MODE=follow
+      pick_lan
+      wake_arp
+      do_follow || { echo "没有外部邻居可跟随"; exit 1; }
+      watch_loop &
+      ;;
   staticup)
       takeover
       MODE=staticup
@@ -480,6 +618,8 @@ case "$1" in
       # r62：把 $LAN 上**所有**地址都报出来（上游换了网段时，界面上能一眼看到）
       ADDRS=$(/sbin/ifconfig "$LAN" 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p')
       echo "addrs=${ADDRS:-无}"
+      PEERS=$(lan_peers | tr '\n' ' ')
+      echo "peers=${PEERS:-无}"
       if we_own_dhcp; then
           echo "dhcp=我们的 udhcpd/udhcpc 在跑"
       elif factory_lan_ok; then
@@ -514,19 +654,33 @@ case "$1" in
           fi
       fi
       log "factory lan0 not serving -> taking over on $LAN"
-      if do_client; then
-          log "peer is dhcp server -> client mode on $LAN"
+      # r63：先唤醒 ARP，再看有没有外部邻居 —— 这是"线上已经有网络管理者"的独立证据
+      wake_arp
+      if lan_peers | grep -q .; then
+          log "ARP 里有外部邻居 -> 跟随上游网段（绝不发 DHCP）"
+          MODE=follow
+          do_follow
+      elif [ -r /nvram/ethauto.static ]; then
+          log "没有邻居但有 /nvram/ethauto.static -> 固定上游模式"
+          MODE=staticup
+          do_staticup
+      elif do_client; then
+          log "peer gave us a lease -> client mode on $LAN"
           MODE=client
           do_client_daemon
+      elif lan_peers | grep -q .; then
+          log "guard: 探测期间 ARP 出现邻居 -> 跟随上游，不起 udhcpd"
+          MODE=follow
+          do_follow
       else
-          log "peer is not dhcp server -> server mode on $LAN"
+          log "ARP 空且收不到租约 -> server mode on $LAN"
           MODE=server
           do_server
       fi
       watch_loop &
       ;;
   *)
-      echo "usage: $0 auto|client|server|static|staticup|status"
+      echo "usage: $0 auto|follow|client|server|static|staticup|status"
       exit 1
       ;;
 esac

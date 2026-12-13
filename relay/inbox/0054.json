@@ -1,0 +1,16 @@
+{
+  "id": "0054",
+  "note": "r63 验证：设备应进入 mode=follow（跟随上游 3.x 网段，不跑 udhcpd）、/cgi-bin/net 字段齐全、主页快捷入口在、16#ff 算术、僵尸 0。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gdXB0aW1lIjsgJEJCIGNhdCAvcHJvYy91cHRpbWUKZWNobyAiPT0gbmV0IjsgJEJCIHdnZXQgLXEgLU8gLSAiaHR0cDovLzEyNy4wLjAuMS9jZ2ktYmluL25ldCIgMj4mMSB8ICRCQiBoZWFkIC0xMgplY2hvICI9PSBldGhhdXRvIHN0YXR1cyI7ICRCQiBzaCAvZXRjL2luaXQuZC9ldGhhdXRvIHN0YXR1cyAyPiYxCmVjaG8gIj09IOeOsOWcqOacieayoeaciSB1ZGhjcGTvvIjlupTor6XmmK/msqHmnInvvIkiOyAkQkIgcHMgfCAkQkIgZ3JlcCAtYSB1ZGhjcGQgfCAkQkIgZ3JlcCAtYXYgZ3JlcDsgZWNobyAiICAgKOaXoOi+k+WHuj3msqHmnIkpIgplY2hvICI9PSBldGhhdXRvLmxvZyDlsL4iOyAkQkIgdGFpbCAtMTIgL3Zhci90bXAvZXRoYXV0by5sb2cgMj4mMQplY2hvICI9PSBhcnAiOyAkQkIgY2F0IC9wcm9jL25ldC9hcnAKZWNobyAiPT0g5Li76aG15YWl5Y+jIjsgJEJCIHdnZXQgLXEgLU8gLSBodHRwOi8vMTI3LjAuMC4xLyAyPiYxIHwgJEJCIGdyZXAgLWEgLWMgLWUgImxuay1mbGFzaCIgLWUgImNnaS1iaW4vbmV0IiAtZSAiODA4MCDliLflhpnlj7AiCmVjaG8gIj09IDE2I2ZmIjsgJEJCIHNoIC1jICdlY2hvICQoKDE2I2ZmKSknCmVjaG8gIj09IOWDteWwuCI7IGZvciBkIGluIC9wcm9jL1swLTldKjsgZG8gcz0kKCRCQiBjYXQgJGQvc3RhdCAyPi9kZXYvbnVsbCkgfHwgY29udGludWU7IHNldCAtLSAkcwogIGlmIFsgIiQzIiA9ICJaIiBdOyB0aGVuIGVjaG8gIiAgIFogJDEgJHsyIyh9IHBwaWQ9JDQiOyBmaTsgZG9uZTsgZWNobyAiICAgKOaXoOi+k+WHuj0wKSIKZWNobyAiPT0g56uv5Y+jL+WGheWtmCI7ICRCQiBuZXRzdGF0IC1sdG4gfCAkQkIgZ3JlcCAtYyBMSVNURU47ICRCQiBoZWFkIC0zIC9wcm9jL21lbWluZm8K",
+      "timeout": 90
+    }
+  ]
+}
