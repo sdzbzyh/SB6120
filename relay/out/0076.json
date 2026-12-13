@@ -1,0 +1,37 @@
+{
+    "id":  "0076",
+    "note":  "换一条传输通道：POST /cgi-bin/api?cmd=upload（sbflash 把请求体原样写 /var/tmp/upload.bin，校验不过只影响返回值、文件仍在）。它是网页刷机用的那条路，收得住 3.4 MB，5 KB 毫无问题；也不经过 /cgi-bin/sh 的 form 解码。① 传 crond ② 校验 md5 并真跑 75 秒 ③ 传 health ④ 现跑看「定时任务」行。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T17:57:43",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKRj0vdmFyL3RtcC91cGxvYWQuYmluCldBTlQ9ZTU1OTIxMjg3ODZjNzI5ODRiZmNkYzM5YTcxMzI5ZWMKZWNobyAiPT0g5Lyg5LiK5p2l55qE5Lic6KW/ID09IgokQkIgbHMgLWwgJEYgMj4mMQpHT1Q9JCgkQkIgbWQ1c3VtICRGIDI+L2Rldi9udWxsIHwgJEJCIGN1dCAtZCcgJyAtZjEpCmVjaG8gIm1kNT0kR09U77yI5bqU5Li6ICRXQU5U77yJIgppZiBbICIkR09UIiAhPSAiJFdBTlQiIF07IHRoZW4KICAgIGVjaG8gIiEhIG1kNSDkuI3nrKbvvIzliY0gMjAwIOWtl+iKgu+8miIKICAgICRCQiBoZWFkIC1jIDIwMCAkRiAyPiYxIHwgJEJCIG9kIC1jIHwgJEJCIGhlYWQgLTgKICAgIGV4aXQgMApmaQplY2hvICI9PSBtZDUg5LiA6Ie077yM5byA5aeL6aqMIGNyb25kID09IgokQkIgY3AgJEYgL3Zhci90bXAvY3JvbmQubmV3ICYmICRCQiBjaG1vZCA3NTUgL3Zhci90bXAvY3JvbmQubmV3CiRCQiBzaCAtbiAvdmFyL3RtcC9jcm9uZC5uZXcgJiYgZWNobyAic3ludGF4IG9rIgplY2hvICI9PSDlgZzmjonml6fnmoQgPT0iCi9ldGMvaW5pdC5kL2Nyb25kIHN0b3AgMj4mMSB8ICRCQiB0YWlsIC0yCmVjaG8gIj09IOaWsOiEmuacrCBzdGFydCA9PSIKJEJCIHNoIC92YXIvdG1wL2Nyb25kLm5ldyBzdGFydCAyPiYxCiRCQiBzaCAvdmFyL3RtcC9jcm9uZC5uZXcgc3RhdHVzIDI+JjEKZWNobyAiPT0g5q+P5YiG6ZKf5rWL6K+V6KGoICsgcmVsb2FkICsg562JIDc1IOenkiA9PSIKcHJpbnRmICcqICogKiAqICogL2Jpbi90b3VjaCAvdmFyL3RtcC9jcm9udGVzdFxuJyA+IC9udnJhbS9jcm9udGFiCiRCQiBybSAtZiAvdmFyL3RtcC9jcm9udGVzdAokQkIgc2ggL3Zhci90bXAvY3JvbmQubmV3IHJlbG9hZCAyPiYxIHwgJEJCIHRhaWwgLTMKc2xlZXAgNzUKaWYgWyAtZiAvdmFyL3RtcC9jcm9udGVzdCBdOyB0aGVuIGVjaG8gIkNST04gT0siOyBlbHNlIGVjaG8gIkNST04gRkFJTCI7IGZpCiRCQiBscyAtbCAvdmFyL3RtcC9jcm9udGVzdCAyPiYxCmVjaG8gIj09IGNyb25kIOaXpeW/lyA9PSIKJEJCIHRhaWwgLTEwIC92YXIvbG9nL2Nyb25kLmxvZyAyPiYxCmVjaG8gIj09IOaBouWkjem7mOiupOihqO+8iOWPquWBmuWvueaXtu+8iT09IgokQkIgcm0gLWYgL252cmFtL2Nyb250YWIgL3Zhci90bXAvY3JvbnRlc3QKJEJCIHNoIC92YXIvdG1wL2Nyb25kLm5ldyByZWxvYWQgMj4mMSB8ICRCQiB0YWlsIC0zCiRCQiBzaCAvdmFyL3RtcC9jcm9uZC5uZXcgc3RhdHVzIDI+JjEKJEJCIGNhdCAvbnZyYW0vY3JvbnRhYiAyPiYxCg==",
+                      "rc":  0,
+                      "sec":  80.6,
+                      "out":  "== 传上来的东西 ==\n----------    1      3901 /var/tmp/upload.bin\nmd5=e5592128786c72984bfcdc39a71329ec（应为 e5592128786c72984bfcdc39a71329ec）\n== md5 一致，开始验 crond ==\nsyntax ok\n== 停掉旧的 ==\nTerminated\n== 新脚本 start ==\ncrond 已启动（pid 11487，配置 /nvram/crontab，日志 /var/log/crond.log）\ncrond 运行中（pid 11487）\n配置：/nvram/crontab（0 行）\nspool：/var/spool/cron/crontabs/root（0 行）\n== 每分钟测试表 + reload + 等 75 秒 ==\ncrond 已启动（pid 11546，配置 /nvram/crontab，日志 /var/log/crond.log）\nCRON OK\n-rw-r--r--    1         0 /var/tmp/crontest\n== crond 日志 ==\n12-13 09:56:22 sync: /nvram/crontab -\u003e spool\n12-13 09:56:22 warn: /var/spool/cron/crontabs/root 是空的\n12-13 09:56:24 sync: /nvram/crontab -\u003e spool\n12-13 09:56:24 tab: 1 行\n== 恢复默认表（只做对时）==\ncrond 已启动（pid 11741，配置 /nvram/crontab，日志 /var/log/crond.log）\ncrond 运行中（pid 11741）\n配置：/nvram/crontab（2 行）\nspool：/var/spool/cron/crontabs/root（2 行）\n# 默认表（r75 起）：每 6 小时对一次时。没有 /nvram/ntpserver 时这条什么也不做。\n0 */6 * * * /etc/init.d/ntp once \u003e/dev/null 2\u003e\u00261\n__RC=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKRj0vdmFyL3RtcC91cGxvYWQuYmluCldBTlQ9MWZjMjNkYjQ5ZTRiZDRkZmEzYjAzYmRkODY5NjgzZGQKJEJCIGxzIC1sICRGIDI+JjEKR09UPSQoJEJCIG1kNXN1bSAkRiAyPi9kZXYvbnVsbCB8ICRCQiBjdXQgLWQnICcgLWYxKQplY2hvICJtZDU9JEdPVO+8iOW6lOS4uiAkV0FOVO+8iSIKaWYgWyAiJEdPVCIgIT0gIiRXQU5UIiBdOyB0aGVuIGVjaG8gIiEhIG1kNSDkuI3nrKYiOyBleGl0IDA7IGZpCiRCQiBjcCAkRiAvdmFyL3RtcC9oZWFsdGgubmV3ICYmICRCQiBjaG1vZCA3NTUgL3Zhci90bXAvaGVhbHRoLm5ldwplY2hvICI9PSDmlrAgaGVhbHRoIOWFs+mUruWHoOihjO+8iOiuvuWkh+S4iueOsOi3ke+8iT09IgokQkIgc2ggL3Zhci90bXAvaGVhbHRoLm5ldyAyPiYxIHwgJEJCIGdyZXAgLUUgIuWumuaXtuS7u+WKoXzniYjmnKx8572R5Y+j5Zyw5Z2AfEROUyDop6PmnpB85YaF5a2YfOWQr+WKqOanvSIKZWNobyAiPT0gY3JvbmQg546w54q2ID09IgokQkIgY2F0IC92YXIvcnVuL2Nyb25kLnBpZCAyPi9kZXYvbnVsbCB8ICRCQiBzZWQgJ3MvXi9waWQ6IC8nCiRCQiBwcyAyPi9kZXYvbnVsbCB8ICRCQiBncmVwICJbY11yb25kIgo=",
+                      "rc":  0,
+                      "sec":  0.9,
+                      "out":  "----------    1      5641 /var/tmp/upload.bin\nmd5=1fc23db49e4bd4dfa3b03bdd869683dd（应为 1fc23db49e4bd4dfa3b03bdd869683dd）\n== 新 health 关键几行（设备上现跑）==\n网口地址|ok|lan0=192.168.3.200  别名=192.168.100.1\nDNS 解析|ok|www.baidu.com → 153.3.238.127\n定时任务|ok|crond 在跑（pid 11741）\n启动槽|ok|ACTIMAGE=1\n版本|ok|full（原厂 DOCSIS 功能全开）\n内存|ok|MemFree=1392 kB\n== crond 现状 ==\npid: 11741\n 8942 root       916 S    /bin/busybox-musl crond -l 0 -c /var/spool/cron/cron\n11741 root       916 S    /bin/busybox-musl crond -l 0 -c /var/spool/cron/cron\n__RC=0\n"
+                  }
+              ]
+}
