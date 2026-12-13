@@ -39,6 +39,11 @@ case "$1" in
     *)
         stop
         [ -x "$BB" ] || { echo "== wwwflash: $BB 不存在" >> "$LOG"; exit 1; }
+        # r70：真机上出现过两个 `httpd -p 8080` 同时存在（第二个绑不上端口，白占一个进程）。
+        # 起新的之前先把所有残留在 8080 上的 busybox httpd 清掉。
+        for _p in $(ps 2>/dev/null | grep 'httpd -f -p 0.0.0.0:8080' | grep -v grep | awk '{print $1}'); do
+            kill "$_p" 2>/dev/null && echo "== wwwflash: 清掉残留 httpd pid=$_p" >> "$LOG"
+        done
         AUTH=
         if [ -f /nvram/wwwflash.auth ]; then
             cp /nvram/wwwflash.auth /var/tmp/httpd-www2.conf 2>/dev/null

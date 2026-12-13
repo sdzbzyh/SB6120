@@ -53,6 +53,12 @@ SETUP=/var/tmp/udhcpc.script
 PROBE=/var/tmp/udhcpc.probe
 # r65：客户端优先用自编 busybox（有 -t/-T/verbose），没有就退回原厂 0.9.7。
 # 两者共同的选项只有 -i -s -p -f -q，所以调用处只用这些。
+# r70：ping 必须用我们自己的 busybox —— 以前 PATH 里的 ping 是 busybox 编的
+# 「精简 ping」（CONFIG_FEATURE_FANCY_PING=n），它不认 `-c/-W`，会把 "-c" 当主机名：
+#     ping: bad address '-c'
+# 于是 ethauto 里 19 处 ping 探针全部静默失败（net_ok 永远 false、挑地址时认为
+# 每个地址都空着）。r70 重编 busybox 打开了 FANCY_PING，并把调用点钉死到这里。
+PING="/bin/busybox-musl ping"
 DHCPC=/sbin/udhcpc
 if [ -x /bin/busybox-musl ] && /bin/busybox-musl udhcpc --help >/dev/null 2>&1; then
     DHCPC="/bin/busybox-musl udhcpc"
@@ -219,7 +225,7 @@ case "$1" in
           { echo "nameserver $router"; echo "nameserver 223.5.5.5"; echo "nameserver 8.8.8.8"; } > /var/tmp/resolv.conf 2>/dev/null
       fi
       echo "$ip" > /nvram/ethauto.last 2>/dev/null
-      ping -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
+      $PING -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
       : > /var/tmp/net.owned 2>/dev/null
       : > /var/tmp/net.had_upstream 2>/dev/null
       # 对端网段不是 192.168.100.x 时，额外挂一个别名地址，
@@ -378,6 +384,10 @@ do_staticup() {
         /sbin/route del default 2>/dev/null
         /sbin/route add default gw "$SU_GW" 2>/dev/null
     fi
+    # r70：以前只 set_state，没写 /var/tmp/ethauto.gw —— dnsfix 因此拿不到网关，
+    # 界面里 gw_file 也是空的。现在和 follow/client 两条路保持一致。
+    echo "${SU_GW:-}" > /var/tmp/ethauto.gw 2>/dev/null
+    echo "$SU_IP" > /nvram/ethauto.last 2>/dev/null
     set_state "mode=staticup ip=$SU_IP mask=$SU_MASK gw=$SU_GW if=$LAN alias=$MYIP"
     log "static-up: $SU_IP/$SU_MASK gw ${SU_GW:-无} on $LAN"
     return 0
@@ -431,7 +441,7 @@ in_base() {     # $1 = ip, $2 = 网段基址
 }
 
 ping_ok() {
-    ping -c 1 -W 1 "$1" >/dev/null 2>&1
+    $PING -c 1 -W 1 "$1" >/dev/null 2>&1
 }
 
 cur_ip() {
@@ -441,9 +451,9 @@ cur_ip() {
 # r66：能不能真的上网。不看 DNS，直接打公共 IP —— 只看"网关能 ping 通"是不够的，
 # 很多路由器开管理页的那个地址并不转发；223.5.5.5 / 8.8.8.8 / 1.1.1.1 任意一个通就算通。
 net_ok() {
-    ping -c 1 -W 2 223.5.5.5 >/dev/null 2>&1 && return 0
-    ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && return 0
-    ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1 && return 0
+    $PING -c 1 -W 2 223.5.5.5 >/dev/null 2>&1 && return 0
+    $PING -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && return 0
+    $PING -c 1 -W 2 1.1.1.1 >/dev/null 2>&1 && return 0
     return 1
 }
 
@@ -489,8 +499,8 @@ pick_gw() {   # $1 = 网段基址  $2 = 首选邻居 IP（可空）
 # 但几乎所有家用路由器的"已连接设备/在线客户端"列表读的是 **ARP 表**。
 # 所以拿到地址后广播一次、再 ping 一次网关，路由器和交换机立刻就有我们的条目。
 announce() {   # $1 = 网关（可空）
-    ping -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
-    [ -n "$1" ] && ping -c 1 -W 1 "$1" >/dev/null 2>&1
+    $PING -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1
+    [ -n "$1" ] && $PING -c 1 -W 1 "$1" >/dev/null 2>&1
     return 0
 }
 
@@ -524,12 +534,12 @@ free_ip_in() {
 # 让它们把 ARP 条目灌进来 —— 这是我们判断"线上有没有别的网络管理者"的关键证据。
 # 广播 ping 失败也没关系（不是所有内核/工具都允许），只是少一次加速。
 wake_arp() {
-    ping -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1 || ping -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
+    $PING -c 1 -W 1 -b 255.255.255.255 >/dev/null 2>&1 || $PING -c 1 -W 1 255.255.255.255 >/dev/null 2>&1
     G=$(route -n 2>/dev/null | while read d g m f rest; do case "$d" in 0.0.0.0) echo "$g"; break ;; esac; done | head -n 1)
-    [ -n "$G" ] && ping -c 1 -W 1 "$G" >/dev/null 2>&1
+    [ -n "$G" ] && $PING -c 1 -W 1 "$G" >/dev/null 2>&1
     if [ -r /nvram/ethauto.static ]; then
         read SU_IP SU_MASK SU_GW < /nvram/ethauto.static
-        [ -n "$SU_GW" ] && ping -c 1 -W 1 "$SU_GW" >/dev/null 2>&1
+        [ -n "$SU_GW" ] && $PING -c 1 -W 1 "$SU_GW" >/dev/null 2>&1
     fi
     sleep 1
     return 0
@@ -787,7 +797,7 @@ case "$1" in
           MODE=server
           do_server
       fi
-      watch_loop &
+      watch_loop >> "$LOG" 2>&1 </dev/null &
       ;;
   server)
       takeover
@@ -803,7 +813,7 @@ case "$1" in
       if do_autonet; then
           echo "mode=$MODE ip=$(cur_ip) gw=$(cat /var/tmp/ethauto.gw 2>/dev/null)"
           net_ok && echo "internet=ok" || echo "internet=no"
-          watch_loop &
+          watch_loop >> "$LOG" 2>&1 </dev/null &
       else
           echo "mode=server（没有邻居也没有租约）"
           MODE=server
@@ -816,14 +826,14 @@ case "$1" in
       pick_lan
       wake_arp
       do_follow || { echo "没有外部邻居可跟随"; exit 1; }
-      watch_loop &
+      watch_loop >> "$LOG" 2>&1 </dev/null &
       ;;
   staticup)
       takeover
       MODE=staticup
       pick_lan
       do_staticup || exit 1
-      watch_loop &
+      watch_loop >> "$LOG" 2>&1 </dev/null &
       ;;
   static)
       takeover
@@ -894,7 +904,7 @@ case "$1" in
           MODE=server
           do_server
       fi
-      watch_loop &
+      watch_loop >> "$LOG" 2>&1 </dev/null &
       ;;
   *)
       echo "usage: $0 auto|autonet|follow|client|server|static|staticup|status"
