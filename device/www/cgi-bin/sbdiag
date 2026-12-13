@@ -30,7 +30,9 @@ same_origin() {
     src=${HTTP_ORIGIN:-}
     [ -n "$src" ] || src=${HTTP_REFERER:-}
     [ -z "$src" ] && return 0
-    [ -z "${HTTP_HOST:-}" ] && return 0
+    # r77：带了来源却不带 Host —— 从来没见过合法的这种请求，一律拒。
+    # （0073 里我的验收探针就是靠"没有 Host"把 settime 打进去的，见 docs §52.1）
+    [ -z "${HTTP_HOST:-}" ] && return 1
     case "$src" in
         "http://$HTTP_HOST"|"http://$HTTP_HOST/"*) return 0 ;;
         http://*|https://*) return 1 ;;
@@ -39,7 +41,7 @@ same_origin() {
 }
 
 need_post() {
-    if [ "${REQUEST_METHOD:-GET}" != "POST" ] || ! same_origin; then
+    if [ "${REQUEST_METHOD:-GET}" != "POST" ] || [ -z "${HTTP_HOST:-}" ] || ! same_origin; then
         echo "error: '$q' 只接受本站页面发起的 POST"
         exit 0
     fi

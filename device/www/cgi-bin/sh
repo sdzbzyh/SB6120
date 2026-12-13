@@ -19,6 +19,25 @@ case "$REMOTE_ADDR" in
     *) echo "denied: remote address $REMOTE_ADDR"; exit 0 ;;
 esac
 
+# ---- r75：同源检查 ---------------------------------------------------------
+# 只判"请求是不是从别的网站发起来的"：浏览器一定带 Referer 或 Origin，
+# 而 curl / relay / PowerShell 都不带。带且不是本机地址 -> 拒绝；不带 -> 放行。
+# 这样网页里的 <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 打不动设备，
+# 而不改任何脚本的用法（relay 的 runner 照旧）。
+same_origin() {
+    src=${HTTP_ORIGIN:-}
+    [ -n "$src" ] || src=${HTTP_REFERER:-}
+    [ -z "$src" ] && return 0
+    # r77：带了来源却不带 Host —— 从来没见过合法的这种请求，一律拒。
+    # （0073 里我的验收探针就是靠"没有 Host"把 settime 打进去的，见 docs §52.1）
+    [ -z "${HTTP_HOST:-}" ] && return 1
+    case "$src" in
+        "http://$HTTP_HOST"|"http://$HTTP_HOST/"*) return 0 ;;
+        http://*|https://*) return 1 ;;
+    esac
+    return 0
+}
+
 # ---------------------------------------------------------------- helpers ---
 # '+' -> space (query/form encoding).  Pure expansion, no external tools.
 plus2space() {
@@ -88,24 +107,7 @@ if [ "$REQUEST_METHOD" = "POST" ] && [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LEN
         *)     cmd=$body ;;
     esac
 elif [ -n "$QUERY_STRING" ]; then
-    # ---- r75：同源检查 ---------------------------------------------------------
-# 只判"请求是不是从别的网站发起来的"：浏览器一定带 Referer 或 Origin，
-# 而 curl / relay / PowerShell 都不带。带且不是本机地址 -> 拒绝；不带 -> 放行。
-# 这样网页里的 <img src="http://<设备>/cgi-bin/api?cmd=reboot"> 打不动设备，
-# 而不改任何脚本的用法（relay 的 runner 照旧）。
-same_origin() {
-    src=${HTTP_ORIGIN:-}
-    [ -n "$src" ] || src=${HTTP_REFERER:-}
-    [ -z "$src" ] && return 0
-    [ -z "${HTTP_HOST:-}" ] && return 0
-    case "$src" in
-        "http://$HTTP_HOST"|"http://$HTTP_HOST/"*) return 0 ;;
-        http://*|https://*) return 1 ;;
-    esac
-    return 0
-}
-
-case "$QUERY_STRING" in
+    case "$QUERY_STRING" in
         c=*)  cmd=${QUERY_STRING#c=} ;;
         cmd=*) cmd=${QUERY_STRING#cmd=} ;;
     esac
@@ -130,6 +132,9 @@ if [ -z "$cmd" ]; then
 HTML
     exit 0
 fi
+
+# ---- r77：跨站来的命令一律不执行（浏览器会带 Referer/Origin，curl/relay 不带）----
+if ! same_origin; then echo "denied: cross-site request"; exit 0; fi
 
 # ------------------------------------------------------------------- run ----
 echo "$ $cmd"
