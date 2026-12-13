@@ -1,0 +1,43 @@
+{
+    "id":  "0071",
+    "note":  "r75 验收（full 或 lite 都适用）：① md5 对照 + GET 写操作/外站 Referer 必须被拒 ② 体检全文 ③ crond 真跑一次 ④ 日志页只带 n= 的回归 ⑤ 首页是否完整送达 ⑥ bbcheck FAIL=0。刷哪一版都跑这一单。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T17:27:33",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g6ZWc5YOP5YaFIG1kNe+8iOW6lCBpbmRleCA3ZGJmOTgyMeKApiBhcGkgMDE2ZGM4NTTigKYgaGVhbHRoIDMwNTM3ZmZk4oCmIGxvZyA1NmI2ODY3N+KApiBjcm9uZCAwYWMzZmQ4ZeKApu+8iT09IgokQkIgbWQ1c3VtIC93d3cvaW5kZXguaHRtbCAvd3d3L2NnaS1iaW4vYXBpIC93d3cvY2dpLWJpbi9oZWFsdGggL3d3dy9jZ2ktYmluL2xvZyAvZXRjL2luaXQuZC9jcm9uZAplY2hvICI9PSDniYjmnKwgPT0iCmlmIFsgLWYgL2V0Yy9zYjYxMjAtbGl0ZSBdOyB0aGVuICRCQiBoZWFkIC0xIC9ldGMvc2I2MTIwLWxpdGU7IGVsc2UgZWNobyAiZnVsbO+8iOaXoCAvZXRjL3NiNjEyMC1saXRl77yJIjsgZmkKZWNobyAiPT0gR0VUIOWGmeaTjeS9nO+8iHNldHRpbWXvvInlupTooqvmi5LvvJvnnJ/mi5Lnu53kuobml7bpl7TlsLHkuI3kvJrlj5ggPT0iCnByaW50ZiAnR0VUIC9jZ2ktYmluL2FwaT9jbWQ9c2V0dGltZSZ0PTEgSFRUUC8xLjBcclxuXHJcbicgfCAkQkIgbmMgLXcgOCAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgfCAkQkIgdGFpbCAtMwplY2hvICI9PSDluKblpJbnq5kgUmVmZXJlciDkuZ/lupTooqvmi5IgPT0iCnByaW50ZiAnR0VUIC9jZ2ktYmluL2FwaT9jbWQ9c2V0dGltZSZ0PTEgSFRUUC8xLjBcclxuUmVmZXJlcjogaHR0cDovL2V2aWwuZXhhbXBsZS94XHJcblxyXG4nIHwgJEJCIG5jIC13IDggMTI3LjAuMC4xIDgwIDI+L2Rldi9udWxsIHwgJEJCIHRhaWwgLTMKZWNobyAiPT0gODA4MCDnm5HlkKzmlbDvvIjlupQgMO+8iT09IgokQkIgbmV0c3RhdCAtbHRuIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLWMgIjo4MDgwIgo=",
+                      "rc":  0,
+                      "sec":  2,
+                      "out":  "HTTP failed: 无法连接到远程服务器"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5LiA6ZSu5L2T5qOAIC9jZ2ktYmluL2hlYWx0aCA9PSIKcHJpbnRmICdHRVQgL2NnaS1iaW4vaGVhbHRoIEhUVFAvMS4wXHJcblxyXG4nIHwgJEJCIG5jIC13IDMwIDEyNy4wLjAuMSA4MCAyPi9kZXYvbnVsbCB8ICRCQiB0YWlsIC0yNQo=",
+                      "rc":  0,
+                      "sec":  2,
+                      "out":  "HTTP failed: 无法连接到远程服务器"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gY3JvbmQg54q25oCBID09IgovZXRjL2luaXQuZC9jcm9uZCBzdGF0dXMKJEJCIHBzIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgY3JvbmQgfCAkQkIgZ3JlcCAtdiBncmVwCmVjaG8gIj09IC9udnJhbS9jcm9udGFiID09IgokQkIgY2F0IC9udnJhbS9jcm9udGFiIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTUKZWNobyAiPT0g55yf6LeR5LiA5qyh77ya5q+P5YiG6ZKfIHRvdWNoIC92YXIvdG1wL2Nyb250ZXN0ID09IgpjcCAvbnZyYW0vY3JvbnRhYiAvdmFyL3RtcC9jcm9udGFiLmJhayAyPi9kZXYvbnVsbAplY2hvICIqICogKiAqICogL2Jpbi90b3VjaCAvdmFyL3RtcC9jcm9udGVzdCIgPiAvbnZyYW0vY3JvbnRhYgokQkIgcm0gLWYgL3Zhci90bXAvY3JvbnRlc3QKL2V0Yy9pbml0LmQvY3JvbmQgcmVsb2FkCnNsZWVwIDc1CmlmIFsgLWYgL3Zhci90bXAvY3JvbnRlc3QgXTsgdGhlbiBlY2hvICJDUk9OIE9LIjsgZWxzZSBlY2hvICJDUk9OIEZBSUwiOyBmaQpjcCAvdmFyL3RtcC9jcm9udGFiLmJhayAvbnZyYW0vY3JvbnRhYiAyPi9kZXYvbnVsbAovZXRjL2luaXQuZC9jcm9uZCByZWxvYWQK",
+                      "rc":  0,
+                      "sec":  2.1,
+                      "out":  "HTTP failed: 无法连接到远程服务器"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKU1o9JCgkQkIgc3RhdCAtYyAlcyAvd3d3L2luZGV4Lmh0bWwpCmVjaG8gIj09IOmmlumhteWtl+iKguaVsO+8iOaWh+S7tu+8iTogJFNaID09IgplY2hvICI9PSDlj6rluKYgbj0g55qEIGxvZ++8iOWbnuW9ku+8muS4jeiDveiiq+W9k+aIkOaWh+S7tuWQje+8iT09IgpwcmludGYgJ0dFVCAvY2dpLWJpbi9sb2c/bj01IEhUVFAvMS4wXHJcblxyXG4nIHwgJEJCIG5jIC13IDggMTI3LjAuMC4xIDgwIDI+L2Rldi9udWxsIHwgJEJCIHRhaWwgLTQKZWNobyAiPT0g6aaW6aG15a6M5pW06YCB6L6+77yfPSDmr5TovoMgQ29udGVudC1MZW5ndGgg5LiO5paH5Lu25aSn5bCPID09IgpwcmludGYgJ0dFVCAvaW5kZXguaHRtbCBIVFRQLzEuMFxyXG5cclxuJyB8ICRCQiBuYyAtdyAxMCAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgPiAvdmFyL3RtcC9wYWdlLm91dAokQkIgZ3JlcCAtaSAiXmNvbnRlbnQtbGVuZ3RoIiAvdmFyL3RtcC9wYWdlLm91dAokQkIgdGFpbCAtYyAkU1ogL3Zhci90bXAvcGFnZS5vdXQgfCAkQkIgbWQ1c3VtCiRCQiBtZDVzdW0gL3d3dy9pbmRleC5odG1sIHwgJEJCIGN1dCAtZCcgJyAtZjEKJEJCIHJtIC1mIC92YXIvdG1wL3BhZ2Uub3V0Cg==",
+                      "rc":  0,
+                      "sec":  2,
+                      "out":  "HTTP failed: 无法连接到远程服务器"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gYmJjaGVja++8iOW6lCBQQVNTIOWkmiAvIEZBSUw9MO+8iT09IgovdXNyL3NiaW4vYmJjaGVjayAyPiYxIHwgJEJCIHRhaWwgLTQKZWNobyAiPT0g5YaF5a2YID09IgokQkIgZnJlZSAyPi9kZXYvbnVsbCB8fCAkQkIgZ3JlcCAtRSAiTWVtVG90YWx8TWVtRnJlZSIgL3Byb2MvbWVtaW5mbwo=",
+                      "rc":  0,
+                      "sec":  2.1,
+                      "out":  "HTTP failed: 无法连接到远程服务器"
+                  }
+              ]
+}
