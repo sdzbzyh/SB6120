@@ -61,7 +61,16 @@ svcport "SSH（22）"      22
 svcport "SSH（2222）"    2222
 svcport "telnet（2323）" 2323
 svcproc "网口自管" "/etc/init.d/ethauto" "没在跑（地址只在开机时设一次）"
-svcproc "定时任务" "crond" "没在跑（/nvram/crontab 不会被执行）"
+# 定时任务按 pid 文件判：0072 真机上 crond 明明在跑（pidof 都认），
+# 但用 ps 匹配那一行匹配不到 —— 报表里就成了一条假 warn。pid 文件不会骗人。
+CP=$(/bin/busybox-musl cat /var/run/crond.pid 2>/dev/null)
+if [ -n "$CP" ] && /bin/busybox-musl kill -0 "$CP" 2>/dev/null; then
+    say "定时任务" ok "crond 在跑（pid $CP）"
+elif $BB ps 2>/dev/null | $BB grep -qF "crond -l 0"; then
+    say "定时任务" ok "crond 在跑（pid 文件缺失，ps 兜底认出来的）"
+else
+    say "定时任务" warn "crond 没在跑（/nvram/crontab 不会被执行）"
+fi
 
 # ---- 4. 分区与环境 ----
 N=$($BB grep -c '^mtd' /proc/mtd 2>/dev/null)

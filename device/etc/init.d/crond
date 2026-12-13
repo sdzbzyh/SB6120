@@ -1,9 +1,8 @@
 #!/bin/sh
-# /etc/init.d/crond -- busybox crond（定时任务）。r75 新增。
+# /etc/init.d/crond -- busybox crond（定时任务）。r75 新增，r76 重写启动方式。
 #
-# why：这台机器没有 RTC，长时间跑会漂（下过雨的对时只发生在开机）；用户想"每天
-# 凌晨重启一次""每 6 小时校一次时"以前只能自己 ssh 进去挂个 while sleep。
-# busybox 自带 crond/crontab，装个薄壳就能用，配置放在 /nvram（jffs2，重启不丢）。
+# why：这台机器没有 RTC，长时间跑会漂；用户想"每天凌晨重启一次""每 6 小时校一次时"
+# 以前只能自己 ssh 进去挂 while sleep。busybox 自带 crond/crontab，装个薄壳就能用。
 #
 # 用法：
 #   /etc/init.d/crond            启动（把 /nvram/crontab 同步进 spool）
@@ -12,58 +11,94 @@
 #
 # 配置格式就是标准 crontab（没有"用户"那一列，整机只有 root）：
 #   cat > /nvram/crontab <<'X'
-#   0 4 * * *    /usr/sbin/sbflash reboot          # 每天 4 点重启
+#   0 4 * * *    /usr/sbin/sbflash reboot
 #   0 */6 * * *  /etc/init.d/ntp once >/dev/null 2>&1
 #   X
 #   /etc/init.d/crond reload
+#
+# r76 改了什么（r75 在真机上 crond 起了但一条都不执行、reload 还会把自己的调用者杀掉）：
+#   * 不再用 `crond -b` + `pidof crond`。`-b` 让 crond 变成**调用者 shell 的后台 job**，
+#     于是 stop 里的 kill 会在那个 shell 上打出 "Terminated"，reload 的退出码变成 143。
+#     现在用 `-f &` 自己留 pid 文件，对自己起的进程负责，pid 只从文件里读。
+#   * 每次 start 都先同步 crontab（以前"已在运行"就提前 return，/nvram/crontab 永远不落地）。
+#   * 写 /nvram 失败不再静默吞掉：记进 $LOG（那正是 r75 里查不出来的原因）。
 BB=/bin/busybox-musl
 SRC=/nvram/crontab
 DIR=/var/spool/cron/crontabs
 TAB=$DIR/root
+PIDF=/var/run/crond.pid
 LOG=/var/log/crond.log
 
-mkdir -p "$DIR" /var/log 2>/dev/null
+mkdir -p "$DIR" /var/log /var/run 2>/dev/null
 
-running() { [ -n "$("$BB" pidof crond 2>/dev/null)" ]; }
+log()  { echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG" 2>/dev/null; }
+pid()  { cat "$PIDF" 2>/dev/null; }
+running() {
+    p=$(pid)
+    [ -n "$p" ] && kill -0 "$p" 2>/dev/null
+}
 
 sync_tab() {
     if [ -f "$SRC" ]; then
-        cp "$SRC" "$TAB" || return 1
+        if cp "$SRC" "$TAB" 2>/dev/null; then
+            log "sync: /nvram/crontab -> spool"
+        else
+            log "sync: 读不了 $SRC，沿用 spool 里现有的那一份"
+        fi
     else
-        # 没配置就给一份保守的默认表：只做对时，不做任何会改变状态的事
         cat > "$TAB" <<'X'
-# 默认表（r75）：每 6 小时对一次时。没有 /nvram/ntpserver 时这条什么也不做。
+# 默认表（r75 起）：每 6 小时对一次时。没有 /nvram/ntpserver 时这条什么也不做。
 0 */6 * * * /etc/init.d/ntp once >/dev/null 2>&1
 X
-        cp "$TAB" "$SRC" 2>/dev/null
+        # 往 /nvram 写失败（只读 / 满了）不影响这一次用 spool 里的默认表
+        cp "$TAB" "$SRC" 2>/dev/null \
+            || log "note: $SRC 写不进去（只读或已满？），本次用 spool 里的默认表"
     fi
     chmod 600 "$TAB" 2>/dev/null
-    return 0
+    if [ -s "$TAB" ]; then log "tab: $(wc -l < "$TAB") 行"; else log "warn: $TAB 是空的"; fi
 }
 
 case "$1" in
   start)
-    if running; then echo "crond 已在运行"; exit 0; fi
-    sync_tab || { echo "无法写入 $TAB"; exit 1; }
-    "$BB" crond -l 0 -c "$DIR" -b >> "$LOG" 2>&1
+    if running; then
+        # 即使已经在跑也要同步一次：用户可能刚改过 /nvram/crontab
+        sync_tab
+        echo "crond 已在运行（pid $(pid)），crontab 已同步"
+        exit 0
+    fi
+    sync_tab
+    "$BB" crond -l 0 -c "$DIR" -f >> "$LOG" 2>&1 &
+    echo $! > "$PIDF"
     sleep 1
     if running; then
-        echo "crond 已启动（配置 $SRC，日志 $LOG）"
+        echo "crond 已启动（pid $(pid)，配置 $SRC，日志 $LOG）"
     else
-        echo "crond 启动失败，见 $LOG"; exit 1
+        rm -f "$PIDF"
+        echo "crond 启动失败，见 $LOG"
+        exit 1
     fi
     ;;
   stop)
-    if running; then "$BB" kill $("$BB" pidof crond) && echo "crond 已停止"; else echo "crond 没在跑"; fi
+    if running; then
+        kill "$(pid)" 2>/dev/null
+        sleep 1
+        running && kill -9 "$(pid)" 2>/dev/null
+        rm -f "$PIDF"
+        echo "crond 已停止"
+    else
+        rm -f "$PIDF"
+        echo "crond 没在跑"
+    fi
     ;;
   reload|restart)
     "$0" stop >/dev/null 2>&1
-    sleep 1
     "$0" start
     ;;
   status)
-    if running; then echo "crond 运行中（pid $("$BB" pidof crond)）"; else echo "crond 没在跑"; fi
-    [ -f "$SRC" ] && echo "配置：$SRC（$("$BB" wc -l < "$SRC") 行）"
+    if running; then echo "crond 运行中（pid $(pid)）"; else echo "crond 没在跑"; fi
+    [ -f "$SRC" ] && echo "配置：$SRC（$(wc -l < "$SRC" 2>/dev/null) 行）" \
+                  || echo "配置：$SRC 不存在（启动时自动生成默认表）"
+    [ -f "$TAB" ] && echo "spool：$TAB（$(wc -l < "$TAB" 2>/dev/null) 行）"
     ;;
   *)
     echo "用法：$0 {start|stop|reload|status}"; exit 1

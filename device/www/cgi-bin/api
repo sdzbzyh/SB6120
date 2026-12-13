@@ -44,6 +44,18 @@ same_origin() {
 }
 
 case "$QUERY_STRING" in
+  cmd=probe*)
+    # 只读自检：把这道闸的输入和判定原样吐出来，省得再猜"到底是 POST 还是 Referer 拦的"。
+    printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    printf 'method=%s\r\n' "${REQUEST_METHOD:-GET}"
+    printf 'remote=%s\r\n' "${REMOTE_ADDR:-}"
+    printf 'host=%s\r\n' "${HTTP_HOST:-}"
+    printf 'origin=%s\r\n' "${HTTP_ORIGIN:-}"
+    printf 'referer=%s\r\n' "${HTTP_REFERER:-}"
+    printf 'port=%s\r\n' "${SERVER_PORT:-}"
+    if same_origin; then printf 'same_origin=allow\r\n'; else printf 'same_origin=deny\r\n'; fi
+    exit 0
+    ;;
   cmd=dmesg*)
     case "$REMOTE_ADDR" in
         192.168.*|10.*|127.*|"") ;;
