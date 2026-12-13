@@ -1,0 +1,43 @@
+{
+    "id":  "0064",
+    "note":  "r70 验收：① ping 认得 -c（本机/网关/公网/广播）② staticup 写了 ethauto.gw、cgi net 正常 ③ 8080 只有一个 httpd ④ autonet 现在会自己返回、不再把 CGI 挂到超时 ⑤ 跑完再确认一次联网。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T16:29:44",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5pys5py6ID09IjsgJEJCIHBpbmcgLWMgMSAxMjcuMC4wLjEgMj4mMSB8ICRCQiB0YWlsIC0yOyBlY2hvICJyYz0kPyIKZWNobyAiPT0g572R5YWzID09IjsgJEJCIHBpbmcgLWMgMiAtVyAyIDE5Mi4xNjguMy4xIDI+JjEgfCAkQkIgdGFpbCAtMwplY2hvICI9PSDlhaznvZEgMjIzLjUuNS41ID09IjsgJEJCIHBpbmcgLWMgMiAtVyAzIDIyMy41LjUuNSAyPiYxIHwgJEJCIHRhaWwgLTMKZWNobyAiPT0g5bm/5pKtID09IjsgJEJCIHBpbmcgLWMgMSAtVyAxIC1iIDI1NS4yNTUuMjU1LjI1NSAyPiYxIHwgJEJCIHRhaWwgLTIKZWNobyAiPT0gYXBwbGV0ID09IjsgJEJCIHBpbmcgMj4mMSB8ICRCQiBoZWFkIC0yCg==",
+                      "rc":  0,
+                      "sec":  2.1,
+                      "out":  "== 本机 ==\n1 packets transmitted, 1 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/0.000/0.000 ms\nrc=0\n== 网关 ==\n--- 192.168.3.1 ping statistics ---\n2 packets transmitted, 2 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/0.000/0.000 ms\n== 公网 223.5.5.5 ==\n--- 223.5.5.5 ping statistics ---\n2 packets transmitted, 2 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/5.000/10.001 ms\n== 广播 ==\nping: unrecognized option: b\n== applet ==\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZXRoYXV0by5ndyA9PSI7ICRCQiBjYXQgL3Zhci90bXAvZXRoYXV0by5ndyAyPi9kZXYvbnVsbDsgZWNobwplY2hvICI9PSByZXNvbHYgPT0iOyAkQkIgY2F0IC92YXIvdG1wL3Jlc29sdi5jb25mIDI+L2Rldi9udWxsCmVjaG8gIj09IGV0aG1vZGUgPT0iOyAkQkIgY2F0IC92YXIvdG1wL2V0aG1vZGUgMj4vZGV2L251bGwKZWNobyAiPT0gY2dpIG5ldCA9PSI7ICRCQiBzaCAvd3d3L2NnaS1iaW4vbmV0IDI+JjEgfCAkQkIgaGVhZCAtMTQK",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "== ethauto.gw ==\n192.168.3.1\n\n== resolv ==\n# written by /etc/init.d/dnsfix -- 编辑器别直接用，覆盖后会被重新写\nnameserver 192.168.3.1\n== ethmode ==\nmode=staticup ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 alias=192.168.100.1\n== cgi net ==\nContent-Type: text/plain; charset=utf-8\nCache-Control: no-store\n\nhost=192.168.3.200:8080\nmode=staticup\nlan=lan0\naddrs=192.168.3.200\npeer=unknown\ndhcp=没有 DHCP 进程\ngw=192.168.3.1\ndns=192.168.3.1,\nmac=00:22:10:42:79:89\nlast=192.168.3.200\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gODA4MCDov5vnqIvmlbAgPT0iOyAkQkIgcHMgfCAkQkIgZ3JlcCAiaHR0cGQgLWYgLXAgMC4wLjAuMDo4MDgwIiB8ICRCQiBncmVwIC12IGdyZXAgfCAkQkIgd2MgLWwKZWNobyAiPT0g5YWo6YOoIGh0dHBkID09IjsgJEJCIHBzIHwgJEJCIGdyZXAgaHR0cGQgfCAkQkIgZ3JlcCAtdiBncmVwCmVjaG8gIj09IG10ZCA9PSI7ICRCQiBjYXQgL3Byb2MvbXRkIHwgJEJCIHRhaWwgLTgKZWNobyAiPT0gL3d3dyBtZDUgPT0iOyAkQkIgbWQ1c3VtIC93d3cvaW5kZXguaHRtbAo=",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 8080 进程数 ==\n2\n== 全部 httpd ==\n  325 root       916 S    /bin/busybox-musl httpd -f -p 0.0.0.0:80 -h /www -r\n  911 root       916 S    /bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2\n 1819 root       944 S    /bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2\n== mtd ==\nmtd0: 00020000 00010000 \"U-Boot\"\nmtd1: 00010000 00010000 \"env1\"\nmtd2: 00010000 00010000 \"env2\"\nmtd3: 003b0000 00010000 \"UBFI1\"\nmtd4: 003b0000 00010000 \"UBFI2\"\nmtd5: 000bdf44 00010000 \"Kernel\"\nmtd6: 002c4000 00010000 \"RootFileSystem\"\nmtd7: 00050000 00010000 \"nvram\"\n== /www md5 ==\n221adb32684bd92532b1b8b9370d6fc9  /www/index.html\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc3RhdHVz77yI6LeR5LmL5YmN77yJPT0iOyAvZXRjL2luaXQuZC9ldGhhdXRvIHN0YXR1cyAyPiYxIHwgJEJCIGhlYWQgLTYKcm0gLWYgL3Zhci90bXAvYXV0b25ldC5vdXQKKCAvZXRjL2luaXQuZC9ldGhhdXRvIGF1dG9uZXQgPiAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPiYxICYgKQokQkIgc2xlZXAgNDUKZWNobyAiPT0gNDUg56eS5ZCO55qE6L6T5Ye6ID09IjsgJEJCIGNhdCAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPi9kZXYvbnVsbAplY2hvICI9PSDov5jlnKjot5HlkJcgPT0iOyAkQkIgcHMgfCAkQkIgZ3JlcCAiZXRoYXV0byBhdXRvbmV0IiB8ICRCQiBncmVwIC12IGdyZXAgfHwgZWNobyAiICDlt7Lnu5PmnZ/vvIjkuI3mjILvvIkiCg==",
+                      "rc":  0,
+                      "sec":  45.4,
+                      "out":  "== status（跑之前）==\nstate_file: mode=staticup ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 alias=192.168.100.1\nlan=lan0 ip=192.168.3.200 alias=192.168.100.1\ngw_file=192.168.3.1 dns=# written by /etc/init.d/dnsfix -- 编辑器别直接用，覆盖后会被重新写 nameserver 192.168.3.1  owned=no\naddrs=192.168.3.200\npeers=192.168.3.135 192.168.3.1 \ndhcp=没有 DHCP 进程\n== 45 秒后的输出 ==\nmode=follow ip=192.168.3.200 gw=192.168.3.1\ninternet=ok\n== 还在跑吗 ==\n 2057 root      1028 S    {ethauto} /bin/sh /etc/init.d/ethauto autonet\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc3RhdHVzID09IjsgL2V0Yy9pbml0LmQvZXRoYXV0byBzdGF0dXMgMj4mMQplY2hvICI9PSBldGhhdXRvLmxvZyDlsL4gPT0iOyAkQkIgdGFpbCAtMTIgL3Zhci90bXAvZXRoYXV0by5sb2cKZWNobyAiPT0g5YaN55yLIHBpbmcgPT0iOyAkQkIgcGluZyAtYyAyIC1XIDMgMjIzLjUuNS41IDI+JjEgfCAkQkIgdGFpbCAtMwo=",
+                      "rc":  0,
+                      "sec":  1.3,
+                      "out":  "== status ==\nstate_file: mode=follow ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 peer=192.168.3.135 alias=192.168.100.1\nlan=lan0 ip=192.168.3.200 alias=192.168.100.1\ngw_file=192.168.3.1 dns=nameserver 192.168.3.1 nameserver 223.5.5.5 nameserver 8.8.8.8  owned=yes\naddrs=192.168.3.200\npeers=192.168.3.135 192.168.3.1 \ndhcp=没有 DHCP 进程\n判定：客户端模式（地址 192.168.3.200 是**对端分配的**）\n== ethauto.log 尾 ==\ndebug, Sending discover...\ndebug, Sending discover...\ndebug, Sending discover...\ninfo, Received SIGTERM\nThu Jan  1 00:00:39 UTC 1970 static-up: 192.168.3.200/255.255.255.0 gw 192.168.3.1 on lan0\nSun Dec 13 08:29:00 UTC 2026 autonet: DHCP 探测 + 邻居扫描并行\ninfo, udhcp client (v0.9.7) started\ndebug, Sending discover...\ninfo, Received SIGTERM\nSun Dec 13 08:29:02 UTC 2026 autonet: 邻居 192.168.3.135 -\u003e 跟随上游\nSun Dec 13 08:29:04 UTC 2026 dns -\u003e /var/tmp/resolv.conf: nameserver 192.168.3.1 nameserver 223.5.5.5 nameserver 8.8.8.8 \nSun Dec 13 08:29:04 UTC 2026 follow: peer=192.168.3.135 base=192.168.3 our=192.168.3.200 gw=192.168.3.1（不发 DHCP）\n== 再看 ping ==\n--- 223.5.5.5 ping statistics ---\n2 packets transmitted, 2 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/5.000/10.000 ms\n__RC=0\n"
+                  }
+              ]
+}
