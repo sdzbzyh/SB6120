@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-09 v13"
+$VERSION = "2026-12-13 v14"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -183,8 +183,14 @@ function Test-RawExists($path) {
     } catch { return $false }
 }
 
-# No index.json dependency any more: a stale index held up two rounds when the
-# API was unreachable. Just probe 0001..0030 on raw, or use -Jobs "0005,0006".
+# Job list, three sources, unioned (v14).  A hand-maintained index.json is easy
+# to forget: 0057 was pushed but never added, and the runner kept saying
+# "inbox: ... 0056" for ever.  So:
+#   1) the contents API lists the directory (authoritative, never cached) -- one
+#      request, unauthenticated rate limit is 60/h and this uses 1-2;
+#   2) index.json (static fallback, one raw request);
+#   3) a bounded probe on raw above the highest id known so far, which also
+#      covers the case where both 1 and 2 are stale.
 function Get-InboxList {
     $out = @()
     if ($Jobs) {
@@ -196,23 +202,44 @@ function Get-InboxList {
         }
         return $out
     }
-    # Prefer the static index (one request). Probing 0001..0030 silently hid
-    # job 0031 -- never hardcode the upper bound again.
+    # 1) directory listing
     try {
-        $txt = Get-File "relay/inbox/index.json"
-        $arr = $txt | ConvertFrom-Json
-        foreach ($n in $arr) {
-            if ("$n" -match "\.json$") { $out += "$n" }
+        foreach ($it in (Get-Listing "relay/inbox")) {
+            $n = "$($it.name)"
+            if ($n -match "\.json$" -and $n -ne "index.json") { $out += $n }
         }
     } catch { }
-    if ($out.Count -gt 0) { return $out | Sort-Object -Unique }
-
-    Say "  [index] unavailable, probing 0001..0050"
-    for ($i = 1; $i -le 50; $i++) {
-        $n = "{0:D4}.json" -f $i
-        if (Test-RawExists "relay/inbox/$n") { $out += $n }
+    # 2) static index
+    if ($out.Count -eq 0) {
+        try {
+            $txt = Get-File "relay/inbox/index.json"
+            foreach ($n in ($txt | ConvertFrom-Json)) {
+                if ("$n" -match "\.json$") { $out += "$n" }
+            }
+        } catch { }
     }
-    return $out
+    # 3) nothing at all? probe from the start, else probe past the highest id
+    $max = 0
+    foreach ($n in $out) {
+        if ($n -match "^(\d{4})\.json$") {
+            $v = [int]$Matches[1]
+            if ($v -gt $max) { $max = $v }
+        }
+    }
+    if ($out.Count -eq 0) {
+        Say "  [index] unavailable, probing 0001..0050"
+        for ($i = 1; $i -le 50; $i++) {
+            $n = "{0:D4}.json" -f $i
+            if (Test-RawExists "relay/inbox/$n") { $out += $n }
+        }
+    } else {
+        $miss = 0
+        for ($i = $max + 1; $i -le $max + 12 -and $miss -lt 3; $i++) {
+            $n = "{0:D4}.json" -f $i
+            if (Test-RawExists "relay/inbox/$n") { $out += $n; $miss = 0 } else { $miss++ }
+        }
+    }
+    return $out | Sort-Object -Unique
 }
 
 function Test-Done($id) {

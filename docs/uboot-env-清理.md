@@ -54,7 +54,7 @@
 
 ### A. 在跑着的系统上直接改（推荐，不动槽、不用重启）
 
-设备上新加了 `/usr/sbin/ubootenv`（把原厂那对 `printenv`/`setenv` 收成一个命令，改动前自动备份）：
+r65 起设备上会有 `/usr/sbin/ubootenv`（把原厂那对 `printenv`/`setenv` 收成一个命令，改动前自动备份；源码已在仓库 `device/usr/sbin/ubootenv`，r61 上可先 `base64 -d` 到 `/var/tmp` 试）：
 
 ```
 ubootenv bak                                  # → /var/tmp/uboot-env-<时间>.txt

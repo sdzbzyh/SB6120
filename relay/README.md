@@ -17,7 +17,7 @@ Agent 的沙箱**只能出站**到 `github.com` / `api.github.com` / `pypi.org` 
                                               [Agent 的沙箱]
 ```
 
-- **Agent** 把要执行的命令写进 `relay/inbox/NNNN.json`，推到分支上；
+- **Agent** 把要执行的命令写进 `relay/inbox/NNNN.json`，推到分支上（并跑一次 `./relay/reindex.py` 更新清单）；
 - **runner.py**（跑在你的 PC 上）取下来，**逐条问你 Y/n**，执行，把结果写进 `relay/out/NNNN.json` 推回去；
 - **Agent** 下次读 `relay/out/` 就知道结果了。
 
@@ -277,4 +277,22 @@ route add default gw 192.168.3.1
 ```sh
 echo "192.168.3.200 255.255.255.0 192.168.3.1" > /nvram/ethauto.static
 /etc/init.d/ethauto staticup
+```
+
+## 清单与"看不到最新一单"
+
+`relay/inbox/index.json` 是一份**静态清单**，早期 `runner.ps1` 完全依赖它来知道有哪些单子；
+它是手写的，所以漏过一次：**0057 推上去了但没进清单，runner 一直只念到 0056**。
+
+现在的做法（`runner.ps1` v14 起）：
+
+1. 先用 contents API **列目录**（一份请求，永不走缓存）；
+2. 拿不到再退回 `index.json`；
+3. 最后还会在"已知最大编号"之上再探 12 个位置（连空 3 个才停），所以清单过期也藏不住新单。
+
+另外两条兜底：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runner.ps1 -Jobs 0057      # 点名跑，完全不看清单
+./relay/reindex.py --check                                          # 提交前查清单是否漏
 ```
