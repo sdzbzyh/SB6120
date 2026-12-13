@@ -8,7 +8,7 @@ Agent 的沙箱**只能出站**到 `github.com` / `api.github.com` / `pypi.org` 
 但盒子**不需要上网**：让你的 PC 当桥就行。
 
 ```
-   [SB6120]  ◄── telnet 2323 / HTTP 8080 ──  [你的 PC: runner.py]
+   [SB6120]  ◄── telnet 2323 / HTTP 80 ──  [你的 PC: runner.py]
                                                      │  git pull / push
                                                      ▼
                                               [github.com/sdzbzyh/SB6120]
@@ -69,7 +69,7 @@ cat /var/tmp/ethauto.log        # 里面会有 "peer is dhcp server -> client mo
 ```
 
 你家路由器上：找 MAC **`00:22:10:42:79:89`**（lan0）的租约。
-你自己的机器上：`ping <那个地址>`、`http://<那个地址>:8080/`。
+你自己的机器上：`ping <那个地址>`、`http://<那个地址>/`（r74 起只剩 80，8080 已停用）。
 
 ### 什么情况下会出事
 
@@ -247,7 +247,10 @@ python3 relay/runner.py --loop 30    # 常驻
 ```
 
 - `via: telnet` —— 连盒子 2323，用 shell 跑（**主用**）
-- `via: http`  —— 走 8080 的 `/cgi-bin/api?<cmd>`（只读类命令最稳）
+- `via: http`  —— 走 80 的 `/cgi-bin/api?<cmd>`（只读类命令最稳）；
+  r75 起 runner **自动探测端口**（8080 → 80）。v14 把 8080 写死成默认值，
+  而 r74 已经停用 8080，于是 0069/0070/0071 三条全是 "无法连接到远程服务器"，
+  而浏览器打开 `http://<地址>/` 一切正常 —— 就是这个原因。
 - `via: local` —— 在 PC 上跑（`ipconfig`、`ping`、`curl` 这类）
 - `via: ssh`   —— 连 22 端口（自动带上老算法开关，`cm` 账号）
 
@@ -259,7 +262,7 @@ python3 relay/runner.py --loop 30    # 常驻
 
 - 开机日志整段抓取（串口那边你可以另外用 `--serial COM3` 扩展，见 runner 里的 TODO）；
 - `bbcheck` 的完整输出、`ps`、`/proc/net/tcp`、`ifconfig -a`；
-- 网页 8080 的结构化状态（`cmd=status|parts|env|check&slot=N`）；
+- 网页的结构化状态（`cmd=status|parts|env|check&slot=N`）；
 - 刷写与切换槽之后的效果，都能自动留档。
 
 ## 盒子重启之后怎么恢复（r38 镜像）

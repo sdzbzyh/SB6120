@@ -17,7 +17,7 @@ param(
     [string]$Branch  = "arena/8c1fe336-sb6120",
     [string]$BoxIP   = "auto",
     [int]$TelnetPort = 2323,
-    [int]$HttpPort   = 8080,
+    [int]$HttpPort   = 0,          # 0 = auto: probe 8080, then 80
     [string]$Token   = "",
     [string]$OutDir  = "relay-out",
     [string]$Jobs    = "",
@@ -26,7 +26,7 @@ param(
     [switch]$NoPush
 )
 
-$VERSION = "2026-12-13 v14"
+$VERSION = "2026-12-13 v15"
 Write-Host ("runner " + $VERSION)
 
 $ErrorActionPreference = "Stop"
@@ -37,16 +37,37 @@ function Say($m) { Write-Host $m }
 # The box may sit at two addresses: 192.168.100.1 when plugged straight into
 # this PC, or a static one on the home LAN (192.168.3.200) when on a switch.
 # Default "-BoxIP auto" tries both and keeps the first that answers on 2323.
+function Test-Tcp($ip, $port, $ms) {
+    $t = New-Object Net.Sockets.TcpClient
+    try {
+        $r = $t.BeginConnect($ip, $port, $null, $null)
+        if ($r.AsyncWaitHandle.WaitOne($ms)) { $t.EndConnect($r); $t.Close(); return $true }
+    } catch { } finally { try { $t.Close() } catch { } }
+    return $false
+}
+
 function Resolve-Box($want) {
     if ($want -and $want -ne "auto") { return $want }
+    # prefer an address that answers on telnet, then one that answers on http
     foreach ($c in @("192.168.3.200", "192.168.100.1")) {
-        $t = New-Object Net.Sockets.TcpClient
-        try {
-            $r = $t.BeginConnect($c, $TelnetPort, $null, $null)
-            if ($r.AsyncWaitHandle.WaitOne(1500)) { $t.EndConnect($r); $t.Close(); return $c }
-        } catch { } finally { try { $t.Close() } catch { } }
+        if (Test-Tcp $c $TelnetPort 1500) { return $c }
+    }
+    foreach ($c in @("192.168.3.200", "192.168.100.1")) {
+        if ((Test-Tcp $c 80 800) -or (Test-Tcp $c 8080 800)) { return $c }
     }
     return "192.168.100.1"
+}
+
+# r75: the box stopped listening on 8080 (r74 merged that console into :80), so a
+# hardcoded 8080 default made every http step die with "cannot connect to the
+# remote server" while the web UI was perfectly reachable in a browser. Probe
+# both ports over TCP and keep the one that accepts a connection.
+function Resolve-HttpPort($want) {
+    if ($want -gt 0) { return $want }
+    foreach ($p in @(8080, 80)) {
+        if (Test-Tcp $BoxIP $p 1200) { return $p }
+    }
+    return 80
 }
 
 # ---------------------------------------------------------------- GitHub
@@ -150,7 +171,10 @@ function Invoke-TelnetStep($cmd, $timeout) {
 function Invoke-HttpStep($query, $timeout) {
     $uri = "http://${BoxIP}:${HttpPort}/cgi-bin/api?$query"
     try { return (Invoke-WebRequest -Uri $uri -UseBasicParsing -TimeoutSec $timeout).Content }
-    catch { return "HTTP failed: $($_.Exception.Message)" }
+    catch {
+        return ("HTTP failed on $uri : " + $_.Exception.Message +
+                "  (port auto-detect tried 8080 then 80 - override with -HttpPort N)")
+    }
 }
 
 function Invoke-LocalStep($cmd) {
@@ -254,7 +278,19 @@ if (-not $Token -and (Test-Path "token.txt")) {
 if ($Token) { Say ("token: loaded (" + $Token.Length + " chars)") } else { Say "token: none (results stay local)" }
 
 $BoxIP = Resolve-Box $BoxIP
-Say "box: $BoxIP"
+$HttpPort = Resolve-HttpPort $HttpPort
+if (-not (Test-Tcp $BoxIP $HttpPort 1200) -and -not (Test-Tcp $BoxIP $TelnetPort 1200)) {
+    foreach ($c in @("192.168.3.200", "192.168.100.1")) {
+        if ($c -eq $BoxIP) { continue }
+        if ((Test-Tcp $c 80 800) -or (Test-Tcp $c 8080 800) -or (Test-Tcp $c $TelnetPort 800)) {
+            Say "box moved: $BoxIP -> $c"
+            $BoxIP = $c
+            $HttpPort = Resolve-HttpPort 0
+            break
+        }
+    }
+}
+Say "box: $BoxIP   telnet: $TelnetPort   http: $HttpPort"
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
@@ -314,7 +350,7 @@ foreach ($name in $todo) {
     }
 
     $rec = [ordered]@{
-        id = $job.id; note = $job.note; host = $BoxIP
+        id = $job.id; note = $job.note; host = $BoxIP; http = ($BoxIP + ":" + $HttpPort)
         at = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss"); steps = $results
     }
     $json = $rec | ConvertTo-Json -Depth 6
