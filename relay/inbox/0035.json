@@ -1,0 +1,21 @@
+{
+  "id": "0035",
+  "note": "刷完 r57 后再跑：全部走 HTTP（/cgi-bin/api?cmd=sh&b64=...），验证 telemetry 通道并取回 dmesg/dev/ps，用来定位 telnet 秒断",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=dmesg",
+      "timeout": 25
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=ZWNobyAiPT0gdXB0aW1lIjsgY2F0IC9wcm9jL3VwdGltZQplY2hvICI9PSBpbml0IjsgbHMgLWwgL3Byb2MvMS9leGU7IGhlYWQgLWMgOTAgL3Byb2MvMS9jbWRsaW5lOyBlY2hvCmVjaG8gIj09IGRldiI7IGxzIC1sIC9kZXYvdHR5IC9kZXYvemVybyAvZGV2L3B0bXggL2Rldi9jb25zb2xlIC9kZXYvbnVsbAplY2hvICI9PSBwcyI7IHBzIHwgaGVhZCAtMTYKZWNobyAiPT0gYXNoLW5vbmludGVyYWN0aXZlIjsgL2Jpbi9zaCAtYyAnZWNobyBTSC1DLU9LJwplY2hvICI9PSBkbWVzZy10YWlsIjsgZG1lc2cgfCB0YWlsIC0yMAplY2hvICI9PSBib290bG9nIjsgdGFpbCAtNiAvbnZyYW0vYm9vdGxvZy50eHQgMj4vZGV2L251bGwK",
+      "timeout": 40
+    }
+  ]
+}
