@@ -1,0 +1,44 @@
+{
+    "id":  "0082",
+    "note":  "0081 翻车原因：cmd=upload 永远写 /var/tmp/upload.bin，同一单里连传两个文件，第二个把第一个冲掉了（所以 busybox md5 对不上、tcpsvd 不存在）。这单改成「传一个 → 立刻改名并校验 → 再传下一个」。内容：① 新 busybox（含 tcpsvd）装上并验 ② 新 tzauto 装上 ③ 用新 busybox 的 tcpsvd 拉 ftpd，nc 走登录 ④ 八个端点逐个打，打印完整输出与退出码。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T18:50:14",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKTkVXPS92YXIvdG1wL2J1c3lib3gubmV3CkY9L3Zhci90bXAvdXBsb2FkLmJpbgplY2hvICI9PSDmi7/liLDmiYvnq4vliLvmlLnlkI3vvIzlhY3lvpfkuIvkuIDljZXkuIrkvKDmioogdXBsb2FkLmJpbiDlhrLmjonvvIgwMDgxIOWwseaYr+i/meS5iOe/u+i9pueahO+8iT09IgokQkIgY3AgJEYgJE5FVyAmJiAkQkIgY2htb2QgNzU1ICRORVcKZWNobyAiICBtZDU6ICQoJEJCIG1kNXN1bSAkTkVXIHwgJEJCIGN1dCAtZCcgJyAtZjEp77yI5bqUIDRkMWI1MzM4OWExMmQ5NWNmNDI2NDc0ZTdjMDdlMmNj77yJIgpHT1Q9JCgkQkIgbWQ1c3VtICRORVcgMj4vZGV2L251bGwgfCAkQkIgY3V0IC1kJyAnIC1mMSkKWyAiJEdPVCIgPSAiNGQxYjUzMzg5YTEyZDk1Y2Y0MjY0NzRlN2MwN2UyY2MiIF0gfHwgeyBlY2hvICIhISDkuI3nrKbvvIzlgZwiOyBleGl0IDA7IH0KZWNobyAiICBhcHBsZXQg5pWwOiAkKCRORVcgLS1saXN0IHwgJEJCIHdjIC1sKSIKZWNobyAiICB0Y3BzdmQvdWRoY3BjL2Z0cGQ6ICQoJE5FVyAtLWxpc3QgfCAkQkIgZ3JlcCAteEUgJ3RjcHN2ZHx1ZGhjcGN8ZnRwZCcgfCAkQkIgdHIgJ1xuJyAnICcpIgokTkVXIGF3ayAnQkVHSU57cHJpbnRmICLmta7ngrkgJS4yZlxuIiwgMS41KzIuMjV9JwokTkVXIHNlcSAxIDAuNSAyIHwgJEJCIHRyICdcbicgJyAnOyBlY2hvCg==",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 拿到手立刻改名，免得下一单上传把 upload.bin 冲掉（0081 就是这么翻车的）==\n  md5: 4d1b53389a12d95cf426474e7c07e2cc（应 4d1b53389a12d95cf426474e7c07e2cc）\n  applet 数: 134\n  tcpsvd/udhcpc/ftpd: ftpd tcpsvd udhcpc \n浮点 3.75\n1.0 1.5 2.0 \n__RC=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKTkVXPS92YXIvdG1wL2J1c3lib3gubmV3CkY9L3Zhci90bXAvdXBsb2FkLmJpbgplY2hvICI9PSB0emF1dG8g5Lmf5YWI5pS55ZCNID09IgokQkIgY3AgJEYgL3Zhci90bXAvdHphdXRvLm5ldyAmJiAkQkIgY2htb2QgNzU1IC92YXIvdG1wL3R6YXV0by5uZXcKZWNobyAiICBtZDU6ICQoJEJCIG1kNXN1bSAvdmFyL3RtcC90emF1dG8ubmV3IHwgJEJCIGN1dCAtZCcgJyAtZjEp77yI5bqUIDMwNWJjNzFhNWNmOTBmM2FlOTlmNGViNTdkN2EwZjdm77yJIgoKZWNobyAiPT0g55SoKirmlrAqKiBidXN5Ym94IOeahCB0Y3BzdmQg5ouJIGZ0cGQgPT0iCiRCQiBta2RpciAtcCAvdmFyL2xvZwokTkVXIHRjcHN2ZCAtdkUgMC4wLjAuMCAyMSAkTkVXIGZ0cGQgLXcgLyA+IC92YXIvbG9nL2Z0cGQtdGVzdC5sb2cgMj4mMSAmClA9JCEKJEJCIHNsZWVwIDIKZWNobyAiICB0Y3BzdmQgcGlkPSRQ77yMOjIxIOebkeWQrCA9ICQoJEJCIG5ldHN0YXQgLWxuIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLWMgJzoyMSAnKSIKZWNobyAiPT0gbmMg6LWw5LiA6YGN55m75b2VID09IgokQkIgcHJpbnRmICdVU0VSIGNtXHJcblBBU1Mgc2I2MTIwXHJcblBXRFxyXG5TWVNUXHJcblFVSVRcclxuJyB8ICRCQiBuYyAtdyA2IDEyNy4wLjAuMSAyMSAyPiYxIHwgJEJCIGhlYWQgLTE0CiRCQiBraWxsICRQIDI+L2Rldi9udWxsOyAkQkIgc2xlZXAgMTsgJEJCIGtpbGxhbGwgZnRwZCAyPi9kZXYvbnVsbAplY2hvICIgIDoyMSDnm5HlkKwgPSAkKCRCQiBuZXRzdGF0IC1sbiAyPi9kZXYvbnVsbCB8ICRCQiBncmVwIC1jICc6MjEgJykiCmVjaG8gIj09PSBmdHBkIOaXpeW/lyA9PT0iOyAkQkIgdGFpbCAtOCAvdmFyL2xvZy9mdHBkLXRlc3QubG9nIDI+L2Rldi9udWxsCg==",
+                      "rc":  0,
+                      "sec":  3.2,
+                      "out":  "== tzauto 也先改名 ==\n  md5: 305bc71a5cf90f3ae99f4eb57d7a0f7f（应 305bc71a5cf90f3ae99f4eb57d7a0f7f）\n== 用**新** busybox 的 tcpsvd 拉 ftpd ==\n  tcpsvd pid=20251，:21 监听 = 1\n== nc 走一遍登录 ==\n220 Operation successful\r\n331 Specify password\r\n530 Login failed\r\n530 Login with USER+PASS\r\n530 Login with USER+PASS\r\n221 Operation successful\r\n  :21 监听 = 0\n=== ftpd 日志 ===\ntcpsvd: listening on 0.0.0.0:21, starting\ntcpsvd: start 20264 127.0.0.1:21-127.0.0.1:3372\ntcpsvd: status 1/30\ntcpsvd: end 20264 exit 0\ntcpsvd: status 0/30\ntcpsvd: got signal 15, exit\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g56uv54K555+p6Zi177ya5q+P5Liq6YO95omT5Y2wKirlrozmlbQqKui+k+WHuuS4jumAgOWHuuegge+8iOS4iuasoeWPqiBoZWFkIC0y77yM55yL5LiN5Yiw6ZSZ6K+v77yJPT0iCmZvciB1IGluIFwKICAgICJodHRwczovL2lwYXBpLmNvL3RpbWV6b25lLyIgXAogICAgImh0dHBzOi8vd29ybGR0aW1lYXBpLm9yZy9hcGkvaXAudHh0IiBcCiAgICAiaHR0cHM6Ly9pcGluZm8uaW8vdGltZXpvbmUiIFwKICAgICJodHRwczovL2FwaS5pcC5zYi9nZW9pcCIgXAogICAgImh0dHBzOi8vaXB3aG8uaXMvIiBcCiAgICAiaHR0cDovL3d3dy5iYWlkdS5jb20vIiBcCiAgICAiaHR0cDovL3F1YW4uc3VuaW5nLmNvbS9nZXRTeXNUaW1lLmRvIiBcCiAgICAiaHR0cDovLzIwOC45NS4xMTIuMS9saW5lLz9maWVsZHM9dGltZXpvbmUiCmRvCiAgICBlY2hvICItLS0gJHUiCiAgICB0MD0kKCRCQiBkYXRlICslcykKICAgIG91dD0kKCRCQiB3Z2V0IC1UIDEyIC1PIC0gIiR1IiAyPiYxKTsgcmM9JD8KICAgIHQxPSQoJEJCIGRhdGUgKyVzKQogICAgZWNobyAiJG91dCIgfCAkQkIgaGVhZCAtNAogICAgZWNobyAiICAgIHJjPSRyYyAgJCgodDEtdDApKXMiCmRvbmUK",
+                      "rc":  0,
+                      "sec":  40,
+                      "out":  "== 端点矩阵：每个都打印**完整**输出与退出码（上次只 head -2，看不到错误）==\n--- https://ipapi.co/timezone/\nConnecting to ipapi.co (198.18.4.116:443)\nwget: note: TLS certificate validation not implemented\nwriting to stdout\nAsia/Hong_Kongwritten to stdout\n    rc=0  1s\n--- https://worldtimeapi.org/api/ip.txt\nConnecting to worldtimeapi.org (198.18.4.240:443)\nwget: note: TLS certificate validation not implemented\nwget: got bad TLS record (len:0) while expecting handshake record\nwget: error getting response: Connection reset by peer\n    rc=1  1s\n--- https://ipinfo.io/timezone\nConnecting to ipinfo.io (198.18.4.239:443)\nwget: note: TLS certificate validation not implemented\nwget: server returned error: HTTP/1.1 429 Too Many Requests\n    rc=1  1s\n--- https://api.ip.sb/geoip\nConnecting to api.ip.sb (198.18.3.98:443)\nwget: note: TLS certificate validation not implemented\nwriting to stdout\n{\"organization\":\"Amazon.com\",\"isp\":\"Amazon.com\",\"city\":\"Singapore\",\"asn_organization\":\"Amazon.com, Inc.\",\"postal_code\":\"17\",\"asn\":16509,\"latitude\":1.2872,\"ip\":\"54.254.203.77\",\"continent_code\":\"AS\",\"offset\":28800,\"country\":\"Singapore\",\"timezone\":\"Asia\\/Singapore\",\"country_code\":\"SG\",\"longitude\":103.8507}\n    rc=0  0s\n--- https://ipwho.is/\nConnecting to ipwho.is (198.18.4.242:443)\nwget: note: TLS certificate validation not implemented\nwriting to stdout\n{\n    rc=0  1s\n--- http://www.baidu.com/\nConnecting to www.baidu.com (153.3.238.127:80)\nwget: download timed out\n    rc=1  12s\n--- http://quan.suning.com/getSysTime.do\nConnecting to quan.suning.com (119.188.212.41:80)\nwget: download timed out\n    rc=1  12s\n--- http://208.95.112.1/line/?fields=timezone\nConnecting to 208.95.112.1 (208.95.112.1:80)\nwget: download timed out\n    rc=1  12s\n__RC=0\n"
+                  }
+              ]
+}
