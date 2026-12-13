@@ -1,0 +1,16 @@
+{
+    "id":  "0086",
+    "note":  "补 0085 两处截断：① httpd 环境变量里现在有没有 TZ（0085 第 3 步带着 TZ 重启过）② CGI 里 date / date -u 的全文。顺带确认 /nvram/timezone 没被 tzauto 那次弄丢，以及现役 r84 的首页字节数（r85 的列宽改动还没上机，这里做个对照基线）。只读。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T19:17:49",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gMS4gaHR0cGQg546w5Zyo55qEIGVudiDph4zmnInmsqHmnIkgVFrvvIgwMDg1IOesrCAzIOatpeW4puedgCBUWj1IS1QtOCDph43lkK/ov4flroPvvIk9PSIKZm9yIGQgaW4gL3Byb2MvWzAtOV0qOyBkbwogICAgY2FzZSAiJCgkQkIgdHIgJ1wwJyAnICcgPCAiJGQvY21kbGluZSIgMj4vZGV2L251bGwpIiBpbgogICAgICAgICoiaHR0cGQgLWYgLXAgMC4wLjAuMDo4MCIqKQogICAgICAgICAgICBwPSR7ZCMvcHJvYy99CiAgICAgICAgICAgIGVjaG8gIiAgcGlkPSRwIgogICAgICAgICAgICAkQkIgdHIgJ1wwJyAnXG4nIDwgIiRkL2Vudmlyb24iIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLUUgJ15UWj0nIHx8IGVjaG8gIiAgICjml6AgVFopIgogICAgICAgICAgICA7OwogICAgZXNhYwpkb25lCmVjaG8KZWNobyAiPT0gMi4gQ0dJIOmHjCBkYXRlIOWFqOaWh++8iOS4jeaJkyB0YWls77yM5LiK5Zue5bCx5pivIHRhaWwg5oqK6Ieq5bex6aqX5LqG77yJPT0iCmVjaG8gIi0tLSBjPWRhdGUiCiRCQiB3Z2V0IC1xTy0gJ2h0dHA6Ly8xMjcuMC4wLjEvY2dpLWJpbi9zaD9jPWRhdGUnIDI+JjEKZWNobyAiLS0tIGM9ZGF0ZSAtdSIKJEJCIHdnZXQgLXFPLSAnaHR0cDovLzEyNy4wLjAuMS9jZ2ktYmluL3NoP2M9ZGF0ZSUyMC11JyAyPiYxCmVjaG8KZWNobyAiPT0gMy4g5YaN5qyh56Gu6K6kIC9udnJhbS90aW1lem9uZSDov5jlnKjvvIgwMDg1IOeahCBjbWQ9dHphdXRvIOaJk+i/h+WQju+8iT09IgokQkIgbHMgLWwgL252cmFtL3RpbWV6b25lIC9udnJhbS90aW1lem9uZS5zcmMgMj4mMQokQkIgY2F0IC9udnJhbS90aW1lem9uZSAyPi9kZXYvbnVsbDsgZWNobwplY2hvCmVjaG8gIj09IDQuIOmmlumhteWtl+iKguaVsOS4juOAjOWOn+eUn+WKn+iDveOAjeihqOaJgOWcqOauteiQve+8iOeOsOW9uSByODTvvIzov5jmsqHliLcgcjg177yJPT0iCiRCQiB3Z2V0IC1xTy0gJ2h0dHA6Ly8xMjcuMC4wLjEvJyAyPi9kZXYvbnVsbCB8ICRCQiB3YyAtYwokQkIgZ3JlcCAtYyAnaWQ9InQtbmF0IicgL3d3dy9pbmRleC5odG1sIDI+L2Rldi9udWxsCiRCQiBncmVwIC1jICd0LW5hdCB0aDpudGgtY2hpbGQnIC93d3cvaW5kZXguaHRtbCAyPi9kZXYvbnVsbAo=",
+                      "rc":  0,
+                      "sec":  0.7,
+                      "out":  "== 1. httpd 现在的 env 里有没有 TZ（0085 第 3 步带着 TZ=HKT-8 重启过它）==\n  pid=325\n   (无 TZ)\n  pid=8749\n   (无 TZ)\n\n== 2. CGI 里 date 全文（不打 tail，上回就是 tail 把自己骗了）==\n--- c=date\n$ date\n----\nSun Dec 13 11:17:49 UTC 2026\n----\nexit=0\n--- c=date -u\n$ date -u\n----\nSun Dec 13 11:17:49 UTC 2026\n----\nexit=0\n\n== 3. 再次确认 /nvram/timezone 还在（0085 的 cmd=tzauto 打过后）==\n-rw-r--r--    1        29 Dec 13 11:11 /nvram/timezone.src\n-rw-r--r--    1         6 Dec 13 11:11 /nvram/timezone\nHKT-8\n\n\n== 4. 首页字节数与「原生功能」表所在段落（现役 r84，还没刷 r85）==\n40449\n1\n0\n__RC=1\n"
+                  }
+              ]
+}
