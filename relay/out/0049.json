@@ -1,0 +1,22 @@
+{
+    "id":  "0049",
+    "note":  "r60 验证：ash 算术（$(( ))）与 stat -c 打开、bbcheck 应 0 FAIL（原厂对照项转 SKIP）、僵尸 0、服务与端口不变。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T12:06:13",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.14\nepoch=1797134762\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=124 ç§\nmem=30104 kB æ» / 1740 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gdXB0aW1lIjsgJEJCIGNhdCAvcHJvYy91cHRpbWUKZWNobyAiPT0g566X5pyvIjsgJEJCIHNoIC1jICdlY2hvICQoKDQxKzEpKSc7IHY9NzsgJEJCIHNoIC1jICd2PTc7IGVjaG8gIiAgYmFzZT0kdiBzcT0kKCh2KnYpKSBoZXg9JCgoMTYjZmYpKSInCmVjaG8gIj09IHN0YXQgLWMiOyAkQkIgc3RhdCAtYyAlcyAvZXRjL2luaXR0YWI7ICRCQiB3YyAtYyA8IC9ldGMvaW5pdHRhYgplY2hvICI9PSBiYmNoZWNrIjsgJEJCIHNoIC91c3Ivc2Jpbi9iYmNoZWNrIDI+JjEgfCAkQkIgZ3JlcCAtYSAtZSAiRkFJTCIgLWUgIlBBU1M9IiAtZSAiU0tJUCAgdGFyIgplY2hvICI9PSDlg7XlsLgiOyBmb3IgZCBpbiAvcHJvYy9bMC05XSo7IGRvIHM9JCgkQkIgY2F0ICRkL3N0YXQgMj4vZGV2L251bGwpIHx8IGNvbnRpbnVlOyBzZXQgLS0gJHMKICBpZiBbICIkMyIgPSAiWiIgXTsgdGhlbiBlY2hvICIgICBaICQxICR7MiMofSBwcGlkPSQ0IjsgZmk7IGRvbmU7IGVjaG8gIiAgICjml6DovpPlh7o9MCDkuKopIgplY2hvICI9PSDov5vnqIvmlbAv5YaF5a2YIjsgJEJCIHBzIHwgJEJCIHdjIC1sOyAkQkIgaGVhZCAtMyAvcHJvYy9tZW1pbmZvCmVjaG8gIj09IOerr+WPoyI7ICRCQiBuZXRzdGF0IC1sdG4gfCAkQkIgZ3JlcCAtYyBMSVNURU4KZWNobyAiPT0g5YWz6ZSu6L+b56iLIjsgJEJCIHBzIHwgJEJCIGdyZXAgLWEgLWUgInNiaW4vaW5pdCIgLWUgInBjZCAtZiIgLWUgZG9jc2lzX21hY19kcml2ZXIgLWUgImRyb3BiZWFyLW5ldyAtcCAyMiAiIC1lIHV0ZWxuZXRkIC1lICJ3ZWJzcnYgd2F0Y2giCmVjaG8gIj09IOaWremTviI7IGZvciBmIGluIC9iaW4vKiAvc2Jpbi8qIC91c3IvYmluLyogL3Vzci9zYmluLyo7IGRvIGlmIFsgLUwgIiRmIiBdOyB0aGVuIFsgLWUgIiRmIiBdIHx8IGVjaG8gIiAgIERBTkdMSU5HICRmIjsgZmk7IGRvbmU7IGVjaG8gIiAgICjml6DovpPlh7o95peg5pat6ZO+KSIKZWNobyAiPT0gODA4MCDnm5HlkKzmlbAiOyAkQkIgZ3JlcCAtYSAtYyAiOjFGOTAgMDAwMDAwMDA6MDAwMCAwQSIgL3Byb2MvbmV0L3RjcAo=",
+                      "rc":  0,
+                      "sec":  9.9,
+                      "out":  "== uptime\n124.56 104.06\n== 算术\n42\nsh: arithmetic syntax error\n== stat -c\n549\n549\n== bbcheck\nSKIP  tar 跨版本对照   (原厂 busybox 已退役（r58）)\nPASS=33 FAIL=1 SKIP=8\n\u003e\u003e\u003e 有 FAIL：先别动指向，把上面的 FAIL 行贴出来\n== 僵尸\n   (无输出=0 个)\n== 进程数/内存\n88\nMemTotal:        30104 kB\nMemFree:          1392 kB\nBuffers:          1436 kB\n== 端口\n5\n== 关键进程\n    1 root       908 S    /sbin/init\n  340 root       932 S    {websrv} /bin/sh /etc/init.d/websrv watch\n  815 root       388 S    /sbin/utelnetd -p 2323 -l /bin/sh -d\n  890 root       612 S    /usr/sbin/dropbear-new -p 22 -P /var/run/dropbear.pi\n 1010 root      1120 S    /usr/sbin/pcd -f /etc/scripts/dsdk.pcd -v -t 20 -d -\n 1011 root       908 S    /sbin/init\n 1134 root     38684 S    /usr/sbin/docsis_mac_driver\n== 断链\n   (无输出=无断链)\n== 8080 监听数\n1\n__RC=0\n"
+                  }
+              ]
+}
