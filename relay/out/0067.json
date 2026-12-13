@@ -1,0 +1,36 @@
+{
+    "id":  "0067",
+    "note":  "收尾验收（全部只读，不写槽）：① 两槽 check + env 关键项 ② 22/2222/2323/80/8080 握手 ③ bbcheck 覆盖检查 ④ i2c 扫描与系统快照（uptime/内存/日志上限/nvram 清单）。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T16:53:10",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gaW5mbyA9PSI7IC91c3Ivc2Jpbi9zYmZsYXNoIGluZm8gMj4mMSB8ICRCQiBoZWFkIC0xMgplY2hvICI9PSBjaGVjayAz77yI5qe9MSDmraPlnKjot5HvvIk9PSI7IC91c3Ivc2Jpbi9zYmZsYXNoIGNoZWNrIDMgMj4mMSB8ICRCQiB0YWlsIC02CmVjaG8gIj09IGNoZWNrIDTvvIjmp70yIOWbnumAgO+8iT09IjsgL3Vzci9zYmluL3NiZmxhc2ggY2hlY2sgNCAyPiYxIHwgJEJCIHRhaWwgLTYKZWNobyAiPT0gZW52ID09IjsgL3Vzci9zYmluL3NiZmxhc2ggZW52Z2V0IDI+JjEgfCAkQkIgZ3JlcCAtRSAiXihBQ1RJTUFHRXx1Ym9vdHBhcnRzaXplfGVudnBhcnRzaXplfGV2YWx2YWx8Ym9vdGRlbGF5fGJvb3RjbWRfbm9ybWFsKT0iIHwgJEJCIGN1dCAtYzEtOTAK",
+                      "rc":  0,
+                      "sec":  2.6,
+                      "out":  "== info ==\ndev:    size   erasesize  name\nmtd0: 00020000 00010000 \"U-Boot\"\nmtd1: 00010000 00010000 \"env1\"\nmtd2: 00010000 00010000 \"env2\"\nmtd3: 003b0000 00010000 \"UBFI1\"\nmtd4: 003b0000 00010000 \"UBFI2\"\nmtd5: 000bdf44 00010000 \"Kernel\"\nmtd6: 002c4000 00010000 \"RootFileSystem\"\nmtd7: 00050000 00010000 \"nvram\"\n== check 3（槽1 正在跑）==\nmulti_bytes=3678032\nkernel=778052\nrootfs=2899968\ncrc_payload=0x80f9e98f dcrc=0x80f9e98f\nrootfs_format=squashfs3-be-lzma\nstatus=valid\n== check 4（槽2 回退）==\nmulti_bytes=3780432\nkernel=778052\nrootfs=3002368\ncrc_payload=0xdff070f5 dcrc=0xdff070f5\nrootfs_format=squashfs3-be-lzma\nstatus=valid\n== env ==\nbootcmd_normal=while itest.b 1 == 1;do;if itest.b ${ACTIMAGE} == 1;then echo *** ACTIMAGE \nbootdelay=1\nubootpartsize=0x20000\nenvpartsize=0x10000\nevalval=0x3f0f18\nACTIMAGE=1\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZm9yIHAgaW4gMjIgMjIyMiAyMzIzOyBkbwogIHByaW50ZiAnXG4nIHwgJEJCIG5jIC13IDIgMTI3LjAuMC4xICRwIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTEgfCAkQkIgc2VkICJzL14vcG9ydCAkcDogLyIKZG9uZQplY2hvICJwb3J0IDgwOiI7IHByaW50ZiAnR0VUIC8gSFRUUC8xLjBcclxuXHJcbicgfCAkQkIgbmMgLXcgMiAxMjcuMC4wLjEgODAgMj4vZGV2L251bGwgfCAkQkIgaGVhZCAtMQplY2hvICJwb3J0IDgwODA6IjsgcHJpbnRmICdHRVQgLyBIVFRQLzEuMFxyXG5cclxuJyB8ICRCQiBuYyAtdyAyIDEyNy4wLjAuMSA4MDgwIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTEK",
+                      "rc":  0,
+                      "sec":  0.5,
+                      "out":  "port 22: SSH-2.0-dropbear_2026.95\r\nport 2222: SSH-2.0-dropbear_2026.95\r\nport 2323: ��\u0001��!��\u0001��\u0003\r\nport 80:\nHTTP/1.1 200 OK\r\nport 8080:\nHTTP/1.1 200 OK\r\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKaWYgWyAteCAvdXNyL3NiaW4vYmJjaGVjayBdOyB0aGVuIC91c3Ivc2Jpbi9iYmNoZWNrIDI+JjEgfCAkQkIgdGFpbCAtMjA7IGVsc2UgZWNobyAiKOayoeaciSBiYmNoZWNrKSI7IGZpCg==",
+                      "rc":  0,
+                      "sec":  7.6,
+                      "out":  "---- 7. 模块负例（证明真的进了内核，不是空转）----\nPASS  insmod 负例：有错误返回（1 行提示）\nPASS  rmmod 负例\n---- 8. 故意跳过 ----\nSKIP  init   (换 init 是最后一步，而且能直接让机器开不起来)\nSKIP  reboot / poweroff / halt   (不拿正在跑的机器做实验)\nSKIP  watchdog   (CONFIG_WATCHDOG_NOWAYOUT=y，一 open 就关不掉)\nSKIP  chroot   (需要一个另外的根)\nSKIP  date -s   (会改时钟)\nSKIP  renice   (会改自己的调度优先级，收益为零)\n\n---- 小结 ----\nPASS=33 FAIL=1 SKIP=8\n---- 谁指向谁 ----\n指向原厂 busybox 的名字：0\n指向 busybox-musl 的名字：108\n/bin/sh    -\u003e busybox-musl\n/bin/ash   -\u003e busybox-musl\n/sbin/init -\u003e ../bin/busybox-musl\n\u003e\u003e\u003e 有 FAIL：先别动指向，把上面的 FAIL 行贴出来\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gaTJjID09IjsgL3Vzci9zYmluL3NiZmxhc2ggaTJjIDAgc2NhbiAyPiYxIHwgJEJCIGhlYWQgLTYKZWNobyAiPT0gdXB0aW1lID09IjsgJEJCIGNhdCAvcHJvYy91cHRpbWUKZWNobyAiPT0gbWVtID09IjsgJEJCIGdyZXAgLUUgIk1lbVRvdGFsfE1lbUZyZWUiIC9wcm9jL21lbWluZm8KZWNobyAiPT0g5pel5b+X5aSn5bCPID09IjsgJEJCIGxzIC1sIC92YXIvbG9nIDI+L2Rldi9udWxsIHwgJEJCIGhlYWQgLTYKZWNobyAiPT0gbnZyYW0gPT0iOyAkQkIgbHMgL252cmFtLzAgMj4vZGV2L251bGwgfCAkQkIgaGVhZCAtMTIK",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "== i2c ==\nbus=0\nfound 0x08\nfound 0x09\nfound 0x0a\nfound 0x0b\nfound 0x0c\n== uptime ==\n236.81 201.93\n== mem ==\nMemTotal:        30104 kB\nMemFree:          1408 kB\n== 日志大小 ==\n-rw-r--r--    1       204 boot-stamp\n-rw-rw-rw-    1         0 messages\n-rw-r--r--    1      1796 websrv.log\n-rw-r--r--    1       100 bblinks.log\n-rw-r--r--    1       154 dnsfix.log\n-rw-r--r--    1        73 dnsprobe.log\n== nvram ==\nsys_setup.sh\nsb-net.sh\nbb-links.sh\nsys_setup.old\nsb-net.old\n0\n__RC=0\n"
+                  }
+              ]
+}
