@@ -131,8 +131,13 @@ takeover() {
     # 不这么做的话，换上交换机再跑一次 auto 之后，旧循环仍按 server 模式跑，
     # 会把 udhcpc 刚拿到的地址用 $MYIP 冲掉 —— 表现就是"刚看到地址又没了"。
     {
-        ps 2>/dev/null | grep 'init\.d/ethauto' | grep -v grep | while read P R; do
+        # r67：以前只匹配 'init.d/ethauto'，但 r39 加了 /sbin/ethauto 软链 ——
+        # 用软链跑（relay 里就是这么跑的）时 argv 是 /sbin/ethauto，匹配不到，
+        # 于是旧的 watch_loop 一直活着，两个循环互相拆台。现在按 'ethauto' 宽匹配，
+        # 只放过自己和父进程。
+        ps 2>/dev/null | grep 'ethauto' | grep -v grep | while read P R; do
             [ "$P" = "$$" ] && continue
+            [ "$P" = "$PPID" ] && continue
             kill "$P" 2>/dev/null
         done
         sleep 1
@@ -214,6 +219,7 @@ case "$1" in
           { echo "nameserver $router"; echo "nameserver 223.5.5.5"; echo "nameserver 8.8.8.8"; } > /var/tmp/resolv.conf 2>/dev/null
       fi
       : > /var/tmp/net.owned 2>/dev/null
+      : > /var/tmp/net.had_upstream 2>/dev/null
       # 对端网段不是 192.168.100.x 时，额外挂一个别名地址，
       # 保证 http://192.168.100.1/ 永远能打开（不会因为换了网段而失联）
       if [ -n "$ip" ]; then
@@ -296,10 +302,26 @@ do_client_daemon() {
 }
 
 do_server() {
-    # r63：硬保护 —— ARP 里有外部邻居就绝不起 udhcpd（避免和上游路由器抢着发地址）
-    if lan_peers | grep -q . && [ -z "$FORCE_SERVER" ]; then
-        log "guard: 拒绝在已有邻居的网络上启动 udhcpd（要强制就 export FORCE_SERVER=1）"
-        return 1
+    if [ -z "$FORCE_SERVER" ]; then
+        # r63：ARP 里有外部邻居就绝不起 udhcpd（避免和上游路由器抢着发地址）
+        if lan_peers | grep -q .; then
+            log "guard: 拒绝在已有邻居的网络上启动 udhcpd（要强制就 export FORCE_SERVER=1）"
+            return 1
+        fi
+        # r67：ethauto 现在会长期存活（sb-net 不再杀它），所以"没人应答就当服务器"
+        # 这条老路必须收紧 —— 否则换网线的一瞬间 / 交换机慢启动时，盒子会往家里网络
+        # 发 192.168.100.x，正是明令禁止的事。判据：① 从没见过上游；② 30 秒冷静期 ARP 仍空。
+        if [ -f /var/tmp/net.had_upstream ]; then
+            log "guard: 见过上游（net.had_upstream）-> 不自动当服务器"
+            return 1
+        fi
+        for w in 5 5 5 5 5 5; do
+            sleep $w
+            if lan_peers | grep -q .; then
+                log "guard: 冷静期里出现邻居 -> 不当服务器"
+                return 1
+            fi
+        done
     fi
     stop_dhcp
     wait_link
@@ -438,15 +460,19 @@ set_dns() {
 
 # 在网段里找"真能把包送出去"的网关：先 .1（家里最常见），再 .254，最后试邻居本身。
 # 判定标准是 net_ok —— 能 ping 通但上不了网的候选只作为最后兜底。
-pick_gw() {   # $1 = 网段基址  $2 = 邻居 IP（可空）
-    for c in "$1.1" "$1.254" "$2"; do
+pick_gw() {   # $1 = 网段基址  $2 = 首选邻居 IP（可空）
+    # r67：候选 = x.1、x.254、首选邻居、**ARP 里所有邻居**。
+    # 只试第一个邻居的话，路由器在 10.0.0.138 这种地址上就只能靠运气。
+    CANDS="$1.1 $1.254 $2 $(lan_peers | tr '\n' ' ')"
+    for c in $CANDS; do
         [ -n "$c" ] || continue
         ping_ok "$c" || continue
         /sbin/route del default 2>/dev/null
         /sbin/route add default gw "$c" 2>/dev/null
         if net_ok; then echo "$c"; return 0; fi
     done
-    for c in "$1.1" "$1.254" "$2"; do
+    # 谁都不通外网：退回"能 ping 通的那个"，至少同网段还能互通
+    for c in $CANDS; do
         [ -n "$c" ] || continue
         ping_ok "$c" || continue
         /sbin/route del default 2>/dev/null
@@ -457,11 +483,19 @@ pick_gw() {   # $1 = 网段基址  $2 = 邻居 IP（可空）
 }
 
 # 在 $1 网段里挑一个没人应答的地址（.200 起，跳过不可用/被占用）
+# r67：ping 不通不等于没人用 —— 很多主机关了 ICMP 应答但 ARP 照样回。
+# 所以 ping 之后再查一次 /proc/net/arp，解析到 MAC 的也算被占。
+arp_has() {
+    [ -r /proc/net/arp ] && grep -q "^$1 " /proc/net/arp
+    return $?
+}
+
 free_ip_in() {
     for h in 200 201 202 203 204 205 206 207 210 220 230 240 250 251 252 253 254; do
         cand="$1.$h"
         [ "$cand" = "$(cur_ip)" ] && { echo "$cand"; return 0; }
         ping_ok "$cand" && continue
+        arp_has "$cand" && continue
         echo "$cand"; return 0
     done
     return 1
@@ -501,6 +535,7 @@ do_follow() {
     echo "${G:-}" > /var/tmp/ethauto.gw 2>/dev/null
     set_dns "$G"
     : > /var/tmp/net.owned 2>/dev/null      # 告诉 /nvram/0/sb-net.sh：别再插手
+    : > /var/tmp/net.had_upstream 2>/dev/null   # 记住"见过上游"，以后不再自动当服务器
     set_state "mode=follow ip=$MY mask=255.255.255.0 gw=$GWS if=$LAN peer=$P alias=$MYIP"
     log "follow: peer=$P base=$B our=$MY gw=$GWS（不发 DHCP）"
     return 0
@@ -646,6 +681,7 @@ watch_loop() {
               follow|client|staticup)
                   if net_ok; then
                       NETFAIL=""
+                      : > /var/tmp/net.had_upstream 2>/dev/null
                   else
                       NETFAIL="$NETFAIL."
                       if [ "${#NETFAIL}" -ge 2 ]; then
@@ -680,6 +716,7 @@ do_autonet() {
     P=$(lan_peers | head -n 1)
     if [ -n "$P" ]; then
         kill $pid 2>/dev/null
+        /sbin/ifconfig "$LAN" -promisc 2>/dev/null
         MODE=follow
         log "autonet: 邻居 $P -> 跟随上游"
         do_follow && return 0
@@ -688,6 +725,7 @@ do_autonet() {
         sleep $w
         if [ -f /var/tmp/ethprobe ]; then
             kill $pid 2>/dev/null
+            /sbin/ifconfig "$LAN" -promisc 2>/dev/null
             MODE=client
             log "autonet: 收到租约 $(cat /var/tmp/ethprobe) -> client"
             do_client_daemon
@@ -696,6 +734,7 @@ do_autonet() {
         kill -0 $pid 2>/dev/null || break
     done
     kill $pid 2>/dev/null
+    /sbin/ifconfig "$LAN" -promisc 2>/dev/null
     P=$(lan_peers | head -n 1)
     if [ -n "$P" ]; then
         MODE=follow

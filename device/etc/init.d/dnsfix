@@ -18,7 +18,7 @@
 BB=/bin/busybox-musl
 CONF=/nvram/dns
 LOG=/var/log/dnsfix.log
-DEFNS=192.168.3.1
+DEFNS=192.168.3.1          # r67：只有 ethauto 还没探出网关时才用（兼容老网段）
 
 mkdir -p /var/log 2>/dev/null
 say() { echo "$(date) $*" >> "$LOG" 2>/dev/null; }
@@ -26,6 +26,12 @@ say() { echo "$(date) $*" >> "$LOG" 2>/dev/null; }
 servers() {
     if [ -f "$CONF" ]; then
         "$BB" grep -v '^#' "$CONF" 2>/dev/null | "$BB" grep -v '^[ 	]*$'
+    elif [ -s /var/tmp/ethauto.gw ]; then
+        # r67：网关是 ethauto 在**当前网段**里探出来的（/var/tmp/ethauto.gw），
+        # 不再写死 192.168.3.1 —— 换到 1.x / 2.x 网段时，写死的那个地址根本不存在。
+        "$BB" cat /var/tmp/ethauto.gw 2>/dev/null
+        echo 223.5.5.5
+        echo 8.8.8.8
     else
         echo "$DEFNS"
     fi

@@ -1,31 +1,42 @@
 #!/bin/sh
-# /nvram/0/sb-net.sh -- fallback address, nothing else.
+# /nvram/0/sb-net.sh -- last-resort address keeper.  Nothing else.
 #
-# r66 rewrite.  The old version did this every 10 seconds:
+# History, because this file used to be the reason ethauto was dead on hardware:
 #
-#     killall -9 udhcpd
-#     ps | grep 'init.d/ethauto' | kill -9        <-- killed our own logic
-#     ifconfig lan0 192.168.3.200 ...
+#   old (2026-12-12): every 10 seconds -> killall -9 udhcpd, kill -9 every
+#   'init.d/ethauto', then ifconfig lan0 192.168.3.200 again.  That was a *safety
+#   clamp*: back then ethauto's only reachable outcome on this box was "no lease,
+#   no peer -> become a DHCP server", which would have fought the home router, and
+#   its watch_loop kept re-asserting 192.168.100.1 over the pinned 3.200.
+#   The clamp worked, but it also killed the good logic (follow / autonet) at the
+#   same time (0059).
 #
-# On the real box that meant ethauto lived 18 seconds and then died, so every
-# "follow the upstream / try DHCP / re-judge the role" path in ethauto was dead
-# code on hardware (0059).  It also re-asserted 192.168.3.200 twice a minute, so
-# even a successful DHCP lease would have been overwritten.
+#   new (r66/r67): ethauto is allowed to live.  This script only fills a hole:
+#     * it never kills anything;
+#     * it waits 90 s so ethauto can do its job first;
+#     * if lan0 still has no IPv4 address and ethauto is gone, it restarts ethauto
+#       (`ethauto autonet`, r66+) and only then falls back to the fixed address in
+#       /nvram/ethauto.static;
+#     * it stays resident instead of retiring, because "ethauto died of OOM an hour
+#       after boot" is exactly when you need the last resort.
 #
-# New contract: sb-net only fills the hole.  It never kills anything, it waits
-# long enough for ethauto to finish, and it retires itself for good as soon as
-# ethauto reports it owns the interface (/var/tmp/net.owned).
-#
-#   * no /nvram/ethauto.static  -> exit immediately (switch stays as before)
-#   * ethauto owns lan0        -> exit, this script is done forever
-#   * lan0 has an address      -> do nothing this round
-#   * lan0 has no address      -> apply the fixed address from ethauto.static
+#   /nvram/ethauto.static is only a switch + fallback value:
+#     "192.168.3.200 255.255.255.0 192.168.3.1"
+#   Delete it and this script does nothing at all.
 #
 CFG=/nvram/ethauto.static
-OWNED=/var/tmp/net.owned
 LOG=/var/tmp/sb-net.log
 
 log() { echo "$(date) $*" >> "$LOG" 2>/dev/null; }
+
+has_ip() {
+    /sbin/ifconfig lan0 2>/dev/null | grep -qa "inet addr:"
+}
+
+ethauto_alive() {
+    ps 2>/dev/null | grep -E 'init\.d/ethauto|/sbin/ethauto' | grep -v grep >/dev/null
+    return $?
+}
 
 apply() {
     IP=; MASK=; GW=
@@ -51,13 +62,23 @@ esac
 
 [ -r "$CFG" ] || exit 0
 
-# ethauto needs ~35 s for pcd to bring lan0 up, plus its own probe window.
+# pcd needs ~35 s to create lan0, and ethauto probes DHCP for up to 20 s after that.
 sleep 90
 
 while :; do
-    [ -f "$OWNED" ] && { log "ethauto owns lan0 -> sb-net retires"; exit 0; }
-    if ! /sbin/ifconfig lan0 2>/dev/null | grep -qa "inet addr:"; then
-        apply
+    if has_ip; then
+        sleep 30
+        continue
     fi
+    if ethauto_alive; then
+        log "lan0 has no address but ethauto is alive -> wait one more round"
+        sleep 30
+        continue
+    fi
+    log "lan0 has no address and ethauto is gone -> restart it"
+    if [ -x /etc/init.d/ethauto ]; then
+        /etc/init.d/ethauto autonet >> "$LOG" 2>&1
+    fi
+    has_ip || apply
     sleep 30
 done
