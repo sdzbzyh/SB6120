@@ -1,0 +1,43 @@
+{
+    "id":  "0065",
+    "note":  "r71 验收：① 确认镜像里 ethauto/wwwflash/busybox 的 md5 ② 广播 ping 去掉 -b 之后是否还灵、ARP 有没有邻居 ③ 8080 到底几个监听、那几个 httpd 是不是父子（上一轮我把 CGI 子进程误判成重复服务） ④ status 的判定文案 ⑤ 再跑一次 autonet 看会不会挂。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T16:40:59",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gdmVyc2lvbiA9PSI7ICRCQiBjYXQgL2V0Yy92ZXJzaW9uIDI+L2Rldi9udWxsOyAkQkIgaGVhZCAtMSAvcHJvYy92ZXJzaW9uCmVjaG8gIj09IG1kNe+8iHI3MSDlupTkuLogZXRoYXV0byA1MmY1OWU3NOKApiAvIHd3d2ZsYXNoIDA3ZDhmZDc34oCmIC8gYnVzeWJveCAyNjJhYTNmZOKApu+8iT09IgokQkIgbWQ1c3VtIC9ldGMvaW5pdC5kL2V0aGF1dG8gL2V0Yy9pbml0LmQvd3d3Zmxhc2ggL2Jpbi9idXN5Ym94LW11c2wgL3d3dy9pbmRleC5odG1sCg==",
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "== version ==\nLinux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma5 20090519) #1 PREEMPT Thu Mar 6 15:15:09 IST 2014\n== md5（r71 应为 ethauto 52f59e74… / wwwflash 07d8fd77… / busybox 262aa3fd…）==\n52f59e74d28921465aa5e52ec34f733f  /etc/init.d/ethauto\n07d8fd77aa70988e30fa80064f3d7122  /etc/init.d/wwwflash\n262aa3fd429197559f7bb9243caeb01e  /bin/busybox-musl\n221adb32684bd92532b1b8b9370d6fc9  /www/index.html\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gMjU1LjI1NS4yNTUuMjU1ID09IjsgJEJCIHBpbmcgLWMgMSAtVyAyIDI1NS4yNTUuMjU1LjI1NSAyPiYxIHwgJEJCIHRhaWwgLTM7IGVjaG8gInJjPSQ/IgplY2hvICI9PSDlrZDnvZHlub/mkq0gMTkyLjE2OC4zLjI1NSA9PSI7ICRCQiBwaW5nIC1jIDEgLVcgMiAxOTIuMTY4LjMuMjU1IDI+JjEgfCAkQkIgdGFpbCAtMwplY2hvICI9PSBBUlAgPT0iOyAkQkIgY2F0IC9wcm9jL25ldC9hcnAK",
+                      "rc":  0,
+                      "sec":  4.1,
+                      "out":  "== 255.255.255.255 ==\n\n--- 255.255.255.255 ping statistics ---\n1 packets transmitted, 0 packets received, 100% packet loss\nrc=0\n== 子网广播 192.168.3.255 ==\n\n--- 192.168.3.255 ping statistics ---\n1 packets transmitted, 0 packets received, 100% packet loss\n== ARP ==\nIP address       HW type     Flags       HW address            Mask     Device\n192.168.3.135    0x1         0x2         6C:88:14:FF:C2:4C     *        lan0\n192.168.3.1      0x1         0x2         B2:8B:06:CA:FA:60     *        lan0\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g55uR5ZCs5pWwID09IjsgJEJCIG5ldHN0YXQgLWx0biAyPi9kZXYvbnVsbCB8ICRCQiBncmVwIC1jICI6ODA4MCIKZWNobyAiPT0g55uR5ZCs6KGMID09IjsgJEJCIG5ldHN0YXQgLWx0biAyPi9kZXYvbnVsbCB8ICRCQiBncmVwICI6ODA4MCIKZWNobyAiPT0gaHR0cGQg6L+b56iLID09IjsgJEJCIHBzIHwgJEJCIGdyZXAgaHR0cGQgfCAkQkIgZ3JlcCAtdiBncmVwCmVjaG8gIj09IOWQhCBwaWQg55qEIHBwaWQgLyBjd2QgPT0iCmZvciBwIGluICQoJEJCIHBzIHwgJEJCIGdyZXAgImh0dHBkIC1mIC1wIDAuMC4wLjA6ODA4MCIgfCAkQkIgZ3JlcCAtdiBncmVwIHwgJEJCIGF3ayAne3ByaW50ICQxfScpOyBkbwogICAgUFA9JCgkQkIgY3V0IC1kJyAnIC1mNCAvcHJvYy8kcC9zdGF0IDI+L2Rldi9udWxsKQogICAgZWNobyAiICBwaWQ9JHAgcHBpZD0kUFAgY21kPSQoJEJCIHRyICdcMCcgJyAnIDwgL3Byb2MvJHAvY21kbGluZSAyPi9kZXYvbnVsbCkiCmRvbmUK",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 监听数 ==\n1\n== 监听行 ==\ntcp        0      0 0.0.0.0:8080            0.0.0.0:*               LISTEN      \n== httpd 进程 ==\n  325 root       916 S    /bin/busybox-musl httpd -f -p 0.0.0.0:80 -h /www -r\n  911 root       916 S    /bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2\n 1708 root       948 S    /bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2\n== 各 pid 的 ppid / cwd ==\n  pid=911 ppid=1 cmd=/bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2 -r SB6120 flash console \n  pid=1708 ppid=911 cmd=/bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2 -r SB6120 flash console \n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc3RhdHVzID09IjsgL2V0Yy9pbml0LmQvZXRoYXV0byBzdGF0dXMgMj4mMQo=",
+                      "rc":  0,
+                      "sec":  0.3,
+                      "out":  "== status ==\nstate_file: mode=staticup ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 alias=192.168.100.1\nlan=lan0 ip=192.168.3.200 alias=192.168.100.1\ngw_file=192.168.3.1 dns=# written by /etc/init.d/dnsfix -- 编辑器别直接用，覆盖后会被重新写 nameserver 192.168.3.1  owned=no\naddrs=192.168.3.200\npeers=192.168.3.135 192.168.3.1 \ndhcp=没有 DHCP 进程\n判定：固定上游模式（192.168.3.200 来自 /nvram/ethauto.static）\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKcm0gLWYgL3Zhci90bXAvYXV0b25ldC5vdXQKKCAvZXRjL2luaXQuZC9ldGhhdXRvIGF1dG9uZXQgPiAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPiYxICYgKQokQkIgc2xlZXAgNDAKZWNobyAiPT0gNDAg56eS5ZCO55qE6L6T5Ye6ID09IjsgJEJCIGNhdCAvdmFyL3RtcC9hdXRvbmV0Lm91dCAyPi9kZXYvbnVsbAplY2hvICI9PSBzdGF0dXMgPT0iOyAvZXRjL2luaXQuZC9ldGhhdXRvIHN0YXR1cyAyPiYxIHwgJEJCIGhlYWQgLTUKZWNobyAiPT0gcGluZyAyMjMuNS41LjUgPT0iOyAkQkIgcGluZyAtYyAyIC1XIDMgMjIzLjUuNS41IDI+JjEgfCAkQkIgdGFpbCAtMgplY2hvICI9PSBldGhhdXRvLmxvZyDlsL4gPT0iOyAkQkIgdGFpbCAtNiAvdmFyL3RtcC9ldGhhdXRvLmxvZwo=",
+                      "rc":  0,
+                      "sec":  41.3,
+                      "out":  "== 40 秒后的输出 ==\nmode=follow ip=192.168.3.200 gw=192.168.3.1\ninternet=ok\n== status ==\nstate_file: mode=follow ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 peer=192.168.3.135 alias=192.168.100.1\nlan=lan0 ip=192.168.3.200 alias=192.168.100.1\ngw_file=192.168.3.1 dns=nameserver 192.168.3.1 nameserver 223.5.5.5 nameserver 8.8.8.8  owned=yes\naddrs=192.168.3.200\npeers=192.168.3.1 192.168.3.135 \n== ping 223.5.5.5 ==\n2 packets transmitted, 2 packets received, 0% packet loss\nround-trip min/avg/max = 0.000/5.000/10.001 ms\n== ethauto.log 尾 ==\ninfo, udhcp client (v0.9.7) started\ndebug, Sending discover...\ninfo, Received SIGTERM\nSun Dec 13 08:40:21 UTC 2026 autonet: 邻居 192.168.3.135 -\u003e 跟随上游\nSun Dec 13 08:40:23 UTC 2026 dns -\u003e /var/tmp/resolv.conf: nameserver 192.168.3.1 nameserver 223.5.5.5 nameserver 8.8.8.8 \nSun Dec 13 08:40:25 UTC 2026 follow: peer=192.168.3.135 base=192.168.3.200 our=192.168.3.200 gw=192.168.3.1（不发 DHCP）\n__RC=0\n"
+                  }
+              ]
+}
