@@ -1,0 +1,11 @@
+{
+  "id": "0051",
+  "note": "网络现状取证：全部地址/路由、ethauto 判定与日志、静态上游文件、ARP、租约、DHCP 进程，以及 bbcheck 那 1 条 FAIL 的原文（从 /var/log/bbcheck.log）。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gaWZjb25maWcgLWEiOyAkQkIgaWZjb25maWcgLWEgMj4mMSB8ICRCQiBoZWFkIC00MAplY2hvICI9PSByb3V0ZSI7ICRCQiByb3V0ZSAtbiAyPiYxIHwgJEJCIGhlYWQgLTgKZWNobyAiPT0gZXRoYXV0byBzdGF0dXMiOyAkQkIgc2ggL2V0Yy9pbml0LmQvZXRoYXV0byBzdGF0dXMgMj4mMQplY2hvICI9PSAvdmFyL3RtcC9ldGhtb2RlIjsgJEJCIGNhdCAvdmFyL3RtcC9ldGhtb2RlIDI+JjEKZWNobyAiPT0gZXRoYXV0by5sb2cg5bC+IjsgJEJCIHRhaWwgLTIwIC92YXIvdG1wL2V0aGF1dG8ubG9nIDI+JjEKZWNobyAiPT0gL252cmFtL2V0aGF1dG8uc3RhdGljIjsgJEJCIGNhdCAvbnZyYW0vZXRoYXV0by5zdGF0aWMgMj4mMQplY2hvICI9PSBhcnAiOyAkQkIgY2F0IC9wcm9jL25ldC9hcnAKZWNobyAiPT0gdWRoY3BkIOenn+e6pu+8iOWwvu+8iSI7ICRCQiB0YWlsIC02IC92YXIvdG1wL3VkaGNwZC5sZWFzZXMgMj4mMQplY2hvICI9PSBESENQIOi/m+eoiyI7ICRCQiBwcyB8ICRCQiBncmVwIC1hIC1lIHVkaGNwYyAtZSB1ZGhjcGQgLWUgZXRoYXV0byB8ICRCQiBncmVwIC1hdiBncmVwCmVjaG8gIj09IGJiY2hlY2sg55qEIEZBSUzvvIjml6Xlv5fvvIkiOyAkQkIgZ3JlcCAtYSAiRkFJTCIgL3Zhci9sb2cvYmJjaGVjay5sb2cgMj4mMSB8ICRCQiB0YWlsIC00Cg==",
+      "timeout": 90
+    }
+  ]
+}
