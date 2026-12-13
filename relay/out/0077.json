@@ -1,0 +1,51 @@
+{
+    "id":  "0077",
+    "note":  "r79 收尾验证（仍然不用刷机）：① 清掉 0074 留下的野 crond（8942）② 上传 r79 的 crond，并专门试「/nvram/crontab 空文件」该回落到默认表、再真跑 75 秒 ③ 上传 r79 的 api，用 env -i 造出五种请求直接跑脚本，验证 POST 闸 / 同源闸 / 不带 Host / settime 下限 ④ 上传 r79 的 sh，验证 POST 正文原样执行（含 + 和 %2B）且查询串老行为不变、跨站被拒。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T18:02:34",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5riF5o6J5rKh5pyJIHBpZCDmlofku7bnmoTph44gY3JvbmTvvIgwMDc0IOesrCAzIOatpeeVmeS4i+eahCA4OTQy77yJPT0iCktFRVA9JCgkQkIgY2F0IC92YXIvcnVuL2Nyb25kLnBpZCAyPi9kZXYvbnVsbCkKZm9yIGQgaW4gL3Byb2MvWzAtOV0qOyBkbwogICAgcD0ke2QjL3Byb2MvfQogICAgQ01EPSQoJEJCIHRyICdcMCcgJyAnIDwgIiRkL2NtZGxpbmUiIDI+L2Rldi9udWxsKQogICAgY2FzZSAiJENNRCIgaW4KICAgICAgICAqY3JvbmQqKSBpZiBbICIkcCIgIT0gIiRLRUVQIiBdOyB0aGVuIGVjaG8gImtpbGwgJHAgOiAkQ01EIjsgJEJCIGtpbGwgIiRwIiAyPi9kZXYvbnVsbDsgZmkgOzsKICAgIGVzYWMKZG9uZQpzbGVlcCAxCiRCQiBwcyAyPi9kZXYvbnVsbCB8ICRCQiBncmVwICJbY11yb25kIiB8fCBlY2hvICIo5rKh5pyJIGNyb25kIOS6hikiCmVjaG8gIj09IOS4iuS8oOeahCBjcm9uZCDlr7nkuI3lr7kgPT0iCiRCQiBtZDVzdW0gL3Zhci90bXAvdXBsb2FkLmJpbgplY2hvICLlupTkuLogMDhkYzJjZjAzNjkwOWNiNzM4YjY0MjM3MTk5OTM1ZTEiCiRCQiBjcCAvdmFyL3RtcC91cGxvYWQuYmluIC92YXIvdG1wL2Nyb25kLm5ldyAmJiAkQkIgY2htb2QgNzU1IC92YXIvdG1wL2Nyb25kLm5ldwokQkIgc2ggLW4gL3Zhci90bXAvY3JvbmQubmV3ICYmIGVjaG8gInN5bnRheCBvayIKZWNobyAiPT0g56m6IC9udnJhbS9jcm9udGFiIOW6lOWbnuiQveWIsOm7mOiupOihqCA9PSIKOiA+IC9udnJhbS9jcm9udGFiCiRCQiBzaCAvdmFyL3RtcC9jcm9uZC5uZXcgc3RhcnQgMj4mMQokQkIgc2ggL3Zhci90bXAvY3JvbmQubmV3IHN0YXR1cyAyPiYxCmVjaG8gIj09IOWGmea1i+ivleihqCArIHJlbG9hZCArIOetiSA3NSDnp5IgPT0iCnByaW50ZiAnKiAqICogKiAqIC9iaW4vdG91Y2ggL3Zhci90bXAvY3JvbnRlc3RcbicgPiAvbnZyYW0vY3JvbnRhYgokQkIgcm0gLWYgL3Zhci90bXAvY3JvbnRlc3QKJEJCIHNoIC92YXIvdG1wL2Nyb25kLm5ldyByZWxvYWQgMj4mMSB8ICRCQiB0YWlsIC0yCnNsZWVwIDc1CmlmIFsgLWYgL3Zhci90bXAvY3JvbnRlc3QgXTsgdGhlbiBlY2hvICJDUk9OIE9LIjsgZWxzZSBlY2hvICJDUk9OIEZBSUwiOyBmaQplY2hvICI9PSDmgaLlpI3pu5jorqTooaggPT0iCiRCQiBybSAtZiAvbnZyYW0vY3JvbnRhYiAvdmFyL3RtcC9jcm9udGVzdAokQkIgc2ggL3Zhci90bXAvY3JvbmQubmV3IHJlbG9hZCAyPiYxIHwgJEJCIHRhaWwgLTIKJEJCIHNoIC92YXIvdG1wL2Nyb25kLm5ldyBzdGF0dXMgMj4mMQokQkIgdGFpbCAtMTIgL3Zhci9sb2cvY3JvbmQubG9nCg==",
+                      "rc":  0,
+                      "sec":  80.9,
+                      "out":  "== 清掉没有 pid 文件的野 crond（0074 第 3 步留下的 8942）==\nkill 8942 : /bin/busybox-musl crond -l 0 -c /var/spool/cron/crontabs -f \n11741 root       916 S    /bin/busybox-musl crond -l 0 -c /var/spool/cron/cron\n== 上传的 crond 对不对 ==\n08dc2cf036909cb738b64237199935e1  /var/tmp/upload.bin\n应为 08dc2cf036909cb738b64237199935e1\nsyntax ok\n== 空 /nvram/crontab 应回落到默认表 ==\ncrond 已在运行（pid 11741），crontab 已同步\ncrond 运行中（pid 11741）\n配置：/nvram/crontab（2 行）\nspool：/var/spool/cron/crontabs/root（2 行）\n== 写测试表 + reload + 等 75 秒 ==\ncrond 已启动（pid 12789，配置 /nvram/crontab，日志 /var/log/crond.log）\nCRON OK\n== 恢复默认表 ==\ncrond 已启动（pid 13013，配置 /nvram/crontab，日志 /var/log/crond.log）\ncrond 运行中（pid 13013）\n配置：/nvram/crontab（2 行）\nspool：/var/spool/cron/crontabs/root（2 行）\n12-13 09:56:22 sync: /nvram/crontab -\u003e spool\n12-13 09:56:22 warn: /var/spool/cron/crontabs/root 是空的\n12-13 09:56:24 sync: /nvram/crontab -\u003e spool\n12-13 09:56:24 tab: 1 行\n12-13 09:57:41 tab: 2 行\n12-13 10:01:14 tab: 2 行\n12-13 10:01:15 sync: /nvram/crontab -\u003e spool\n12-13 10:01:15 tab: 1 行\n12-13 10:02:32 tab: 2 行\n__RC=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5LiK5Lyg55qEIGFwaSDlr7nkuI3lr7kgPT0iCiRCQiBtZDVzdW0gL3Zhci90bXAvdXBsb2FkLmJpbgplY2hvICLlupTkuLogYmJjZGUwNTdkNzE4ZGFkNzdiYjU3ZTViZWQzYzlhN2MiCiRCQiBjcCAvdmFyL3RtcC91cGxvYWQuYmluIC92YXIvdG1wL2FwaS5uZXcgJiYgJEJCIGNobW9kIDc1NSAvdmFyL3RtcC9hcGkubmV3CiRCQiBzaCAtbiAvdmFyL3RtcC9hcGkubmV3ICYmIGVjaG8gInN5bnRheCBvayIKcnVuKCkgeyAgIyAkMT3or7TmmI4gJDI9cmVxdWVzdCBtZXRob2QgJDM9cXVlcnkgJDQ9aG9zdCAkNT1yZWZlcmVyCiAgICBlY2hvICItLS0gJDEiCiAgICBlbnYgLWkgUEFUSD0vYmluOi9zYmluOi91c3IvYmluOi91c3Ivc2JpbiBcCiAgICAgICAgUkVRVUVTVF9NRVRIT0Q9IiQyIiBRVUVSWV9TVFJJTkc9IiQzIiBIVFRQX0hPU1Q9IiQ0IiBIVFRQX1JFRkVSRVI9IiQ1IiBcCiAgICAgICAgUkVNT1RFX0FERFI9MTkyLjE2OC4zLjEwIFwKICAgICAgICAkQkIgc2ggL3Zhci90bXAvYXBpLm5ldyAyPiYxIHwgJEJCIGdyZXAgLXYgIl5Db250ZW50LVR5cGVcfF5DYWNoZS1Db250cm9sXHxeJCIgfCAkQkIgaGVhZCAtMwp9CnJ1biAi4pGgIEdFVCDlhpnmk43kvZzvvIjlupTooqsgUE9TVCDpl7jmi6bvvIkiIEdFVCAnY21kPXNldHRpbWUmdD0xJyAxOTIuMTY4LjMuMjAwICIiCnJ1biAi4pGhIFBPU1QgKyBIb3N0ICsg5peg5p2l5rqQ77yI6Ze45pS+6KGM77yM5L2GIHQ9MSDor6XooqsgMjAwMCDlubTkuIvpmZDmi6bvvIkiIFBPU1QgJ2NtZD1zZXR0aW1lJnQ9MScgMTkyLjE2OC4zLjIwMCAiIgpydW4gIuKRoiBQT1NUICsg5aSW56uZIFJlZmVyZXLvvIjlupTooqvlkIzmupDpl7jmi6bvvIkiIFBPU1QgJ2NtZD1zZXR0aW1lJnQ9MTc2NTY3MDQwMCcgMTkyLjE2OC4zLjIwMCBodHRwOi8vZXZpbC5leGFtcGxlL3gKcnVuICLikaMgUE9TVCArIOS4jeW4piBIb3N077yI5bqU6KKr5oum77yJIiBQT1NUICdjbWQ9cmVib290JyAiIiAiIgpydW4gIuKRpCBHRVQg6K+75pON5L2c77yI5bqU5pS+6KGM77yM6LWwIHNiZmxhc2ggc3RhdHVz77yJIiBHRVQgJ2NtZD1zdGF0dXMnIDE5Mi4xNjguMy4yMDAgIiIKZWNobyAiPT0g5pe26ZKf5rKh6KKr5pS55ZCnID09IgokQkIgZGF0ZQo=",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 上传的 api 对不对 ==\nbbcde057d718dad77bb57e5bed3c9a7c  /var/tmp/upload.bin\n应为 bbcde057d718dad77bb57e5bed3c9a7c\nsyntax ok\n--- ① GET 写操作（应被 POST 闸拦）\n\r\nerror: cmd=settime 只接受本站页面发起的 POST（防 CSRF）\r\n--- ② POST + Host + 无来源（闸放行，但 t=1 该被 2000 年下限拦）\n\r\nerror: 拒绝把时钟设到 2000 年以前（t=1）；要用 NTP：/etc/init.d/ntp once\r\n--- ③ POST + 外站 Referer（应被同源闸拦）\n\r\nerror: cmd=settime 只接受本站页面发起的 POST（防 CSRF）\r\n--- ④ POST + 不带 Host（应被拦）\n\r\nerror: cmd=reboot 只接受本站页面发起的 POST（防 CSRF）\r\n--- ⑤ GET 读操作（应放行，走 sbflash status）\n\r\nversion=1.0.6.14\nepoch=1797156154\n== 时钟没被改吧 ==\nSun Dec 13 10:02:34 UTC 2026\n__RC=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5LiK5Lyg55qEIHNoIOWvueS4jeWvuSA9PSIKJEJCIG1kNXN1bSAvdmFyL3RtcC91cGxvYWQuYmluCmVjaG8gIuW6lOS4uiA5MDc0ODcxNTgyMjcyZjE2ODMyMDlhMzMyOTlkOGQzNCIKJEJCIGNwIC92YXIvdG1wL3VwbG9hZC5iaW4gL3Zhci90bXAvc2gubmV3ICYmICRCQiBjaG1vZCA3NTUgL3Zhci90bXAvc2gubmV3CiRCQiBzaCAtbiAvdmFyL3RtcC9zaC5uZXcgJiYgZWNobyAic3ludGF4IG9rIgplY2hvICI9PSBQT1NUIOato+aWh+WOn+agt+aJp+ihjO+8iOWQqyArIOWSjCAlMkLvvIzkuI3og73ooqvlkIPmjonvvIk9PSIKQj0nZWNobyAiQk9EWT1bYStiJTJCY10iOyBlY2hvICJsZW49JChlY2hvIGErYiUyQmMgfCB3YyAtYykiJwpwcmludGYgJyVzJyAiJEIiIHwgZW52IC1pIFBBVEg9L2JpbjovdXNyL2JpbiBSRVFVRVNUX01FVEhPRD1QT1NUIENPTlRFTlRfTEVOR1RIPSR7I0J9IFJFTU9URV9BRERSPTEyNy4wLjAuMSAkQkIgc2ggL3Zhci90bXAvc2gubmV3IDI+JjEgfCAkQkIgdGFpbCAtNQplY2hvICI9PSDmn6Xor6LkuLLph4wgKyDku43lvZPnqbrmoLzvvIjogIHooYzkuLropoHkv53nlZnvvIk9PSIKZW52IC1pIFBBVEg9L2JpbjovdXNyL2JpbiBSRVFVRVNUX01FVEhPRD1HRVQgUVVFUllfU1RSSU5HPSdjPWVjaG8rSDErSDInIFJFTU9URV9BRERSPTEyNy4wLjAuMSAkQkIgc2ggL3Zhci90bXAvc2gubmV3IDI+JjEgfCAkQkIgdGFpbCAtNAplY2hvICI9PSDot6jnq5kgUmVmZXJlciDlupTooqvmi5IgPT0iCmVudiAtaSBQQVRIPS9iaW46L3Vzci9iaW4gUkVRVUVTVF9NRVRIT0Q9R0VUIFFVRVJZX1NUUklORz0nYz1lY2hvK2hpJyBSRU1PVEVfQUREUj0xOTIuMTY4LjMuNTAgSFRUUF9IT1NUPTE5Mi4xNjguMy4yMDAgSFRUUF9SRUZFUkVSPWh0dHA6Ly9ldmlsLmV4YW1wbGUveCAkQkIgc2ggL3Zhci90bXAvc2gubmV3IDI+JjEgfCAkQkIgdGFpbCAtMwo=",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "== 上传的 sh 对不对 ==\n9074871582272f1683209a33299d8d34  /var/tmp/upload.bin\n应为 9074871582272f1683209a33299d8d34\nsyntax ok\n== POST 正文原样执行（含 + 和 %2B，不能被吃掉）==\n----\nBODY=[a+b%2Bc]\nlen=8\n----\nexit=0\n== 查询串里 + 仍当空格（老行为要保留）==\n----\nH1 H2\n----\nexit=0\n== 跨站 Referer 应被拒 ==\nCache-Control: no-store\r\n\r\ndenied: cross-site request\n__RC=0\n"
+                  }
+              ]
+}
