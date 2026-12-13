@@ -267,6 +267,14 @@ if stage == 'all':
         print("   r58: 还有 %d 个名字指向原厂 busybox，先不删：%s" % (len(left), ' '.join(left[:6])))
     elif os.path.exists(stock_bb):
         _sh.rmtree(os.path.join(rfs, 'mot', 'web'), ignore_errors=True)
+        # r59: /mot/web 被删后可能留下空目录 /mot/web 或空 /mot，一并清掉
+        for _d in (os.path.join(rfs, 'mot', 'web'), os.path.join(rfs, 'mot')):
+            try:
+                if os.path.isdir(_d) and not os.listdir(_d):
+                    os.rmdir(_d)
+                    print("   r59: 去掉空目录 %s" % _d[len(rfs):])
+            except OSError:
+                pass
         os.unlink(stock_bb)
         print("   r58: 删掉 /bin/busybox（145 KB）与 /mot/web（204 KB 原厂 web UI）—— 已被替代")
 PY
@@ -312,6 +320,10 @@ missing=0
     fi
 done
 echo "   目录数：原厂 $(find "$WORK/factory_tree" -type d | wc -l) / 新树 $(find "$RFS" -type d | wc -l)"
+# r59: 原厂 /mot/web 的 204 KB 内容在前面已经删了，这一步的“空目录骨架”会把它又建回来；
+#       删掉内容之后这个空目录没有任何用处（80 端口走的是 /www），直接抹掉。
+rmdir "$RFS/mot/web" 2>/dev/null && echo "   - /mot/web（空目录，原厂 web UI 已移除）"
+rmdir "$RFS/mot" 2>/dev/null && echo "   - /mot（空目录）"
 
 echo "== 2/5 rcS + docsis.pcd"
 python3 - "$RFS" <<'PY'

@@ -182,6 +182,31 @@ cd "$OUT"
 [ -d bb ] || git clone -q https://github.com/mirror/busybox bb
 cd bb
 git checkout -q "$BB_COMMIT" 2>/dev/null || true
+
+# --- 1.5 r59: init 收尸补丁 ---------------------------------------------------
+#   真机（r58，relay/out/0045.json）实测：/proc/1 的 SigBlk 是 0、SigCgt 只有 SIGTSTP，
+#   僵尸的 ppid 全是 1，而且 kill -17 1 完全无效。结论：init 卡在
+#   `check_delayed_sigs(NULL)` 里的 rt_sigtimedwait —— SIGCHLD 在 init 里实际上没有被
+#   屏蔽（掩码为 0），所以它永远不会变成 pending，sigtimedwait 永不返回，主循环里那句
+#   waitpid(-1, WNOHANG) 一辈子执行不到。收养来的孤儿退一个躺一个（21 分钟 26 个）。
+#   修法：把这次无限期等待改成 1 秒超时 —— sigtimedwait 每秒返回一次（-EAGAIN），主循环
+#   随之每秒跑一遍 waitpid(-1)，僵尸最多躺 1 秒。CPU 代价可以忽略。
+python3 - <<'PY'
+p='init/init.c'
+s=open(p).read()
+old='\t\tcheck_delayed_sigs(NULL); /* NULL timespec makes it wait */'
+if old in s:
+    s=s.replace(old,
+        '\t\t{ struct timespec _ts1 = { 1, 0 }; check_delayed_sigs(&_ts1); }'
+        ' /* r59: 1s timeout, see build_busybox_armeb.sh */', 1)
+    open(p,'w').write(s)
+    print("  init/init.c: sigtimedwait 改成 1 秒超时（收尸修复）")
+elif 'r59: 1s timeout' in s:
+    print("  init/init.c: 收尸补丁已打过")
+else:
+    raise SystemExit("  !! init/init.c 里找不到 check_delayed_sigs(NULL)，补丁失效")
+PY
+
 python3 - <<'PY'
 p='scripts/trylink'
 s=open(p).read()
