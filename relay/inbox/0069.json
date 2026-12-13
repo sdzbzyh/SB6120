@@ -1,0 +1,18 @@
+{
+  "id": "0069",
+  "note": "r73 验收：① bbcheck 的 FAIL 计数修好没有（上一轮 fails 文件是空的却报 FAIL=1 —— 因为 FAIL=0 的串长度恒为 1） ② 按 RSS 排前 10 的进程，看 1.5 MB 的 MemFree 是谁占的。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g54mI5pys6Lqr5Lu9ID09IjsgJEJCIG1kNXN1bSAvdXNyL3NiaW4vYmJjaGVjazsgJEJCIG1kNXN1bSAvZXRjL2luaXQuZC9ldGhhdXRvCmVjaG8gIj09IOWFqOi3kSA9PSI7IC91c3Ivc2Jpbi9iYmNoZWNrIDI+JjEgfCAkQkIgdGFpbCAtMTIKZWNobyAiPT0gZmFpbHMg5paH5Lu2ID09IjsgJEJCIGNhdCAvdmFyL3RtcC9iYmNoZWNrLmZhaWxzIDI+L2Rldi9udWxsIHx8IGVjaG8gIiAgKOepuikiCg==",
+      "timeout": 180,
+      "note": "bbcheck 现在该报 FAIL=0"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0g5q+P5Liq6L+b56iL55qEIFJTUyhLQikgPT0iCmZvciBkIGluIC9wcm9jL1swLTldKjsgZG8KICBwPSR7ZCMvcHJvYy99CiAgU1o9JCgkQkIgYXdrICd7cHJpbnQgJDJ9JyAiJGQvc3RhdG0iIDI+L2Rldi9udWxsKQogIFsgLW4gIiRTWiIgXSB8fCBjb250aW51ZQogIENNRD0kKCRCQiB0ciAnXDAnICcgJyA8ICIkZC9jbWRsaW5lIiAyPi9kZXYvbnVsbCB8ICRCQiBjdXQgLWMxLTQwKQogIFsgLW4gIiRDTUQiIF0gfHwgQ01EPSQoY2F0ICIkZC9jb21tIiAyPi9kZXYvbnVsbCkKICBlY2hvICIkU1ogJHAgJENNRCIKZG9uZSB8ICRCQiBzb3J0IC1uIHwgJEJCIHRhaWwgLTEwCmVjaG8gIj09IOWQiOiuoSBSU1MgPT0iClQ9MAplY2hvICIo6KeB5LiKKSIKZWNobyAiPT0gbWVtaW5mbyA9PSI7ICRCQiBncmVwIC1FICJeKE1lbVRvdGFsfE1lbUZyZWV8Q2FjaGVkfEJ1ZmZlcnN8U2xhYikiIC9wcm9jL21lbWluZm8K",
+      "timeout": 120,
+      "note": "内存：按 RSS 排前 8"
+    }
+  ]
+}

@@ -41,9 +41,12 @@ W=${BB_W:-/var/tmp/bbcheck.$$}
 LOG=${BB_LOG:-/var/log/bbcheck.log}
 MODE=${1:-full}
 
-PASS=0
-FAIL=0
-SKIP=0
+# r73：这三个计数用「串长度」，所以**初值必须是空串**。
+# 以前写成 0，`${#FAIL}` 恒为 1 —— 明明一项都没失败，小结也会打印 FAIL=1，
+# 还触发"先别动指向"的告警（0068 就撞上了：fails 文件是空的，却报 FAIL=1）。
+PASS=
+FAIL=
+SKIP=
 
 mkdir -p /var/log /var/tmp 2>/dev/null
 rm -f /var/tmp/bbcheck.fails 2>/dev/null
@@ -135,7 +138,7 @@ if [ "$MODE" = "--quick" ]; then
     echo
     echo "---- 小结 ----"
     echo "PASS=${#PASS} FAIL=${#FAIL} SKIP=${#SKIP}"
-    [ "$FAIL" = 0 ] || exit 1
+    [ -z "$FAIL" ] || exit 1
     exit 0
 fi
 
