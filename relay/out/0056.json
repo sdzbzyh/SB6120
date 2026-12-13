@@ -1,0 +1,22 @@
+{
+    "id":  "0056",
+    "note":  "r64 验证：算术进制、/cgi-bin/net 的 addrs/dns 修好、主页区块顺序（系统状态在前、网络/角色在后）、网口页按钮齐全（含跟随上游）、无 udhcpd、僵尸 0。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T16:04:08",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.2,
+                      "out":  "version=1.0.6.14\nepoch=1797149046\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=93 ç§\nmem=30104 kB æ» / 1492 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gdXB0aW1lIjsgJEJCIGNhdCAvcHJvYy91cHRpbWUKZWNobyAiPT0gMTYjZmYgLyDnrpfmnK8iOyAkQkIgc2ggLWMgJ2VjaG8gJCgoMTYjZmYpKSAkKCgyKzMqNCkpJwplY2hvICI9PSAvY2dpLWJpbi9uZXQiOyAkQkIgd2dldCAtcSAtTyAtICJodHRwOi8vMTI3LjAuMC4xL2NnaS1iaW4vbmV0IiAyPiYxIHwgJEJCIGhlYWQgLTEyCmVjaG8gIj09IGV0aGF1dG8gc3RhdHVzIjsgJEJCIHNoIC9ldGMvaW5pdC5kL2V0aGF1dG8gc3RhdHVzIDI+JjEgfCAkQkIgaGVhZCAtNgplY2hvICI9PSDmnInmsqHmnIkgdWRoY3BkIjsgJEJCIHBzIHwgJEJCIGdyZXAgLWEgdWRoY3BkIHwgJEJCIGdyZXAgLWF2IGdyZXA7IGVjaG8gIiAgICjml6DovpPlh7o95rKh5pyJKSIKZWNobyAiPT0g5Li76aG15Yy65Z2X6aG65bqP77yI5bqU5Li6IOezu+e7n+eKtuaAgSAtPiDnvZHnu5wgLyDop5LoibLvvIkiCiRCQiB3Z2V0IC1xIC1PIC0gaHR0cDovLzEyNy4wLjAuMS8gMj4mMSB8ICRCQiBncmVwIC1hIC1uIC1lICI8aDI+57O757uf54q25oCBIiAtZSAiPGgyPue9kee7nCAvIOinkuiJsiIgLWUgIjxoMj7liLflhpnlm7rku7YiIC1lICJsbmstZmxhc2giIC1lICLnvZHlj6PvvIhMQU7vvInoh6rliqjphY3nva4iIC1lICLot5/pmo/kuIrmuLgiIHwgJEJCIGhlYWQgLTEyCmVjaG8gIj09IOe9keWPo+mhteaMiemSriI7ICRCQiB3Z2V0IC1xIC1PIC0gaHR0cDovLzEyNy4wLjAuMS8gMj4mMSB8ICRCQiBncmVwIC1hIC1vICJldGhEbygnW2Etel0qJykiIHwgJEJCIHNvcnQgLXUKZWNobyAiPT0g5YO15bC4IjsgZm9yIGQgaW4gL3Byb2MvWzAtOV0qOyBkbyBzPSQoJEJCIGNhdCAkZC9zdGF0IDI+L2Rldi9udWxsKSB8fCBjb250aW51ZTsgc2V0IC0tICRzCiAgaWYgWyAiJDMiID0gIloiIF07IHRoZW4gZWNobyAiICAgWiAkMSAkezIjKH0gcHBpZD0kNCI7IGZpOyBkb25lOyBlY2hvICIgICAo5peg6L6T5Ye6PTApIgplY2hvICI9PSDlhoXlrZgv56uv5Y+jIjsgJEJCIGhlYWQgLTMgL3Byb2MvbWVtaW5mbzsgJEJCIG5ldHN0YXQgLWx0biB8ICRCQiBncmVwIC1jIExJU1RFTgo=",
+                      "rc":  0,
+                      "sec":  1.8,
+                      "out":  "== uptime\n94.03 75.02\n== 16#ff / 算术\n255 14\n== /cgi-bin/net\nhost=127.0.0.1\nmode=staticup\nlan=lan0\naddrs=192.168.3.200\npeer=unknown\ndhcp=没有 DHCP 进程\ngw=192.168.3.1\ndns=192.168.3.1,\nmac=00:22:10:42:79:89\nlast=192.168.3.200\n== ethauto status\nstate_file: mode=staticup ip=192.168.3.200 mask=255.255.255.0 gw=192.168.3.1 if=lan0 alias=192.168.100.1\nlan=lan0 ip=192.168.3.200 alias=192.168.100.1\ngw_file= dns=# written by /etc/init.d/dnsfix -- 编辑器别直接用，覆盖后会被重新写 nameserver 192.168.3.1  owned=no\naddrs=192.168.3.200\npeers=192.168.3.135 192.168.3.1 \ndhcp=没有 DHCP 进程\n== 有没有 udhcpd\n   (无输出=没有)\n== 主页区块顺序（应为 系统状态 -\u003e 网络 / 角色）\n77:  \u003ch2\u003e系统状态\u003c/h2\u003e\n82:  \u003ch2\u003e网络 / 角色\u003c/h2\u003e\n86:    只读视图。\u003cb\u003e改角色请到「网口（LAN）自动配置」\u003c/b\u003e页。数据源是\n117:  \u003ch2\u003e刷写固件（UBFI）\u003c/h2\u003e\n119:    \u003ca class=\"btn act\" id=\"lnk-flash\" href=\"#\" target=\"_blank\"\u003e打开 8080 刷写台（上传 / 写槽 / 改 ACTIMAGE）\u003c/a\u003e\n261:  \u003ch2\u003e网口（LAN）自动配置\u003c/h2\u003e\n264:    · ARP 里有外部邻居 → \u003cb\u003e跟随上游\u003c/b\u003e：学它的 /24 网段，自己 ping 挑一个空闲地址，网关取 \u003ccode\u003e网段.1\u003c/code\u003e；\u003cbr\u003e\n271:    \u003cbutton class=\"ghost\" onclick=\"ethDo(\u0027follow\u0027)\"\u003e跟随上游\u003c/button\u003e\n294:  var l=document.getElementById(\u0027lnk-flash\u0027);\n== 网口页按钮\nethDo(\u0027auto\u0027)\nethDo(\u0027client\u0027)\nethDo(\u0027follow\u0027)\nethDo(\u0027server\u0027)\nethDo(\u0027static\u0027)\n== 僵尸\n   (无输出=0)\n== 内存/端口\nMemTotal:        30104 kB\nMemFree:          1844 kB\nBuffers:          1360 kB\n5\n__RC=0\n"
+                  }
+              ]
+}
