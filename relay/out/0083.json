@@ -1,0 +1,37 @@
+{
+    "id":  "0083",
+    "note":  "r84 的两处修正现跑（一单一文件，传完立刻改名校验）：① tzauto 走 https（0082 已证明 ipapi.co 能回 Asia/Hong_Kong）—— 真跑、看落盘、再跑一次确认不重复联网、手动覆盖后再自动 ② sshprep 把密码哈希写进 passwd 密码字段（0082 里 ftpd 报 530 就是因为它只认 passwd），然后用 tcpsvd 再登一次 FTP。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-13T18:54:53",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKRj0vdmFyL3RtcC91cGxvYWQuYmluCmVjaG8gIj09IHR6YXV0b++8iHI4NO+8iT09IgokQkIgY3AgJEYgL3Zhci90bXAvdHphdXRvLm5ldyAmJiAkQkIgY2htb2QgNzU1IC92YXIvdG1wL3R6YXV0by5uZXcKZWNobyAiICBtZDU6ICQoJEJCIG1kNXN1bSAvdmFyL3RtcC90emF1dG8ubmV3IHwgJEJCIGN1dCAtZCcgJyAtZjEp77yI5bqUIDllMWE0ZjEyZjU5NGYxM2NkNjM4MDIwMDlhZTU3YmRj77yJIgpHT1Q9JCgkQkIgbWQ1c3VtIC92YXIvdG1wL3R6YXV0by5uZXcgMj4vZGV2L251bGwgfCAkQkIgY3V0IC1kJyAnIC1mMSkKWyAiJEdPVCIgPSAiOWUxYTRmMTJmNTk0ZjEzY2Q2MzgwMjAwOWFlNTdiZGMiIF0gfHwgeyBlY2hvICIhISDkuI3nrKbvvIzlgZwiOyBleGl0IDA7IH0KJEJCIHJtIC1mIC9udnJhbS90aW1lem9uZSAvbnZyYW0vdGltZXpvbmUuc3JjIC92YXIvdG1wL3R6YXV0by5sb2cKZWNobyAiPT0g55yf6LeR77yIMDA4MiDlt7Lor4HmmI4gaHR0cHM6Ly9pcGFwaS5jby90aW1lem9uZS8g6IO95ou/5YiwIEFzaWEvSG9uZ19Lb25n77yJPT0iCi9iaW4vc2ggL3Zhci90bXAvdHphdXRvLm5ldyAtZiAyPiYxCmVjaG8gIiAgLT4gdGltZXpvbmUgICAgIDogJCgkQkIgY2F0IC9udnJhbS90aW1lem9uZSAyPi9kZXYvbnVsbCkiCmVjaG8gIiAgLT4gdGltZXpvbmUuc3JjIDogJCgkQkIgY2F0IC9udnJhbS90aW1lem9uZS5zcmMgMj4vZGV2L251bGwpIgplY2hvICIgIOacrOWcsDogJChUWj0kKCRCQiBjYXQgL252cmFtL3RpbWV6b25lIDI+L2Rldi9udWxsKSAkQkIgZGF0ZSkiCmVjaG8gIiAgVVRDIDogJCgkQkIgZGF0ZSAtdSkiCmVjaG8gIj09IOWGjei3keS4gOasoe+8iOW6lOivpeebtOaOpeivtOW3sumFjeWlve+8jOS4jeWGjeiBlOe9ke+8iT09Igp0MD0kKCRCQiBkYXRlICslcyk7IC9iaW4vc2ggL3Zhci90bXAvdHphdXRvLm5ldyAyPiYxOyB0MT0kKCRCQiBkYXRlICslcykKZWNobyAiICDogJfml7YgJCgodDEtdDApKXMiCmVjaG8gIj09IOaJi+WKqOimhuebliAtPiDlho3oh6rliqjvvIjnvZHpobXkuKTkuKrmjInpkq7otbDnmoTot6/lvoTvvIk9PSIKZWNobyAiQXNpYS9Ub2t5byIgPiAvbnZyYW0vdGltZXpvbmUKL2Jpbi9zaCAvdmFyL3RtcC90emF1dG8ubmV3IDI+JjEKZWNobyAiICDmiYvliqjlkI46ICQoJEJCIGNhdCAvbnZyYW0vdGltZXpvbmUpIC8gJCgkQkIgY2F0IC9udnJhbS90aW1lem9uZS5zcmMpIgokQkIgcm0gLWYgL252cmFtL3RpbWV6b25lIC9udnJhbS90aW1lem9uZS5zcmMKL2Jpbi9zaCAvdmFyL3RtcC90emF1dG8ubmV3IC1mIDI+JjEKZWNobyAiICDoh6rliqjlkI46ICQoJEJCIGNhdCAvbnZyYW0vdGltZXpvbmUpIC8gJCgkQkIgY2F0IC9udnJhbS90aW1lem9uZS5zcmMpIgplY2hvICI9PSDlpLHotKXml6Xlv5fvvIjlupTor6XmsqHmnInvvIk9PSI7ICRCQiBjYXQgL3Zhci90bXAvdHphdXRvLmxvZyAyPi9kZXYvbnVsbCB8ICRCQiBoZWFkIC02Cg==",
+                      "rc":  0,
+                      "sec":  2.8,
+                      "out":  "== tzauto（r84）==\n  md5: 9e1a4f12f594f13cd63802009ae57bdc（应 9e1a4f12f594f13cd63802009ae57bdc）\n== 真跑（0082 已证明 https://ipapi.co/timezone/ 能拿到 Asia/Hong_Kong）==\ntzauto: 自动时区 HKT-8（Asia/Hong_Kong，来源 auto:ipapi.co）\n  -\u003e timezone     : HKT-8\n  -\u003e timezone.src : Asia/Hong_Kong|auto:ipapi.co\n  本地: Sun Dec 13 18:54:48 HKT 2026\n  UTC : Sun Dec 13 10:54:48 UTC 2026\n== 再跑一次（应该直接说已配好，不再联网）==\ntzauto: 已经配好：HKT-8（要重测请加 -f）\n  耗时 0s\n== 手动覆盖 -\u003e 再自动（网页两个按钮走的路径）==\ntzauto: 手动时区 Asia/Tokyo -\u003e JST-9\n  手动后: JST-9 / Asia/Tokyo|manual|user:Asia/Tokyo\ntzauto: 自动时区 HKT-8（Asia/Hong_Kong，来源 auto:ipapi.co）\n  自动后: HKT-8 / Asia/Hong_Kong|auto:ipapi.co\n== 失败日志（应该没有）==\n__RC=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0,
+                      "out":  "bad uImage magic at 0x00000000\nok=0\nerror=verify failed\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKRj0vdmFyL3RtcC91cGxvYWQuYmluCmVjaG8gIj09IHNzaHByZXDvvIhyODTvvJrmiorlk4jluIzlhpnov5sgcGFzc3dkIOeahOWvhueggeWtl+aute+8iT09IgokQkIgY3AgJEYgL3Zhci90bXAvc3NocHJlcC5uZXcgJiYgJEJCIGNobW9kIDc1NSAvdmFyL3RtcC9zc2hwcmVwLm5ldwplY2hvICIgIG1kNTogJCgkQkIgbWQ1c3VtIC92YXIvdG1wL3NzaHByZXAubmV3IHwgJEJCIGN1dCAtZCcgJyAtZjEp77yI5bqUIDM0ODhiMjNhM2VlMDNhZTFhNGUzMTRmY2EyMzllZmMw77yJIgplY2hvICI9PSDot5HkuYvliY0gPT0iCiRCQiBncmVwICdeY206JyAvdmFyL3RtcC9wYXNzd2QgL3Zhci90bXAvc2hhZG93IDI+L2Rldi9udWxsCmVjaG8gIj09IOi3kSA9PSIKJEJCIHNoIC92YXIvdG1wL3NzaHByZXAubmV3OyBlY2hvICIgIHJjPSQ/IgplY2hvICI9PSDot5HkuYvlkI4gPT0iCiRCQiBncmVwICdeY206JyAvdmFyL3RtcC9wYXNzd2QgL3Zhci90bXAvc2hhZG93IDI+L2Rldi9udWxsCmVjaG8gIj09IOWGjei3keS4gOasoe+8iOW5guetie+8jOS4jeivpemHjeWkjei/veWKoO+8iT09IgokQkIgc2ggL3Zhci90bXAvc3NocHJlcC5uZXc7ICRCQiBncmVwIC1jICdeY206JyAvdmFyL3RtcC9wYXNzd2QgL3Zhci90bXAvc2hhZG93CmVjaG8gIj09IOeUqOaWsCBidXN5Ym94IOeahCB0Y3BzdmQg5ouJIGZ0cGTvvIzlho3nmbvkuIDmrKEgPT0iCk5FVz0vdmFyL3RtcC9idXN5Ym94Lm5ldwokQkIgbWtkaXIgLXAgL3Zhci9sb2cKJE5FVyB0Y3BzdmQgLXZFIDAuMC4wLjAgMjEgJE5FVyBmdHBkIC13IC8gPiAvdmFyL2xvZy9mdHBkLXRlc3QubG9nIDI+JjEgJgpQPSQhCiRCQiBzbGVlcCAyCmVjaG8gIiAgOjIxIOebkeWQrCA9ICQoJEJCIG5ldHN0YXQgLWxuIDI+L2Rldi9udWxsIHwgJEJCIGdyZXAgLWMgJzoyMSAnKSIKJEJCIHByaW50ZiAnVVNFUiBjbVxyXG5QQVNTIHNiNjEyMFxyXG5QV0RcclxuU1lTVFxyXG5RVUlUXHJcbicgfCAkQkIgbmMgLXcgNiAxMjcuMC4wLjEgMjEgMj4mMSB8ICRCQiBoZWFkIC0xNAokQkIga2lsbCAkUCAyPi9kZXYvbnVsbDsgJEJCIHNsZWVwIDE7ICRCQiBraWxsYWxsIGZ0cGQgMj4vZGV2L251bGwKZWNobyAiICA6MjEg55uR5ZCsID0gJCgkQkIgbmV0c3RhdCAtbG4gMj4vZGV2L251bGwgfCAkQkIgZ3JlcCAtYyAnOjIxICcpIgplY2hvICI9PT0g5pel5b+XID09PSI7ICRCQiB0YWlsIC02IC92YXIvbG9nL2Z0cGQtdGVzdC5sb2cgMj4vZGV2L251bGwK",
+                      "rc":  0,
+                      "sec":  3.3,
+                      "out":  "== sshprep（r84：把哈希写进 passwd 的密码字段）==\n  md5: 3488b23a3ee03ae1a4e314fca239efc0（应 3488b23a3ee03ae1a4e314fca239efc0）\n== 跑之前 ==\n/var/tmp/passwd:cm:x:0:0:root:/:/bin/sh\n/var/tmp/shadow:cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:10063:0:99999:7:::\n== 跑 ==\n  rc=0\n== 跑之后 ==\n/var/tmp/passwd:cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:0:0:root:/:/bin/sh\n/var/tmp/shadow:cm:$1$sbq1x2z9$50dJU4SSlljqP126o6Rh1/:10063:0:99999:7:::\n== 再跑一次（幂等，不该重复追加）==\n/var/tmp/passwd:1\n/var/tmp/shadow:1\n== 用新 busybox 的 tcpsvd 拉 ftpd，再登一次 ==\n  :21 监听 = 1\n220 Operation successful\r\n331 Specify password\r\n230 Operation successful\r\n257 \"/\"\r\n215 UNIX Type: L8\r\n221 Operation successful\r\n  :21 监听 = 0\n=== 日志 ===\ntcpsvd: listening on 0.0.0.0:21, starting\ntcpsvd: start 21209 127.0.0.1:21-127.0.0.1:1689\ntcpsvd: status 1/30\ntcpsvd: end 21209 exit 0\ntcpsvd: status 0/30\ntcpsvd: got signal 15, exit\n__RC=0\n"
+                  }
+              ]
+}
