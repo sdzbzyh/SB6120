@@ -20,6 +20,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top;word-break:break-all}
 th{color:#6b7280;font-weight:500;width:34%}
 button.act{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+a.btn{display:inline-block;text-decoration:none;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer;border:1px solid #d1d5db;color:#374151}
+a.btn.act{background:#2563eb;color:#fff;border-color:#2563eb}
+a.btn.ghost{background:#fff}
 button.act:disabled{background:#9ca3af;cursor:default}
 button.warn{background:#dc2626}
 button.ghost{background:#fff;border:1px solid #d1d5db;color:#374151;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
@@ -71,36 +74,22 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <main>
 
 <section id="tab-status" class="on">
-  <h2>快捷入口</h2>
-  <div class="row" id="quick">
-    <a class="btn act" id="lnk-flash" href="#" target="_blank">8080 刷写台（上传 / 写槽 / 改 ACTIMAGE）</a>
-    <a class="btn ghost" href="cgi-bin/sh" target="_blank">HTTP shell 通道</a>
-    <a class="btn ghost" href="cgi-bin/net" target="_blank">网络与角色（机器可读）</a>
-    <a class="btn ghost" href="cgi-bin/api?cmd=status" target="_blank">机器状态（api）</a>
-    <a class="btn ghost" href="cmdmenu.htm" target="_blank">DOCSIS 菜单树</a>
-  </div>
-  <div class="hint">
-    8080 那一套（<code>/www2</code>）是 busybox httpd + 真·POST，能直接把固件写进槽位；
-    本页（80 端口）从 r61 起也是 busybox httpd 了，同样支持请求体。
-  </div>
-
-  <h2>网络 / 角色</h2>
-  <table id="t-net"><tr><th>读取中…</th><td></td></tr></table>
-  <div class="row">
-    <button class="ghost" onclick="loadNet()">刷新</button>
-    <a class="btn ghost" href="cgi-bin/net?auto">重新侦测（自动）</a>
-    <a class="btn ghost" href="cgi-bin/net?server">强制当服务器</a>
-    <a class="btn ghost" href="cgi-bin/net?client">强制当客户端</a>
-  </div>
-  <div class="hint">
-    <b>自动模式</b>：对端有 DHCP 服务器就取地址当客户端，没有就自己发地址当服务器；
-    每 60 秒复判一次，上游换网段/换接法会自动跟上。设备不再依赖固定的 192.168.3.200。
-  </div>
-
   <h2>系统状态</h2>
   <table id="t-status"><tr><th>读取中…</th><td></td></tr></table>
   <div class="row"><button class="ghost" onclick="loadStatus()">刷新</button></div>
   <div class="hint">数据来自 <code>/proc</code>、U-Boot 环境变量（<code>printenv</code>）与 <code>/proc/mtd</code>。</div>
+
+  <h2>网络 / 角色</h2>
+  <table id="t-net"><tr><th>读取中…</th><td></td></tr></table>
+  <div class="row"><button class="ghost" onclick="loadNet()">刷新</button></div>
+  <div class="hint">
+    只读视图。<b>改角色请到「网口（LAN）自动配置」</b>页。数据源是
+    <code>/cgi-bin/net</code>（同一份内容也是给 relay 的 runner 自动发现设备用的）。
+  </div>
+  <div class="hint">
+    机器可读：<code><a href="cgi-bin/api?cmd=status" target="_blank">/cgi-bin/api?cmd=status</a></code> ·
+    <code><a href="cgi-bin/net" target="_blank">/cgi-bin/net</a></code>
+  </div>
 </section>
 
 <section id="tab-env">
@@ -126,6 +115,13 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 
 <section id="tab-flash">
   <h2>刷写固件（UBFI）</h2>
+  <div class="row" style="margin-bottom:10px">
+    <a class="btn act" id="lnk-flash" href="#" target="_blank">打开 8080 刷写台（上传 / 写槽 / 改 ACTIMAGE）</a>
+  </div>
+  <div class="hint" style="margin:0 0 10px">
+    8080 那套（<code>/www2</code>）是 busybox httpd，支持真正的 POST 请求体，能把固件直接流式写进槽位。
+    本页（80 端口）从 r61 起也是 busybox httpd，同样支持请求体。
+  </div>
   <div id="fl-warn" class="msg info">
     <b>r61 起 80 端口换成 busybox httpd，请求体已经能交给 CGI</b>；不过整包 3 MB 的 UBFI
     在 30 MB 内存里做缓冲仍有风险，<b>推荐走 8080 刷写台</b>（那边是流式写入 mtd，
@@ -161,6 +157,9 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 
 <section id="tab-cmd">
   <h2>真机命令（相当于串口 shell）</h2>
+  <div class="hint" style="margin:0 0 8px">
+    想在新窗口里用同一个通道：<code><a href="cgi-bin/sh" target="_blank">/cgi-bin/sh</a></code>（GET 带 <code>?c=命令</code>，或表单 POST）。
+  </div>
   <div class="row" style="gap:6px">
     <button class="ghost" onclick="runSh('ps')">ps</button>
     <button class="ghost" onclick="runSh('top -b -n 1')">top（找刷屏元凶）</button>
@@ -261,12 +260,16 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <section id="tab-sys">
   <h2>网口（LAN）自动配置</h2>
   <div class="hint" style="margin:0 0 8px">
-    开机和点「重新侦测」时，设备先花几秒试探对端：<b>对端是 DHCP 服务器</b> → 本机当客户端自动取地址
-    （同时保留 <code>192.168.100.1</code> 别名，网页不会失联）；<b>对端不是</b> → 本机当服务器，
-    给电脑发 <code>192.168.100.10-50</code>。
+    开机和点「重新侦测」时按下面的顺序判角色，<b>每 60 秒复判一次</b>，上游换网段/换接法会自动跟上：<br>
+    · ARP 里有外部邻居 → <b>跟随上游</b>：学它的 /24 网段，自己 ping 挑一个空闲地址，网关取 <code>网段.1</code>；<br>
+    · 没有邻居但有 <code>/nvram/ethauto.static</code> → 用里面写死的固定上游；<br>
+    · 都没有 → 才自己当服务器（给电脑发 <code>192.168.100.10-50</code>）。<br>
+    <b>只要线上还有别的设备（ARP 有邻居），就绝不会启动 DHCP 服务器</b>，不会和上游路由器抢地址。
   </div>
   <div class="row" style="gap:6px;margin-bottom:18px">
     <button class="act" onclick="ethDo('auto')">重新侦测</button>
+    <button class="ghost" onclick="ethDo('follow')">跟随上游</button>
+    <button class="ghost" onclick="ethDo('client')">强制当客户端</button>
     <button class="ghost" onclick="ethDo('server')">强制作服务器</button>
     <button class="ghost" onclick="ethDo('static')">固定 192.168.100.1</button>
     <span id="eth-state" class="hint" style="margin:0">读取中…</span>

@@ -58,9 +58,11 @@ while read -r line; do
           for kv in "$@"; do
               case "$kv" in
                 lan=*)  lan=${kv#lan=} ;;
-                addrs=*) addrs=${kv#addrs=} ;;
               esac
           done
+          ;;
+      addrs=*)
+          addrs=${line#addrs=}
           ;;
       dhcp=*) dhcp=${line#dhcp=} ;;
       *) ;;
@@ -92,6 +94,14 @@ gw=$(route -n 2>/dev/null | while read d g m f rest; do
         case "$d" in 0.0.0.0) echo "$g"; break ;; esac
      done | head -n 1)
 echo "gw=${gw:-none}"
-DNS=$(grep -a '^nameserver' /etc/resolv.conf 2>/dev/null | while read k v; do echo -n "$v,"; done)
+# 注意：这个 shell 的 `echo -n` 会把 "-n" 原样打出来（ash 没编 ECHO 内建），
+# 所以一律用 printf 拼串。
+DNS=
+if [ -r /etc/resolv.conf ]; then
+    while read -r k v rest; do
+        [ "$k" = "nameserver" ] || continue
+        [ -n "$v" ] && DNS="$DNS$v,"
+    done < /etc/resolv.conf
+fi
 echo "dns=${DNS:-none}"
 exit 0

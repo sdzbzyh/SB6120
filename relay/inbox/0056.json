@@ -1,0 +1,16 @@
+{
+  "id": "0056",
+  "note": "r64 验证：算术进制、/cgi-bin/net 的 addrs/dns 修好、主页区块顺序（系统状态在前、网络/角色在后）、网口页按钮齐全（含跟随上游）、无 udhcpd、僵尸 0。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=status",
+      "timeout": 20
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gdXB0aW1lIjsgJEJCIGNhdCAvcHJvYy91cHRpbWUKZWNobyAiPT0gMTYjZmYgLyDnrpfmnK8iOyAkQkIgc2ggLWMgJ2VjaG8gJCgoMTYjZmYpKSAkKCgyKzMqNCkpJwplY2hvICI9PSAvY2dpLWJpbi9uZXQiOyAkQkIgd2dldCAtcSAtTyAtICJodHRwOi8vMTI3LjAuMC4xL2NnaS1iaW4vbmV0IiAyPiYxIHwgJEJCIGhlYWQgLTEyCmVjaG8gIj09IGV0aGF1dG8gc3RhdHVzIjsgJEJCIHNoIC9ldGMvaW5pdC5kL2V0aGF1dG8gc3RhdHVzIDI+JjEgfCAkQkIgaGVhZCAtNgplY2hvICI9PSDmnInmsqHmnIkgdWRoY3BkIjsgJEJCIHBzIHwgJEJCIGdyZXAgLWEgdWRoY3BkIHwgJEJCIGdyZXAgLWF2IGdyZXA7IGVjaG8gIiAgICjml6DovpPlh7o95rKh5pyJKSIKZWNobyAiPT0g5Li76aG15Yy65Z2X6aG65bqP77yI5bqU5Li6IOezu+e7n+eKtuaAgSAtPiDnvZHnu5wgLyDop5LoibLvvIkiCiRCQiB3Z2V0IC1xIC1PIC0gaHR0cDovLzEyNy4wLjAuMS8gMj4mMSB8ICRCQiBncmVwIC1hIC1uIC1lICI8aDI+57O757uf54q25oCBIiAtZSAiPGgyPue9kee7nCAvIOinkuiJsiIgLWUgIjxoMj7liLflhpnlm7rku7YiIC1lICJsbmstZmxhc2giIC1lICLnvZHlj6PvvIhMQU7vvInoh6rliqjphY3nva4iIC1lICLot5/pmo/kuIrmuLgiIHwgJEJCIGhlYWQgLTEyCmVjaG8gIj09IOe9keWPo+mhteaMiemSriI7ICRCQiB3Z2V0IC1xIC1PIC0gaHR0cDovLzEyNy4wLjAuMS8gMj4mMSB8ICRCQiBncmVwIC1hIC1vICJldGhEbygnW2Etel0qJykiIHwgJEJCIHNvcnQgLXUKZWNobyAiPT0g5YO15bC4IjsgZm9yIGQgaW4gL3Byb2MvWzAtOV0qOyBkbyBzPSQoJEJCIGNhdCAkZC9zdGF0IDI+L2Rldi9udWxsKSB8fCBjb250aW51ZTsgc2V0IC0tICRzCiAgaWYgWyAiJDMiID0gIloiIF07IHRoZW4gZWNobyAiICAgWiAkMSAkezIjKH0gcHBpZD0kNCI7IGZpOyBkb25lOyBlY2hvICIgICAo5peg6L6T5Ye6PTApIgplY2hvICI9PSDlhoXlrZgv56uv5Y+jIjsgJEJCIGhlYWQgLTMgL3Byb2MvbWVtaW5mbzsgJEJCIG5ldHN0YXQgLWx0biB8ICRCQiBncmVwIC1jIExJU1RFTgo=",
+      "timeout": 90
+    }
+  ]
+}
