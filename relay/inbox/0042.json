@@ -1,0 +1,11 @@
+{
+  "id": "0042",
+  "note": "验证僵尸根因：ppid 全是 1，怀疑 init 在 sigtimedwait 里睡着、收养来的僵尸没有 SIGCHLD 唤醒。测 kill -17 1 能否一键清空 + /proc/1 信号掩码。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKemwoKXsgbj0wOyBmb3IgZCBpbiAvcHJvYy9bMC05XSo7IGRvIHM9JCgkQkIgY2F0ICRkL3N0YXQgMj4vZGV2L251bGwpfHxjb250aW51ZTsgc2V0IC0tICRzCiAgWyAiJDMiID0gIloiIF0gJiYgeyBuPSQoKG4rMSkpOyBlY2hvICIgICBaICQxICR7MiMofSBwcGlkPSQ0IjsgfTsgZG9uZTsgZWNobyAiICAg5YWxICRuIjsgfQplY2hvICI9PSDnjrDlnKgiOyB6bAplY2hvICI9PSBraWxsIC0xNyAx77yIU0lHQ0hMRCDllKTphpIgaW5pdO+8iSI7ICRCQiBraWxsIC0xNyAxOyAkQkIgc2xlZXAgMjsgemwKZWNobyAiPT0g5YaN562JIDEwIOenkueci+S8muS4jeS8muiHquW3seWbnuadpSI7ICRCQiBzbGVlcCAxMDsgemwKZWNobyAiPT0gL3Byb2MvMSDnirbmgIEiOyAkQkIgZ3JlcCAtYSAtZSBTdGF0ZSAtZSBTaWdCbGsgLWUgU2lnSWduIC1lIFNpZ0NndCAvcHJvYy8xL3N0YXR1cwplY2hvICI9PSAvcHJvYy8xIHN0YXQiOyAkQkIgY2F0IC9wcm9jLzEvc3RhdDsgJEJCIGNhdCAvcHJvYy8xL3djaGFuOyBlY2hvCmVjaG8gIj09IOinpuWPkeS4gOasoeaWsOWDteWwuO+8iOWQjuWPsOi1t+S4quefreWRvei/m+eoi+WGjemAgOWHuu+8iSIKJEJCIHNoIC1jICdleGl0IDMnIDsgJEJCIHNsZWVwIDEKJEJCIHNoIC1jICdzaCAtYyAiZXhpdCA3IiAmICcgOyAkQkIgc2xlZXAgMjsgemwKZWNobyAiPT0gaW5pdCDnmoTnm7TlsZ7lrZDov5vnqIsiOyBmb3IgZCBpbiAvcHJvYy9bMC05XSo7IGRvIHM9JCgkQkIgY2F0ICRkL3N0YXQgMj4vZGV2L251bGwpfHxjb250aW51ZTsgc2V0IC0tICRzCiAgWyAiJDQiID0gIjEiIF0gJiYgZWNobyAiICAgJDEgJHsyIyh9ICQzIjsgZG9uZQo=",
+      "timeout": 60
+    }
+  ]
+}
