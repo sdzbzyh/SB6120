@@ -69,7 +69,14 @@ case "$1" in
         exit 0
     fi
     sync_tab
-    "$BB" crond -l 0 -c "$DIR" -f >> "$LOG" 2>&1 &
+    # r85：串口一直在刷 "crond[1000]: user:root entry:(null) / wakeup dt=60 / file root:"。
+    # 原因有两层，都在 busybox 源码里：
+    #   1) crond 的日志级别是**数字越大越安静**（crondlog: level >= log_level 才打）。
+    #      那些行是 log5()，默认级别 8 本来就不打 —— 是我 r76 写的 `-l 0` 把它们全放出来了；
+    #   2) 没给 -L 时 crond 走 `openlog(..., LOG_CONS|LOG_PID, ...)`，而这台机器**没有 syslogd**，
+    #      LOG_CONS 的语义就是"投递失败就写控制台" → 串口。`crond[1000]:` 这个前缀就是这么来的。
+    # 所以：-l 8（默认，只留 log8 的作业行）+ -L 落到文件里，不再走 syslog。
+    "$BB" crond -l 8 -L "$LOG" -c "$DIR" -f >> "$LOG" 2>&1 &
     echo $! > "$PIDF"
     sleep 1
     if running; then
