@@ -392,6 +392,13 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"bs() { echo \"$(date +%s) $1\" >> /var/log/boot-stamp 2>/dev/null;"
          b" echo \"[rcS] $1\" > /dev/console 2>/dev/null; }\n"
          b"bs block-enter\n"
+         # r85: 时区必须在**任何服务起来之前** export —— 0084 真机证明：原来放在 crond 之后
+         # （rcS 227 行），而 websrv 在 183 行就起了，于是 httpd 与它派生的所有 CGI 都没有 TZ，
+         # `date` 一律 UTC（体检里那行是我用 TZ= 显式算的才显示 +8，骗过了自己）。
+         b"TZ=`cat /nvram/timezone 2>/dev/null`\n"
+         b"[ -n \"$TZ\" ] || TZ=`cat /etc/TZ 2>/dev/null`\n"
+         b"[ -n \"$TZ\" ] && export TZ\n"
+         b"bs tz=$TZ\n"
          # TI logger 以 --output=/var/log/messages 启动；这个文件原来根本不存在，
          # 于是它退化成往自己 open 的 /dev/console（fd 4）狂写 —— 真机 fd 扫描抓到了
          # /proc/207/fd/4 -> /dev/console，207 就是 logger。先把这个文件建出来。
@@ -483,9 +490,7 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          # r81: 时区。POSIX TZ 串放 /nvram/timezone（tzauto 维护），这里先 export 出去，
          # 后面起的 httpd / DSDK / ssh 全继承；tzauto 后台再探一次（开机时 WAN 往往还没起来，
          # 探不到就保持现状，下次开机或网页点「重新自动检测」再来）。
-         b"TZ=`cat /nvram/timezone 2>/dev/null`\n"
-         b"[ -n \"$TZ\" ] || TZ=`cat /etc/TZ 2>/dev/null`\n"
-         b"[ -n \"$TZ\" ] && export TZ\n"
+
          b"if [ -x /usr/sbin/tzauto ]; then\n"
          b"    ( /usr/sbin/tzauto -q >/dev/null 2>&1 & )\n"
          b"fi\n"

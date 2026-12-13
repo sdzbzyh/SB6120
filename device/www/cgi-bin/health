@@ -1,4 +1,11 @@
 #!/bin/sh
+# r85: 万一进程没继承到 TZ（例如 httpd 比我 export 得还早），CGI 自己兜一下
+if [ -z "$TZ" ]; then
+    TZ=$(/bin/busybox-musl cat /nvram/timezone 2>/dev/null)
+    [ -n "$TZ" ] || TZ=$(/bin/busybox-musl cat /etc/TZ 2>/dev/null)
+    [ -n "$TZ" ] && export TZ
+fi
+
 # /cgi-bin/health -- 一键体检。输出一行一项：  名称|状态|说明
 #   状态 = ok / warn / bad
 #
