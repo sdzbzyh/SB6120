@@ -9,8 +9,8 @@
 # (and the CM's WAN side is not routed to this UI anyway).  Delete this file
 # from the image to remove the feature.
 #
-# Everything here is written for the *device* busybox: no arithmetic ($(( ))
-# is a fatal syntax error in this build), no timeout, no sed/awk/printf/expr.
+# Written for the device busybox. r60 起 ash 已有算术（$(( ))），但本脚本仍只用
+# 内建命令 + cut/echo/cat，保持和旧版本兼容（PS: 不要用 timeout / printf 之外的花招）。
 # Only ash builtins + cut/echo/cat are used.
 echo "Content-Type: text/plain; charset=utf-8"
 echo

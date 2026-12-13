@@ -14,6 +14,14 @@
 #    "(no ...)" even though the file existed.
 #  * the console's default document is index.htm (that is what /mot/web ships),
 #    so /www carries both index.htm and index.html.
+# ---- r61：80 端口改用 **busybox httpd**（我们的 /www 本来就是为它写的）---------
+# /www 下的页面和 cgi-bin/* 全是本仓库的 device/www（脚本一律按 busybox httpd 的
+# 环境变量写：QUERY_STRING / CONTENT_LENGTH / REQUEST_METHOD / REMOTE_ADDR）。
+# 原厂 ti_webserver 有个硬伤：**POST 的请求体不给 CGI**（真机实测 CONTENT_LENGTH 有值、
+# stdin 里没有字节），所以它那边的「上传固件」之类的按钮天生是死的；busybox httpd
+# 会把 body 原样喂给 CGI 的 stdin。
+# 回退开关：`touch /nvram/websrv-factory` 下次开机退回原厂那份（万一新版起不来）。
+BB=/bin/busybox-musl
 LOG=/var/log/websrv.log
 PID=/var/run/webconsole.pid
 
@@ -25,8 +33,18 @@ find_servers() {
     done
 }
 
+find_bb80() {
+    for d in /proc/[0-9]*; do
+        grep -qa "httpd -f -p 0.0.0.0:80 " "$d/cmdline" 2>/dev/null && echo "${d#/proc/}"
+    done
+}
+
 kill_servers() {
     for p in $(find_servers); do
+        [ "$p" = "$$" ] && continue
+        kill "$p" 2>/dev/null
+    done
+    for p in $(find_bb80); do
         [ "$p" = "$$" ] && continue
         kill "$p" 2>/dev/null
     done
@@ -38,6 +56,7 @@ alive() {
     fi
     for d in /proc/[0-9]*; do
         grep -qa ti_webserver "$d/cmdline" 2>/dev/null && return 0
+        grep -qa "httpd -f -p 0.0.0.0:80 " "$d/cmdline" 2>/dev/null && return 0
     done
     return 1
 }
@@ -52,9 +71,21 @@ listening() {
     return 1
 }
 
+use_bb() {
+    [ -x "$BB" ] || return 1
+    [ -f /nvram/websrv-factory ] && return 1
+    return 0
+}
+
 start_server() {
-    /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /www -c cgi-bin \
-        >> "$LOG" 2>&1 &
+    if use_bb; then
+        "$BB" httpd -f -p 0.0.0.0:80 -h /www -r "SB6120 console" >> "$LOG" 2>&1 &
+        BBWEB=1
+    else
+        /usr/sbin/ti_webserver -plugin libhttp_plugin.so -d /www -c cgi-bin \
+            >> "$LOG" 2>&1 &
+        BBWEB=0
+    fi
     echo $! > "$PID"
     sleep 2
     {
@@ -93,6 +124,7 @@ case "$1" in
   status)
     if alive; then echo "alive"; else echo "dead"; fi
     if listening; then echo "listening :80"; else echo "not listening :80"; fi
+    if use_bb; then echo "impl: busybox httpd"; else echo "impl: factory ti_webserver"; fi
     for p in $(find_servers); do echo "pid $p"; done
     ;;
   *)
