@@ -20,6 +20,12 @@ S=/usr/sbin/setenv
 BAKDIR=/var/tmp
 
 die() { echo "ubootenv: $*" >&2; exit 1; }
+
+# 这些变量**不许删**。教训（2026-12-13，真机 panic）：
+#   UBFI 槽里那份启动脚本（analysis/bootscript.txt）用 `eval` 做整数运算，结果放在
+#   evalval；用 envpartsize / ubootpartsize 算分区偏移和 nvram 位置。删掉它们之后
+#   mtdparts 拼出来是空的，内核直接 "VFS: Cannot open root device mtdblock6"。
+PROTECTED=" evalval envpartsize ubootpartsize ACTIMAGE UBFIADDR1 UBFIADDR2 LOADADDR bootcmd bootargs ethaddr ipaddr serverip gatewayip netmask baudrate "
 need_root() { [ "$(id -u)" = 0 ] || die "需要 root"; }
 
 bak() {
@@ -53,6 +59,9 @@ del)
     echo "备份: $(bak)"
     rc=0
     for k in "$@"; do
+        case "$PROTECTED" in
+          *" $k "*) echo "  拒绝: $k 是启动必需变量（删了会 VFS panic）"; continue ;;
+        esac
         "$P" | grep -q "^$k=" || { echo "  没有 $k"; continue; }
         "$S" "$k"
         if "$P" | grep -q "^$k="; then

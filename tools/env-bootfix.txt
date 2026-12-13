@@ -1,0 +1,9 @@
+echo;
+echo *** SB6120 env bootfix: 恢复被误删的三个变量（UBFI 启动脚本的算术要用） ***;
+setenv ubootpartsize 0x20000;
+setenv envpartsize 0x10000;
+setenv evalval 0x3f0f18;
+saveenv;
+echo *** 现在核对 ***;
+printenv ubootpartsize envpartsize evalval bootargs LOADADDR ACTIMAGE;
+echo *** bootfix done ***;
