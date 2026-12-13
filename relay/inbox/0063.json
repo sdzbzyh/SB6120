@@ -1,0 +1,36 @@
+{
+  "id": "0063",
+  "note": "刷 r69 之后的第一次验收：分区表(8 个)、env 三个变量、连通性(网关/223.5.5.5/DNS)、r64 网页(/www/index.html md5 221adb32…)与 cgi net 的 mac=/last=、日志；最后一步才跑 ethauto autonet（可能改地址，坏了有 /nvram 的 sb-net.sh 兜底）。",
+  "steps": [
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gbXRkID09IjsgJEJCIGNhdCAvcHJvYy9tdGQKZWNobyAiPT0gY21kbGluZSA9PSI7ICRCQiBjYXQgL3Byb2MvY21kbGluZQplY2hvICI9PSBlbnYgPT0iOyBmb3IgayBpbiBBQ1RJTUFHRSB1Ym9vdHBhcnRzaXplIGVudnBhcnRzaXplIGV2YWx2YWwgYm9vdGRlbGF5OyBkbyBwcmludGYgJyVzPScgIiRrIjsgL3Vzci9zYmluL3Vib290ZW52IGdldCAiJGsiIDI+L2Rldi9udWxsOyBkb25lCmVjaG8gIj09IOeJiOacrCA9PSI7ICRCQiBjYXQgL2V0Yy92ZXJzaW9uIDI+L2Rldi9udWxsOyAkQkIgaGVhZCAtMSAvcHJvYy92ZXJzaW9uCmVjaG8gIj09IGxhbjAgPT0iOyAkQkIgaWZjb25maWcgbGFuMCB8ICRCQiBoZWFkIC00Cg==",
+      "timeout": 90,
+      "note": "系统 / 分区 / env / 版本"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKR1c9JCgkQkIgY2F0IC92YXIvdG1wL2V0aGF1dG8uZ3cgMj4vZGV2L251bGwpCmVjaG8gImd3PVskR1ddIgppZiBbIC1uICIkR1ciIF07IHRoZW4gZWNobyAiLS0gcGluZyBndyAtLSI7ICRCQiBwaW5nIC1jIDIgLVcgMyAiJEdXIiAyPiYxIHwgJEJCIHRhaWwgLTI7IGZpCmVjaG8gIi0tIHBpbmcgMjIzLjUuNS41IC0tIjsgJEJCIHBpbmcgLWMgMiAtVyAzIDIyMy41LjUuNSAyPiYxIHwgJEJCIHRhaWwgLTIKZWNobyAiLS0gcmVzb2x2IC0tIjsgJEJCIGNhdCAvZXRjL3Jlc29sdi5jb25mIDI+L2Rldi9udWxsOyBbIC1yIC92YXIvdG1wL3Jlc29sdi5jb25mIF0gJiYgJEJCIGNhdCAvdmFyL3RtcC9yZXNvbHYuY29uZgplY2hvICItLSBuc2xvb2t1cCAtLSI7ICRCQiBuc2xvb2t1cCB3d3cuYmFpZHUuY29tIDI+JjEgfCAkQkIgaGVhZCAtNgo=",
+      "timeout": 90,
+      "note": "连通性：网关 / 223.5.5.5 / DNS"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gL3d3dyA9PSI7ICRCQiBtZDVzdW0gL3d3dy9pbmRleC5odG1sIDI+L2Rldi9udWxsCmVjaG8gIj09IC93d3cyID09IjsgJEJCIGxzIC1sIC93d3cyL2luZGV4Lmh0bWwgMj4vZGV2L251bGwKZWNobyAiPT0g56uv5Y+jID09IjsgJEJCIG5ldHN0YXQgLWx0biAyPi9kZXYvbnVsbCB8ICRCQiBoZWFkIC0xMAplY2hvICI9PSBjZ2kgbmV077yI55u05o6l6LeR77yJPT0iOyAkQkIgc2ggL3d3dy9jZ2ktYmluL25ldCAyPiYxIHwgJEJCIGhlYWQgLTIwCmVjaG8gIj09IGNnaSBuZXTvvIjotbAgaHR0cGTvvIk9PSI7IHByaW50ZiAnR0VUIC9jZ2ktYmluL25ldCBIVFRQLzEuMFxyXG5cclxuJyB8ICRCQiBuYyAtdyAzIDEyNy4wLjAuMSA4MCAyPi9kZXYvbnVsbCB8ICRCQiB0YWlsIC0xMgo=",
+      "timeout": 90,
+      "note": "网页界面 + cgi net"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZXRoYXV0by5sb2cgPT0iOyAkQkIgdGFpbCAtMjAgL3Zhci90bXAvZXRoYXV0by5sb2cgMj4vZGV2L251bGwKZWNobyAiPT0gZXRobW9kZSA9PSI7ICRCQiBjYXQgL3Zhci90bXAvZXRobW9kZSAyPi9kZXYvbnVsbAplY2hvICI9PSBldGhhdXRvLmxhc3QgPT0iOyAkQkIgY2F0IC9udnJhbS9ldGhhdXRvLmxhc3QgMj4vZGV2L251bGw7IGVjaG8KZWNobyAiPT0gc2ItbmV0LmxvZyA9PSI7ICRCQiB0YWlsIC04IC92YXIvdG1wL3NiLW5ldC5sb2cgMj4vZGV2L251bGwKZWNobyAiPT0g6L+b56iLID09IjsgJEJCIHBzIHwgJEJCIGdyZXAgLUUgImV0aGF1dG98dWRoY3BjfHVkaGNwZHxodHRwZHxkcm9wYmVhcnx0ZWxuZXRkfHNiLW5ldCIgfCAkQkIgZ3JlcCAtdiBncmVwCg==",
+      "timeout": 90,
+      "note": "日志与进程"
+    },
+    {
+      "via": "http",
+      "cmd": "cmd=sh&b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gc3RhdHVz77yI6LeR5LmL5YmN77yJPT0iOyAvZXRjL2luaXQuZC9ldGhhdXRvIHN0YXR1cyAyPiYxCmVjaG8gIj09IGF1dG9uZXQgPT0iOyAvZXRjL2luaXQuZC9ldGhhdXRvIGF1dG9uZXQgMj4mMSB8ICRCQiB0YWlsIC02CiRCQiBzbGVlcCAzCmVjaG8gIj09IOS5i+WQjiA9PSI7ICRCQiBpZmNvbmZpZyBsYW4wIHwgJEJCIGhlYWQgLTYKZWNobyAiPT0g572R5YWzID09IjsgJEJCIGNhdCAvdmFyL3RtcC9ldGhhdXRvLmd3IDI+L2Rldi9udWxsOyBlY2hvCmVjaG8gIj09IEROUyA9PSI7ICRCQiBjYXQgL3Zhci90bXAvcmVzb2x2LmNvbmYgMj4vZGV2L251bGwKZWNobyAiPT0gaW50ZXJuZXQgPT0iOyAkQkIgcGluZyAtYyAyIC1XIDMgMjIzLjUuNS41IDI+JjEgfCAkQkIgdGFpbCAtMgo=",
+      "timeout": 180,
+      "note": "autonet（最后一步，可能改变地址）"
+    }
+  ]
+}
