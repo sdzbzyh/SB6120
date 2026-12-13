@@ -134,6 +134,8 @@ cp device/etc/init.d/ntp        "$RFS/etc/init.d/ntp"
 cp device/etc/httpd-www2.conf   "$RFS/etc/httpd-www2.conf"
 cp device/usr/sbin/usbgadget    "$RFS/usr/sbin/usbgadget"
 cp device/usr/sbin/bbcheck      "$RFS/usr/sbin/bbcheck"
+# r65: U-Boot 环境区的唯一入口（封装原厂 printenv/setenv，每次改动先备份）
+cp device/usr/sbin/ubootenv     "$RFS/usr/sbin/ubootenv"
 # ---- r29: 现代 userland -------------------------------------------------
 # /bin/busybox-musl 是我们自己编的 busybox 1.37（musl、静态；r29 时 99 个 applet，
 # r35 起 131 个 —— 补上了 ash/init/cp/chmod/date/mount/ifconfig… 这套基础设施）。

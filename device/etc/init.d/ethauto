@@ -50,6 +50,13 @@ CONF=/var/run/ethauto.udhcpd.conf
 LEASES=/var/tmp/udhcpd.leases
 LOG=/var/tmp/ethauto.log
 SETUP=/var/tmp/udhcpc.script
+PROBE=/var/tmp/udhcpc.probe
+# r65：客户端优先用自编 busybox（有 -t/-T/verbose），没有就退回原厂 0.9.7。
+# 两者共同的选项只有 -i -s -p -f -q，所以调用处只用这些。
+DHCPC=/sbin/udhcpc
+if [ -x /bin/busybox-musl ] && /bin/busybox-musl udhcpc --help >/dev/null 2>&1; then
+    DHCPC="/bin/busybox-musl udhcpc"
+fi
 PDIR=/var/run
 
 POOL_START=192.168.100.10
@@ -224,6 +231,24 @@ EOF
     chmod 755 "$SETUP"
 }
 
+# r65：探测用的回调 —— 只把"拿到了什么"写下来，**绝不 ifconfig**。
+# 以前的 do_client 直接复用 $SETUP，一旦探到租约就把 lan0 的地址改了；
+# 现在探测副作用，确认有服务器之后才由 do_client_daemon 正式接管。
+write_probe() {
+    cat > "$PROBE" <<'EOF'
+#!/bin/sh
+# udhcpc 探测回调（由 /etc/init.d/ethauto 生成，只记录）
+case "$1" in
+  bound|renew)
+      echo "mode=probe ip=$ip mask=$subnet gw=$router if=$interface" >> /var/tmp/ethauto.log
+      echo "ip=$ip gw=$router if=$interface" > /var/tmp/ethprobe
+      ;;
+esac
+exit 0
+EOF
+    chmod 755 "$PROBE"
+}
+
 apply_ip() {
     /sbin/ifconfig "$LAN" "$MYIP" netmask "$NETMASK" up 2>/dev/null
     return 0
@@ -232,26 +257,37 @@ apply_ip() {
 do_client() {
     stop_dhcp
     wait_link
-    write_setup
-    rm -f "$STATE"
-    log "probe: udhcpc on $LAN"
-    # -n: 没有立即租约就失败退出（这就是"对端不是服务器"的判据）
-    # -q: 拿到租约就退出，方便同步判断
-    # 注意：这台 udhcpc 0.9.7 的选项里**没有 -t/-T**（strings 里只有 -b -c -H -f -i
-    # -n -p -q -r -s -v -x），加 -t 会让它打 usage 直接退出 -> 永远判成"没有服务器"。
-    # 所以探测仍然要等满约 14 秒，这个代价换的是判断正确。
-    /sbin/udhcpc -n -q -f -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
-    if [ -f "$STATE" ]; then
-        case "$(cat "$STATE")" in
-          mode=client*) return 0 ;;
-        esac
-    fi
+    write_probe
+    rm -f /var/tmp/ethprobe "$STATE"
+    log "probe: $DHCPC on $LAN（最多 20 秒，不带 -n）"
+    # r65：这一行是 r36 以来最大的一个坑。
+    # 0.9.7 的 -n 是 "Exit with failure if lease cannot be *immediately*
+    # negotiated" —— 它只发一个 DISCOVER 就放弃。0055 实测：10 秒里 lan0 的
+    # TX 只涨 1 个包，然后静默退出（日志空白），于是 auto 永远判成
+    # "对端不是 DHCP 服务器"，一路退化成 staticup。
+    # 现在不带 -n，让它照常重试；超时由下面这个固定列表循环兜住
+    # （这台 sh 没有算术展开，所以用列表而不是 $(( ))）。
+    $DHCPC -f -q -i "$LAN" -s "$PROBE" -p "$PDIR/ethauto.udhcpc.probe" >> "$LOG" 2>&1 &
+    pid=$!
+    for w in 3 3 3 3 3 3 2; do
+        sleep $w
+        if [ -f /var/tmp/ethprobe ]; then
+            kill $pid 2>/dev/null
+            log "probe: 收到租约 $(cat /var/tmp/ethprobe)"
+            return 0
+        fi
+        kill -0 $pid 2>/dev/null || break
+    done
+    kill $pid 2>/dev/null
+    log "probe: 20 秒内没有租约"
     return 1
 }
 
 do_client_daemon() {
     clear_others
-    /sbin/udhcpc -n -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+    # r65：不带 -n（否则一次没拿到就永远退出）、不带 -q（要长期续租）、
+    # 不带 -f（让它自己 daemon 化）。
+    $DHCPC -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
     return 0
 }
 
@@ -529,7 +565,7 @@ watch_loop() {
                       case "$MODE" in
                         client)
                             stop_dhcp; clear_others; write_setup
-                            /sbin/udhcpc -n -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
+                            $DHCPC -i "$LAN" -s "$SETUP" -p "$PDIR/ethauto.udhcpc" >> "$LOG" 2>&1
                             ;;
                         server) do_server ;;
                         *)      do_static ;;

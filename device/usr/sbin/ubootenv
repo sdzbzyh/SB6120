@@ -71,14 +71,28 @@ restore)
     [ -f "${2:-}" ] || die "用法: ubootenv restore FILE（先 ubootenv bak 出来）"
     echo "当前环境先备份: $(bak)"
     bad=0
-    while IFS= read -r line; do
-        case "$line" in ''|'#'*|*=*) ;; *) continue ;; esac
-        [ "${line#*=}" = "$line" ] && continue
-    k=${line%%=*}
-        v=${line#*=}
-        case "$k" in *[!A-Za-z0-9_]*) echo "  跳过怪名字: $k"; continue ;; esac
-        "$S" "$k" "$v" || { echo "  写失败: $k"; bad=1; }
+    PK=""; PV=""
+    flush() {
+        [ -n "$PK" ] || return 0
+        case "$PK" in
+          *[!A-Za-z0-9_]*) echo "  跳过怪名字: $PK" ;;
+          *) "$S" "$PK" "$PV" || { echo "  写失败: $PK"; bad=1; } ;;
+        esac
+        PK=""; PV=""
+    }
+    # 这台机器的 ver 值里带一个换行（第二行是 PSPU-Boot 1.0.0.4m1），
+    # 所以不带 = 的行是续行，要拼回上一个值，否则会多出一个假变量。
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+          ''|'#'*) continue ;;
+        esac
+        case "$line" in
+          *=*) flush; PK=${line%%=*}; PV=${line#*=} ;;
+          *)   PV="$PV
+$line" ;;
+        esac
     done < "$2"
+    flush
     echo "还原完成（$2）"
     exit $bad
     ;;

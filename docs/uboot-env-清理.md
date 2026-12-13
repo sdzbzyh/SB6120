@@ -5,7 +5,7 @@
 
 ## 0. 一句话
 
-环境区 64 KB，原厂用了 **3077 B（4.7%）**，我们加了 `bootcmd_normal`/`FORCE_RECOVERY` 之后约 **4350 B（6.6%）**——
+环境区 64 KB，原厂用了 **3077 B（4.7%）**，我们加了 `bootcmd_normal`/`FORCE_RECOVERY` 之后实测 **4348 B（6.6%，36 条）**——
 **不是空间问题**。真正的冗余是三种性质不同的东西：
 
 1. **危险的老命令**：`update_uimage`、`update_sqfs` 是原厂「裸 uImage + sqfs 分区」时代的产物，
