@@ -1,0 +1,36 @@
+{
+    "id":  "0038",
+    "note":  "runner.ps1 改成单行+CRLF 之后的第一批 telnet 探针（盒内 nc 已证明设备侧正常，所以这里测的是客户端）",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T10:30:16",
+    "steps":  [
+                  {
+                      "via":  "telnet",
+                      "cmd":  "echo MARK-RUNNER",
+                      "rc":  0,
+                      "sec":  0.8,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "cat /proc/uptime",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)"
+                  },
+                  {
+                      "via":  "telnet",
+                      "cmd":  "ls -l /dev/tty \u0026\u0026 echo DEV-OK",
+                      "rc":  0,
+                      "sec":  0.6,
+                      "out":  "????!????\n\nBusyBox v1.37.0.git (2026-12-12 15:00:17 UTC) built-in shell (ash)"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=status",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "version=1.0.6.14\nepoch=1797129016\nkernel=Linux version 2.6.18_pro500 (harshi1@zin23sbv6xbld01) (gcc version 4.2.0 TI-Puma\nuptime=775 ç§\nmem=30104 kB æ» / 1628 kB ç©ºé²\nip=192.168.100.1\nactimage=1\nlink=up\nlink_drv=UP    Phy 1, Speed = 1000, Duplex = Full\nmtd=7 ä¸ªååº\n"
+                  }
+              ]
+}
