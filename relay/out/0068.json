@@ -1,0 +1,22 @@
+{
+    "id":  "0068",
+    "note":  "补 0067 的第 3 步：bbcheck 只看到 tail，FAIL 明细在 /var/tmp/bbcheck.fails 与 /var/log/bbcheck.log；顺带看内存（MemFree 才 1.4 MB）到底被谁占了。",
+    "host":  "192.168.3.200",
+    "at":  "2026-12-13T16:54:16",
+    "steps":  [
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZmFpbHMg5piO57uGID09IjsgJEJCIGNhdCAvdmFyL3RtcC9iYmNoZWNrLmZhaWxzIDI+L2Rldi9udWxsCmVjaG8gIj09IOaXpeW/l+mHjOeahCBGQUlMIOihjCA9PSI7ICRCQiBncmVwICJGQUlMIiAvdmFyL2xvZy9iYmNoZWNrLmxvZyAyPi9kZXYvbnVsbCB8ICRCQiB0YWlsIC02CmVjaG8gIj09IOWwj+e7k+ihjCA9PSI7ICRCQiBncmVwICJQQVNTPSIgL3Zhci9sb2cvYmJjaGVjay5sb2cgMj4vZGV2L251bGwgfCAkQkIgdGFpbCAtMgo=",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "== fails 明细 ==\n== 日志里的 FAIL 行 ==\nRESULT PASS=33 FAIL=1 SKIP=8\n== 小结行 ==\nRESULT PASS=33 FAIL=1 SKIP=8\n__RC=0\n"
+                  },
+                  {
+                      "via":  "http",
+                      "cmd":  "cmd=sh\u0026b64=QkI9L2Jpbi9idXN5Ym94LW11c2wKZWNobyAiPT0gZnJlZSA9PSI7ICRCQiBmcmVlCmVjaG8gIj09IOWJjSAxMCDkuKrljaDlhoXlrZjnmoTov5vnqIvvvIhWU1ogS0LvvIk9PSIKJEJCIHBzIHwgJEJCIGdyZXAgLXYgIlBJRCIgfCAkQkIgc29ydCAtazMgLW4gfCAkQkIgdGFpbCAtMTAKZWNobyAiPT0gc2xhYiAvIOe8k+WtmCA9PSI7ICRCQiBncmVwIC1FICJeKE1lbVRvdGFsfE1lbUZyZWV8QnVmZmVyc3xDYWNoZWR8U3dhcFRvdGFsKSIgL3Byb2MvbWVtaW5mbwo=",
+                      "rc":  0,
+                      "sec":  0.1,
+                      "out":  "== free ==\n              total        used        free      shared  buff/cache   available\nMem:          30104       20300        1576           0        8228           0\n-/+ buffers/cache:        20300        9804\nSwap:             0           0           0\n== 前 10 个占内存的进程（VSZ KB）==\n 5117 root       904 S    sleep 30\n 5124 root       904 S    sleep 30\n 5143 root       904 S    sleep 60\n 5159 root       904 S    sleep 5\n 5165 root       904 S    sleep 10\n 5167 root         0 Z    [api]\n 5185 root       944 S    /bin/busybox-musl httpd -f -p 0.0.0.0:8080 -h /www2\n 5186 root       932 S    {api} /bin/sh api\n 5192 root       924 R    /bin/sh /var/tmp/cgi.5186\n 5196 root       924 R    /bin/busybox-musl ps\n== slab / 缓存 ==\nMemTotal:        30104 kB\nMemFree:          1564 kB\nBuffers:          1272 kB\nCached:           6956 kB\nSwapTotal:           0 kB\n__RC=0\n"
+                  }
+              ]
+}
