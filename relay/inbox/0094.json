@@ -1,0 +1,20 @@
+{
+  "id": "0094",
+  "note": "full 的对照测量（r92-full 刷进槽 1 之后跑）。目的：用与 0092/0093 完全相同的口径，量出 full 的 ①私有页合计 ②MemFree 稳态 ③factd / upstream_manager 到底几个。这样就能把'lite 到底省不省'这条用同口径数据钉死；顺便看 factd 在 full 上到底跑不跑（若不跑，说明它缺席跟我们改的东西无关）。",
+  "steps": [
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\necho \"== A. 身份 ==\"\necho \"  VERSION: $($BB sed -n '2p' /etc/versions 2>/dev/null)\"\necho \"  ACTIMAGE: $(/usr/sbin/ubootenv get ACTIMAGE 2>/dev/null)\"\necho \"  标记文件: $([ -f /etc/sb6120-lite ] && echo 有 || echo 无=full)\"\necho \"  uptime: $($BB cut -d' ' -f1 /proc/uptime 2>/dev/null)\"\necho\necho \"== B. 数进程（一律用完整路径，别用 stat 里那个 15 字符的短名）==\"\nfor p in /usr/sbin/factd /usr/sbin/upstream_manager /usr/sbin/downstream_manager /usr/sbin/docsis_mac_manager /usr/sbin/dispatcher /usr/sbin/docsis_mac_driver /usr/sbin/eventmgr_cm /usr/sbin/snmp_agent_cm /usr/sbin/qos_dsx_sm /usr/sbin/bpi_auth /usr/sbin/bpi_tek /usr/sbin/bpi_sa_map /usr/sbin/fdcs /usr/sbin/fcsd; do\n    echo \"  $(basename $p) = $($BB ps 2>/dev/null | $BB grep \"$p\" | $BB grep -vc grep)\"\ndone\necho\necho \"== C. 私有页排行（名字从 cmdline 取，完整路径）==\"\nfor d in /proc/[0-9]*; do\n    c=$($BB tr '\\0' ' ' < \"$d/cmdline\" 2>/dev/null | $BB cut -d' ' -f1)\n    [ -n \"$c\" ] || continue\n    pr=$($BB awk '/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}' \"$d/smaps\" 2>/dev/null)\n    [ -n \"$pr\" ] && [ \"$pr\" != \"0\" ] && echo \"$pr $c\"\ndone | $BB sort -rn | $BB head -14\necho\necho \"== D. 私有页合计 ==\"\ntot=0\nfor d in /proc/[0-9]*; do\n    pr=$($BB awk '/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}' \"$d/smaps\" 2>/dev/null)\n    [ -n \"$pr\" ] && tot=$((tot+pr))\ndone\necho \"  合计 $tot KB\"\necho\necho \"== E. 内存 ==\"\n$BB head -6 /proc/meminfo\n$BB free 2>/dev/null | $BB head -3\n",
+      "timeout": 150,
+      "note": "A 身份 / B 数进程 / C 私有页排行 / D 合计 / E 内存"
+    },
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\n$BB sleep 40\necho \"== F. 静置 40 秒后的内存（同一台机器等一会儿再看，看波动有多大）==\"\n$BB head -6 /proc/meminfo\necho\necho \"== G. 网络 / 网页 ==\"\n$BB ifconfig lan0 2>/dev/null | $BB grep -E \"inet addr|packets\"\necho \"  首页字节: $($BB wget -qO- http://127.0.0.1/ 2>/dev/null | $BB wc -c)\"\necho \"  --- health 的版本/内存两行 ---\"\n$BB wget -qO- http://127.0.0.1/cgi-bin/health 2>/dev/null | $BB grep -E \"^版本|^内存\"\n",
+      "timeout": 120,
+      "note": "F 静置后内存 / G 网络与网页"
+    }
+  ]
+}
