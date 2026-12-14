@@ -1,0 +1,20 @@
+{
+  "id": "0093",
+  "note": "0092 之后的三件事：① r89 里 factd 没起来（其余 12 个守护都在），怀疑 MACMANAGER 因为 QoS 被关而卡在 READY 之前，导致 pcd 不再往后走；② 上一单的私有页排行是空的——2.6.18 没有 /proc/*/comm，name 要从 stat 取；③ 顺手看 /var/log/messages 里 MACMANAGER/ESAFE 的动静。第二段是唯一一次改状态的操作：手动拉起 qos_dsx_sm，看 factd 会不会因此出现（重启即恢复，不写 flash）。",
+  "steps": [
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\necho \"== A. 全部进程（原样，别筛）==\"\n$BB ps 2>/dev/null\necho\necho \"== B. 几个可疑项（用 stat 里的进程名，避开 2.6.18 没有 /proc/*/comm 这个坑）==\"\nfor n in factd upstream_manager downstream_manager gim gptimer; do\n    k=0\n    for d in /proc/[0-9]*; do\n        c=$($BB cut -d' ' -f2 \"$d/stat\" 2>/dev/null | $BB tr -d '()')\n        echo \"$c\" | $BB grep -q \"^$n\\$\" && k=$((k+1))\n    done\n    echo \"  $n = $k\"\ndone\necho\necho \"== C. /var/log/messages 最后 25 行（看 MACMANAGER/ESAFE/factd 有没有动静）==\"\n$BB tail -25 /var/log/messages 2>/dev/null\necho\necho \"== D. 内存真账（私有页排行，2.6.18 得从 stat 取名字）==\"\nfor d in /proc/[0-9]*; do\n    c=$($BB cut -d' ' -f2 \"$d/stat\" 2>/dev/null | $BB tr -d '()')\n    pr=$($BB awk '/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}' \"$d/smaps\" 2>/dev/null)\n    [ -n \"$pr\" ] && [ \"$pr\" != \"0\" ] && echo \"$pr $c\"\ndone | $BB sort -rn | $BB head -12\necho \"  --- meminfo 前 10 行 ---\"\n$BB head -10 /proc/meminfo\n",
+      "timeout": 120,
+      "note": "A 全进程 / B 点名 / C messages / D 私有页排行"
+    },
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\necho \"== E. 手动把 qos_dsx_sm 拉起来（唯一一次改状态的操作，重启即恢复）==\"\n$BB ls -l /usr/sbin/qos_dsx_sm 2>/dev/null\n$BB nohup /usr/sbin/qos_dsx_sm >/var/log/qos-manual.log 2>&1 &\necho \"  已启动，等 25 秒看 pcd 会不会因此往前走\"\n$BB sleep 25\necho\necho \"== F. 现在 factd 起来了吗（若起来=MACMANAGER 就是在等 QoS）==\"\nfor n in factd qos_dsx_sm docsis_mac_manager; do\n    k=0\n    for d in /proc/[0-9]*; do\n        c=$($BB cut -d' ' -f2 \"$d/stat\" 2>/dev/null | $BB tr -d '()')\n        echo \"$c\" | $BB grep -q \"^$n\\$\" && k=$((k+1))\n    done\n    echo \"  $n = $k\"\ndone\necho\necho \"== G. 内存变化（拉起 qos 前后对比 MemFree）==\"\n$BB head -4 /proc/meminfo\necho \"  --- qos 自己的日志 ---\"\n$BB tail -5 /var/log/qos-manual.log 2>/dev/null\necho \"  --- 错误日志有没有新行 ---\"\n$BB ls -l /nvram/pcd_error_log.txt 2>/dev/null\necho\necho \"== H. 网页还正常吗 ==\"\necho \"  首页字节: $($BB wget -qO- http://127.0.0.1/ 2>/dev/null | $BB wc -c)\"\n$BB ifconfig lan0 2>/dev/null | $BB grep packets\n",
+      "timeout": 120,
+      "note": "E 手动起 qos_dsx_sm / F 看 factd / G 内存与日志 / H 网页"
+    }
+  ]
+}
