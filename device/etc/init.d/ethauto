@@ -593,6 +593,7 @@ do_follow() {
     announce "$G"
     : > /var/tmp/net.owned 2>/dev/null      # 告诉 /nvram/0/sb-net.sh：别再插手
     : > /var/tmp/net.had_upstream 2>/dev/null   # 记住"见过上游"，以后不再自动当服务器
+    rm -f /var/tmp/ethauto.reprobe 2>/dev/null       # r93：已经跟随上游，补探标记作废
     set_state "mode=follow ip=$MY mask=255.255.255.0 gw=$GWS if=$LAN peer=$P alias=$MYIP"
     con "follow: 上游 $P，$LAN=$MY 网关 $GWS，别名 192.168.100.1"
     log "follow: peer=$P base=$B our=$MY gw=$GWS（不发 DHCP）"
@@ -640,6 +641,26 @@ recheck_role() {
                   log "recheck: 静态上游 $SU_IP 与邻居网段 $B 不符 -> 改为跟随上游"
                   MODE=follow
                   do_follow
+              elif [ -f /var/tmp/ethauto.reprobe ]; then
+                  # r93：开机补探。网段对得上也跟一次 —— 这样网关是 ping 出来的
+                  # （net_ok 验过），而不是照抄 /nvram/ethauto.static；换网段时
+                  # recheck_role 以后每分钟都能自己纠。
+                  # 标记只在 do_follow 成功时才会被删：万一这次探不通，下一分钟再试。
+                  log "recheck: 开机补探（邻居 $P 已应答）-> 改为跟随上游"
+                  MODE=follow
+                  if do_follow && net_ok; then
+                      con "reprobe: 邻居 $P 已应答，改为跟随上游（$LAN）"
+                  else
+                      # 探测出来的网关/地址上不了网 —— 退回原来那份固定上游，
+                      # 绝不能让一次"优化"把能用的网搞坏。
+                      log "recheck: 补探没成功（do_follow 失败或 net_ok 不过）-> 退回 staticup"
+                      rm -f /var/tmp/ethauto.reprobe 2>/dev/null
+                      MODE=staticup
+                      do_staticup
+                      # do_follow 已经把 resolv.conf 改成"探测出来的网关"了，
+                      # 退回来就把 DNS 也换回固定上游那一个，别留半套配置。
+                      [ -n "${SU_GW:-}" ] && set_dns "$SU_GW"
+                  fi
               fi
           fi
           ;;
@@ -858,6 +879,7 @@ case "$1" in
   staticup)
       takeover
       MODE=staticup
+      rm -f /var/tmp/ethauto.reprobe 2>/dev/null   # r93：手动钉地址，不许补探抢
       pick_lan
       do_staticup || exit 1
       watch_loop >> "$LOG" 2>&1 </dev/null &
@@ -932,6 +954,12 @@ case "$1" in
       elif [ -r /nvram/ethauto.static ]; then
           log "auto: 没邻居也没租约，但有 /nvram/ethauto.static -> 固定上游模式"
           MODE=staticup
+          # r93：开机时链路灯刚亮、ARP 表还是空的（0095 实测：08:00:41 判定"没邻居"，
+          # 到 14:06 才抓到邻居），于是只能先钉住 staticup。这里留一个一次性标记：
+          # watch_loop 每分钟的 recheck_role 看到"邻居已应答"时补探一次、切到 follow，
+          # 地址仍优先沿用 /nvram/ethauto.last（通常就是原来那个），入口不变。
+          # 手动 `ethauto staticup` 不会创建这个标记，所以人为钉地址不会被抢。
+          : > /var/tmp/ethauto.reprobe 2>/dev/null
           do_staticup
       else
           log "auto: ARP 空且收不到租约 -> server mode on $LAN"

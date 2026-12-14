@@ -523,7 +523,8 @@ function writeSlot(){
   }).catch(function(e){ msg('fl-msg','err','请求失败：'+e.message); });
 }
 function pollFlash(){
-  apiPost('cmd=flashstat').then(function(t){
+  // 返回 promise：方便在控制台/自测里等它（页面逻辑不依赖返回值）
+  return apiPost('cmd=flashstat').then(function(t){
     var d=kv(t);
     var total=parseInt(d.total,10)||0, e=parseInt(d.erased,10)||0, w=parseInt(d.wrote,10)||0;
     var el=d.elapsed?('　已用 '+d.elapsed+' 秒'):'';
@@ -900,7 +901,7 @@ function reboot(){
 }
 // r93：页面刷回来后如果设备上还有一次写入在跑，自动接上进度条
 function flashResume(){
-  apiPost('cmd=flashstat').then(function(t){
+  return apiPost('cmd=flashstat').then(function(t){
     var d=kv(t);
     if(d.state==='running'){
       var slot=document.querySelector('input[name=slot]:checked').value;
