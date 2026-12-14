@@ -884,8 +884,8 @@ if LITE_MODE:
     # 留个标记文件：网页「系统 → 一键体检」会据此说明这是 lite
     with open(os.path.join(rfs, "etc/sb6120-lite"), "w") as fh:
         off = " ".join(x.decode().replace("DOCSIS_", "") for x in kill)
-        fh.write("lite%s: 关闭 %s（docsis.pcd 这几条 ACTIVE=NO，其余规则与 factory 一致）\n"
-                 "      %s\n"
+        fh.write("lite%s：关闭 %s\n"
+                 "      其余 docsis.pcd 规则与 factory 一致；%s\n"
                  % (LITE_MODE, off,
                     "libusnmp.so / snmp_agent_cm / snmpcmd 已移除。" if do_snmp
                     else "文件一个没删（只关规则）。"))

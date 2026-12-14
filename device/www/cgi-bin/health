@@ -128,7 +128,10 @@ else
 fi
 
 # ---- 5. 版本 / 资源 ----
-if [ -f /etc/sb6120-lite ]; then say "版本" ok "lite（SNMP / BPI / QoS 关闭）"
+# lite 系列关闭的规则不止一组（lite2 只关 SNMP+QoS），别再写死一句描述，
+# 直接读 /etc/sb6120-lite 的第一行 —— 那是构建时按实际关掉的规则生成的。
+LITEVER=$($BB head -n 1 /etc/sb6120-lite 2>/dev/null)
+if [ -n "$LITEVER" ]; then say "版本" ok "$LITEVER"
 else say "版本" ok "full（原厂 DOCSIS 功能全开）"; fi
 
 MF=$($BB sed -n 's/^MemFree:[ \t]*\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null)
