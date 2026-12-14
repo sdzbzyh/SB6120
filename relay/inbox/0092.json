@@ -1,0 +1,20 @@
+{
+  "id": "0092",
+  "note": "r89-lite2 真机审查（网口已恢复，RX/TX 都在涨）：① 身份/文件层面确认 lite2 只删了 SNMP 三件 ② **pcd 错误日志里不许再有 premature termination**（这是 §69.5 那个修复的唯一硬判据；若你刷前 mv 过，新日志应当完全干净） ③ 13 个关键守护逐个点名（qos_dsx_sm/snmp_agent_cm 期望 0，其余 >=1） ④ 内存真账：不看 RSS，看每个进程 smaps 里 Private_* 之和 —— 因为 SNMP/QoS 那两个的 RSS 里大部分是共享库页，杀掉了也不一定真的还给系统。⑤ 网口/路由/端口/首页/体检/natfeat 各行/bbcheck 一次过完。",
+  "steps": [
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\necho \"== 0. 身份 ==\"\necho \"  VERSION: $($BB sed -n '2p' /etc/versions 2>/dev/null)\"\necho \"  标记第一行: $($BB head -1 /etc/sb6120-lite 2>/dev/null)\"\necho \"  uptime(秒): $($BB cut -d' ' -f1 /proc/uptime 2>/dev/null)\"\necho \"  现在: $($BB date 2>/dev/null)\"\necho\necho \"== 1. lite2 在文件层面到底动了什么 ==\"\nfor f in /usr/sbin/snmp_agent_cm /usr/sbin/snmpcmd /lib/libusnmp.so /usr/sbin/qos_dsx_sm /usr/sbin/bpi_auth /usr/sbin/bpi_tek /usr/sbin/bpi_sa_map; do\n    if [ -e \"$f\" ]; then echo \"  有 $f\"; else echo \"  无 $f\"; fi\ndone\necho\necho \"== 2. pcd 错误日志（本节是全次修复的判据）==\"\n$BB ls -l /nvram/pcd_error_log.txt 2>/dev/null\necho \"  premature termination 次数 = $($BB grep -c 'premature termination' /nvram/pcd_error_log.txt 2>/dev/null)\"\necho \"  invalid/missing start condition 次数 = $($BB grep -c 'Invalid or missing start condition' /nvram/pcd_error_log.txt 2>/dev/null)\"\necho \"  --- 最后 6 行 ---\"\n$BB tail -6 /nvram/pcd_error_log.txt 2>/dev/null\necho\necho \"== 3. 关键守护进程（grep -v grep 防自计数）==\"\nfor n in docsis_mac_manager docsis_mac_driver dispatcher eventmgr_cm downstream_manager upstream_manager bpi_auth bpi_tek bpi_sa_map qos_dsx_sm snmp_agent_cm factd ledd; do\n    echo \"  $n = $($BB ps 2>/dev/null | $BB grep \"$n\" | $BB grep -vc grep)\"\ndone\necho \"  （qos_dsx_sm / snmp_agent_cm 期望 0，其余期望 >=1）\"\necho\necho \"== 4. 内存真账：每个进程的私有页（smaps 的 Private_* 之和，单位 KB）==\"\nfor d in /proc/[0-9]*; do\n    c=$($BB cat \"$d/comm\" 2>/dev/null) || continue\n    pr=$($BB awk '/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}' \"$d/smaps\" 2>/dev/null)\n    [ -n \"$pr\" ] && [ \"$pr\" != \"0\" ] && echo \"$pr $c\"\ndone | $BB sort -rn | $BB head -14\necho\necho \"== 4b. 私有页合计（全部进程，KB）==\"\nfor d in /proc/[0-9]*; do\n    pr=$($BB awk '/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}' \"$d/smaps\" 2>/dev/null)\n    [ -n \"$pr\" ] && echo \"$pr\"\ndone | $BB awk '{s+=$1} END{print \"  合计 \" s \" KB\"}'\n",
+      "timeout": 150,
+      "note": "①身份 ②pcd日志 ③守护点名 ④私有页排行+合计"
+    },
+    {
+      "via": "post",
+      "path": "/cgi-bin/sh",
+      "body": "BB=/bin/busybox-musl\n$BB sleep 20\necho \"== 5. 静置 20 秒后的内存 ==\"\n$BB head -6 /proc/meminfo\necho\necho \"== 6. 网络 ==\"\n$BB ifconfig lan0 2>/dev/null | $BB grep -E \"inet addr|packets\"\n$BB route -n 2>/dev/null | $BB head -5\n$BB netstat -ln 2>/dev/null | $BB grep -E ':(80|22|2222|2323) ' | $BB sort\necho\necho \"== 7. 网页自检 ==\"\necho \"  首页字节: $($BB wget -qO- http://127.0.0.1/ 2>/dev/null | $BB wc -c)\"\necho \"  --- health（重点看 版本 那行是不是 lite2）---\"\n$BB wget -qO- http://127.0.0.1/cgi-bin/health 2>/dev/null\necho \"  --- natfeat 里 BPI / SNMP / QoS 那几行 ---\"\n$BB wget -qO- http://127.0.0.1/natfeat.htm 2>/dev/null | $BB grep -E \"snmp_agent_cm|qos_dsx_sm|bpi_auth|bpi_tek|bpi_sa_map\"\necho\necho \"== 8. bbcheck ==\"\n/usr/sbin/bbcheck 2>&1 | $BB tail -8\n",
+      "timeout": 120,
+      "note": "⑤静置后内存 ⑥网络 ⑦网页/体检/natfeat ⑧bbcheck"
+    }
+  ]
+}
