@@ -287,9 +287,16 @@ case "$QUERY_STRING" in
       start=$($BB cat /var/tmp/flash.start 2>/dev/null)
       now=$($BB date +%s)
       # 不用 $(( ))：这台机器的 sh 历史上被裁过算术展开，用 awk 算差值最稳
-      el=$($BB awk -v a="${start:-0}" -v b="$now" 'BEGIN{print b-a}' 2>/dev/null)
-      [ -n "$el" ] || el=0
-      if $BB grep -qa '^ok=1' "$L" 2>/dev/null; then
+      # 没有 start（这次开机没写过）就别减，否则会算出 1970 年那种离谱的秒数
+      el=0
+      if [ -n "$start" ]; then
+          el=$($BB awk -v a="$start" -v b="$now" 'BEGIN{d=b-a; print (d<0?0:d)}' 2>/dev/null)
+          [ -n "$el" ] || el=0
+      fi
+      if [ ! -s "$L" ] && [ "$alive" != "1" ]; then
+          # 这次开机还没写过：别报 fail，报 idle（页面靠这个区别对待）
+          state=idle
+      elif $BB grep -qa '^ok=1' "$L" 2>/dev/null; then
           state=done
       elif $BB grep -qaE 'error=|FAILED|MEMERASE|write @' "$L" 2>/dev/null; then
           state=fail
@@ -299,6 +306,7 @@ case "$QUERY_STRING" in
           state=fail
       fi
       case "$state" in
+        idle) phase=idle ;;
         done) phase=done ;;
         fail) phase=fail ;;
         *)

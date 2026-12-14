@@ -1,0 +1,20 @@
+{
+ "id": "0097",
+ "note": "r93 上机验收（只读）：① 补探是否按预期把 staticup 切成 follow 且标记清掉 ② 新刷写页是否已经在跑（首页 44374 B、含 wprog/flashbg/flashstat、不再有“并重启”）③ 体检 22 行 / 进程 / 端口 / 静置 20 秒后网口是否稳定。B2 在 r93 上会显示 state=fail（r94 才有 idle），不算失败。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "A 身份/补探/地址/网页/体检/进程",
+   "body": "BB=/bin/busybox-musl\necho \"== A1. 身份 ==\"\necho \"  VERSION: $($BB sed -n '2p' /etc/versions)\"\necho \"  ACTIMAGE: $(/usr/sbin/ubootenv get ACTIMAGE)\"\necho \"  uptime: $($BB cut -d' ' -f1 /proc/uptime) 秒\"\necho\necho \"== A2. 补探到底发生了什么（ethauto 自述）==\"\n$BB cat /var/tmp/ethmode\necho \"--- ethauto.log 最后 12 行 ---\"\n$BB tail -12 /var/tmp/ethauto.log\necho \"--- 关键行计数 ---\"\necho \"  reprobe 次数: $($BB grep -c reprobe /var/tmp/ethauto.log)\"\necho \"  staticup 次数: $($BB grep -c 'static-up' /var/tmp/ethauto.log)\"\necho \"  follow 次数: $($BB grep -c 'follow: peer' /var/tmp/ethauto.log)\"\necho \"  补探标记是否还在: $([ -f /var/tmp/ethauto.reprobe ] && echo 在 || echo 已清)\"\necho\necho \"== A3. 地址/路由/DNS ==\"\n$BB ifconfig lan0 | $BB grep -E \"inet addr|packets\"\n$BB ifconfig lan0:0 2>/dev/null | $BB grep \"inet addr\" || echo \"  (没有 192.168.100.1 别名)\"\n$BB route -n\n$BB cat /var/tmp/resolv.conf\necho \"  ethauto.last: $($BB cat /nvram/ethauto.last 2>/dev/null)\"\necho\necho \"== A4. 新网页在不在 ==\"\n$BB wget -qO- http://127.0.0.1/ > /var/tmp/pg.html 2>/dev/null\necho \"  首页字节: $($BB wc -c < /var/tmp/pg.html)  （r93 应为 44374）\"\nfor k in 'wprog' 'cmd=flashbg' 'cmd=flashstat' '重启后生效'; do\n    echo \"  含 $k: $($BB grep -c \"$k\" /var/tmp/pg.html)\"\ndone\necho \"  仍含“并重启”: $($BB grep -c '并重启' /var/tmp/pg.html)\"\necho\necho \"== A5. 体检与进程 ==\"\n$BB ps | $BB grep /usr/sbin/docsis_mac_manager | $BB grep -vc grep\n$BB ps | $BB grep /usr/sbin/dispatcher | $BB grep -vc grep\n$BB free | $BB head -2\n$BB netstat -ln 2>/dev/null | $BB grep -E ':(22|80|2323) ' || echo \"  (端口没在听？)\"\n"
+  },
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 150,
+   "note": "B 体检后端/新接口/静置复测",
+   "body": "BB=/bin/busybox-musl\necho \"== B1. 体检（网页后端真跑一次，只读）==\"\n$BB wget -qO- http://127.0.0.1/cgi-bin/health 2>/dev/null | $BB grep -E '^\\S+\\|' | $BB head -22\necho\necho \"== B2. 刷写页的新接口（本次开机还没写过，应为 idle；r93 里会显示 fail，这是已知的）==\"\n$BB wget -qO- --post-data='' 'http://127.0.0.1/cgi-bin/api?cmd=flashstat' 2>&1 | $BB tail -8\necho\necho \"== B3. 状态接口 ==\"\n$BB wget -qO- 'http://127.0.0.1/cgi-bin/api?cmd=status' 2>/dev/null | $BB grep -E 'version|actimage|mem|uptime'\necho\necho \"== B4. 静置 20 秒后网口是否还在（防补探切模式导致抖动）==\"\n$BB sleep 20\n$BB ifconfig lan0 | $BB grep -E \"inet addr|packets\"\n$BB cat /var/tmp/ethmode\n$BB ping -c1 -W2 223.5.5.5 >/dev/null 2>&1 && echo \"  外网: 通\" || echo \"  外网: 不通\"\n"
+  }
+ ]
+}
