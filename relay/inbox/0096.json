@@ -1,0 +1,20 @@
+{
+ "id": "0096",
+ "note": "0095 结论：0053 的'客户端被平台秒杀'不成立（两个客户端都跑满没被杀），但两台都收不到 OFFER。本单查三件事：① 桥/防火墙/MAC 有没有拦 DHCP ② DISCOVER 到底出没出去（TX 计数）+ 有没有回包（Udp InDatagrams）③ 平台自带的 ti_udhcpc 是不是走另一条路能拿到租约。全部只读或只写日志，不落地址。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "A 桥/防火墙/计数器/ti_udhcpc 版本",
+   "body": "BB=/bin/busybox-musl\necho \"== A1. 桥的结构 ==\"\n/usr/sbin/brctl show 2>&1 | $BB head -12\necho \"--- /sys/class/net/ ---\"\n$BB ls /sys/class/net/\necho \"--- br0 的端口 ---\"\n$BB ls /sys/class/net/br0/brif/ 2>/dev/null || echo \"(没有 br0)\"\necho \"--- 各网口 MAC ---\"\nfor d in lan0 br0 eth0 lbr0; do\n    printf \"%-6s \" \"$d\"\n    $BB ifconfig \"$d\" 2>/dev/null | $BB grep HWaddr || echo \"(不存在)\"\ndone\necho\necho \"== A2. 防火墙/过滤（出厂 DOCSIS_IPTABLESCONF 是 ACTIVE=NO，确认一下）==\"\n/usr/sbin/iptables -L -n -v 2>&1 | $BB head -15\necho \"--- nat 表 ---\"\n/usr/sbin/iptables -t nat -L -n 2>&1 | $BB head -10\necho \"--- mangle 表 ---\"\n/usr/sbin/iptables -t mangle -L -n 2>&1 | $BB head -10\necho \"--- 加载的模块 ---\"\n$BB cat /proc/modules | $BB grep -iE \"bridge|docsis|ebt\" \necho\necho \"== A3. 计数器基线 ==\"\n$BB grep -E \"^ *(lan0|br0|eth0):\" /proc/net/dev\necho \"--- Udp 行 ---\"\n$BB grep \"^Udp:\" /proc/net/snmp\necho \"--- Ip 行 ---\"\n$BB grep \"^Ip:\" /proc/net/snmp | $BB head -1\necho\necho \"== A4. ti_udhcpc 是哪一版 ==\"\n/sbin/ti_udhcpc -v 2>&1 | $BB head -3\n$BB ls -l /lib/libdocsis_dhcp4plg.so 2>&1\necho\necho \"== A5. docsis.pcd 里 DHCP 类规则的状态（我们镜像里的实际值）==\"\n$BB grep -A20 -E \"RULE = DOCSIS_(DHCPV4|DHCPSERVER|IPTABLESCONF)\" /etc/scripts/docsis.pcd | $BB grep -E \"RULE =|ACTIVE =|COMMAND =\" \n"
+  },
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 180,
+   "note": "B 计数对照 + 两次探测",
+   "body": "BB=/bin/busybox-musl\nsnap() {\n  echo \"--- dev:$1 ---\"\n  $BB grep -E \"^ *(lan0|br0|eth0):\" /proc/net/dev\n  echo \"--- Udp/Ip ---\"\n  $BB grep \"^Udp:\" /proc/net/snmp\n  $BB grep \"^Ip:\" /proc/net/snmp | $BB head -1\n}\necho \"== B0. 探测前计数 ==\"\nsnap before\necho\necho \"== B1. busybox udhcpc：3 次 discover（只写日志的回调）==\"\n$BB rm -f /var/tmp/probe.log\ncat > /var/tmp/probe.sh <<'EOF'\n#!/bin/sh\necho \"$1 ip=$ip gw=$router\" >> /var/tmp/probe.log\nEOF\n$BB chmod +x /var/tmp/probe.sh\n$BB udhcpc -f -q -n -t 3 -T 2 -i lan0 -s /var/tmp/probe.sh -p /var/tmp/p.pid > /var/tmp/u1.log 2>&1\necho \"rc=$?\"\n$BB tail -8 /var/tmp/u1.log\necho\necho \"== B2. 探测后计数（TX 涨没涨 = 帧有没有出去；Udp InDatagrams 涨没涨 = 有没有回包）==\"\nsnap after\necho\necho \"== B3. 回调 ==\"\n$BB cat /var/tmp/probe.log 2>/dev/null || echo \"(没有任何回调)\"\necho\necho \"== B4. 平台自己的客户端 ti_udhcpc（放后台 15 秒）==\"\n/sbin/ti_udhcpc -i lan0 -n -q -b 2 > /var/tmp/t1.log 2>&1 &\nT1=$!\n$BB sleep 15\nif $BB kill -0 $T1 2>/dev/null; then\n    echo \"verdict=ti_udhcpc 还活着（15 秒没被杀）\"\n    $BB kill $T1 2>/dev/null\nelse\n    echo \"verdict=ti_udhcpc 自己退出了\"\nfi\n$BB cat /var/tmp/t1.log 2>/dev/null | $BB tail -20\necho\necho \"== B5. 事后状态 ==\"\n$BB ifconfig lan0 2>/dev/null | $BB grep \"inet addr\"\n$BB cat /var/tmp/ethmode 2>/dev/null\n"
+  }
+ ]
+}
