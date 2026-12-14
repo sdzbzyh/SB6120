@@ -1,0 +1,13 @@
+{
+ "id": "0103",
+ "note": "只读：① 把 /nvram/pcd_error_log.txt 全文（50 行）打出来——它里面那批 'premature termination / RULE_COMPLETED' 在 0047 那版 full 上就有，要确认 r93 full 不是新增 ② 按错误类型计数 ③ 60 秒看它是重写还是追加 ④ pcd 读哪些 .pcd 文件 ⑤ /nvram/0/0 这个怪文件 ⑥ 两个 .old 是不是原厂备份。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 180,
+   "note": "pcd 错误全文 + 计数 + 规则文件 + nvram 杂项",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. pcd_error_log.txt 全文（50 行，3.9 KB：这是 full 版也会报的那批错）==\"\n$BB cat -n /nvram/pcd_error_log.txt\necho\necho \"== 2. 按错误类型计数 ==\"\n$BB sed -e 's/^[A-Z][a-z][a-z] [A-Z][a-z][a-z] [ 0-9][ 0-9] [0-9:]* [0-9]* //' /nvram/pcd_error_log.txt | $BB sort | $BB uniq -c | $BB sort -rn\necho\necho \"== 3. 这个文件是每次开机重写还是追加（60 秒看大小/mtime）==\"\n$BB ls -l /nvram/pcd_error_log.txt\nsleep 60\n$BB ls -l /nvram/pcd_error_log.txt\necho\necho \"== 4. pcd 到底读哪些规则文件 ==\"\n$BB ps | $BB grep -i \"pcd\\|docsis_mac\" | $BB grep -v grep\necho \"--- 镜像里的规则文件 ---\"\n$BB ls -l /etc/*.pcd /usr/share/*.pcd /usr/local/etc/*.pcd /nvram/*.pcd 2>/dev/null || echo \"  (以上路径都没有 .pcd)\"\necho \"--- /etc 下所有 pcd 相关 ---\"\n$BB find /etc /usr -name \"*.pcd\" 2>/dev/null | $BB head -20\necho\necho \"== 5. /nvram/0 里那个名叫 0 的文件是什么 ==\"\n$BB ls -l /nvram/0/0; $BB cat /nvram/0/0; echo\necho \"== 6. 两个 .old 是不是当年覆盖前的原厂脚本 ==\"\n$BB md5sum /nvram/0/sys_setup.old /nvram/0/sys_setup.sh /nvram/0/sb-net.old /nvram/0/sb-net.sh\necho \"--- sys_setup.old 前 6 行 ---\"\n$BB head -6 /nvram/0/sys_setup.old\n"
+  }
+ ]
+}
