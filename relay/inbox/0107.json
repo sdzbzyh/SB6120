@@ -1,0 +1,13 @@
+{
+ "id": "0107",
+ "note": "r94 首轮上机，补测两条我上次写错的探针（`cmd=health` 不存在、首页要 GET / 不是 POST api），并核对：网页/脚本指纹、`pcd_error_log` 是否被这次开机追加、第三个 `{rcS}` 是否已退出、`scanstop.log` 是否恒定。全程只读。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "指纹 + pcd 日志 + 首页 + 体检",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. 网页/脚本指纹（应与构建产物一致）==\"\n$BB md5sum /www/index.html /www/index.htm /www/cgi-bin/api /etc/init.d/rcS\necho \"  index.html 字节: $($BB wc -c < /www/index.html)  （期望 44821）\"\necho \"  index.html 里新加的 idle 分支: $($BB grep -c \"没有看到写入进程\" /www/index.html)\"\necho \"  diag 里的 30 秒文案: $($BB grep -c \"30 秒巡检\" /www/cgi-bin/diag)\"\necho\necho \"== 2. pcd_error_log 是否这次开机写了新东西 ==\"\n$BB wc -c < /nvram/pcd_error_log.txt\n$BB wc -l < /nvram/pcd_error_log.txt\necho \"  premature 条数: $($BB grep -c 'premature termination' /nvram/pcd_error_log.txt)\"\necho \"  尾部 2 行:\"; $BB tail -2 /nvram/pcd_error_log.txt\necho\necho \"== 3. rcS 系进程（第三个 {rcS} 是 8 次计量循环，4 分钟后自己退出）==\"\n$BB ps | $BB grep -E \"rcS|sleep\" | $BB grep -v grep\necho \"  uptime: $($BB cat /proc/uptime)\"\necho\necho \"== 4. scanstop.log 现在多大、mtime 是不是刚刚 ==\"\n$BB ls -l /var/log/scanstop.log; $BB cat /var/log/scanstop.log\necho\necho \"== 5. 首页（GET /）==\"\nprintf 'GET / HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n' | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r' > /var/tmp/home.txt\necho \"  响应总字节: $($BB wc -c < /var/tmp/home.txt)\"\necho \"  状态行: $($BB head -1 /var/tmp/home.txt)\"\necho \"  <title>: $($BB grep -o '<title>[^<]*' /var/tmp/home.txt | $BB head -1)\"\necho\necho \"== 6. 一键体检（/cgi-bin/health）==\"\nprintf 'GET /cgi-bin/health HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n' | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r' > /var/tmp/health.txt\necho \"  响应总字节: $($BB wc -c < /var/tmp/health.txt)\"\necho \"  ok 行数: $($BB grep -c '^ok' /var/tmp/health.txt)\"\necho \"  非 ok 行数: $($BB grep -vc '^ok' /var/tmp/health.txt)\"\necho \"  前 4 行正文:\"; $BB sed -n '/^$/,$p' /var/tmp/health.txt | $BB head -4\necho \"  任何 fail/bad:\"; $BB grep -inE \"fail|bad|error|miss\" /var/tmp/health.txt | $BB head -5 || echo \"  （无）\"\n"
+  }
+ ]
+}
