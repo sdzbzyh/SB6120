@@ -1,0 +1,13 @@
+{
+ "id": "0108",
+ "note": "**开长跑采样**（只写 ramfs）：装一个 /var/tmp/longrun.sh，每 30 分钟记一条、共 12 条（6 小时），记录 MemFree/Cached/Slab、vm_area_struct/task_struct/sock_inode_cache/squashfs_inode_cache、私有页合计、四个日志体积、loadavg。取完自动写 `# done`。不改文件系统、不碰 flash。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "装并启动 6 小时采样器",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. 生成采样脚本（12 次 × 30 分钟 = 6 小时，写 /var/tmp/longrun.log）==\"\n$BB cat > /var/tmp/longrun.sh <<'SHEOF'\n#!/bin/sh\n# 长跑采样：每 30 分钟一条，共 12 条（6 小时），只读、只写 ramfs。\nBB=/bin/busybox-musl\nLOG=/var/tmp/longrun.log\n: > \"$LOG\"\necho \"# start $(date) uptime=$($BB cut -d' ' -f1 /proc/uptime)\" >> \"$LOG\"\nfor i in 1 2 3 4 5 6 7 8 9 10 11 12; do\n    MF=$($BB awk '/^MemFree:/ {print $2}' /proc/meminfo)\n    CA=$($BB awk '/^Cached:/ {print $2}' /proc/meminfo)\n    SL=$($BB awk '/^Slab:/ {print $2}' /proc/meminfo)\n    VMA=$($BB awk '/^vm_area_struct / {print $2}' /proc/slabinfo)\n    TSK=$($BB awk '/^task_struct / {print $2}' /proc/slabinfo)\n    SOCK=$($BB awk '/^sock_inode_cache / {print $2}' /proc/slabinfo)\n    SQ=$($BB awk '/^squashfs_inode_cache / {print $2}' /proc/slabinfo)\n    PRIV=$($BB awk '/^Private/ {s+=$2} END {print s+0}' /proc/[0-9]*/smaps 2>/dev/null)\n    SS=$($BB wc -c < /var/log/scanstop.log 2>/dev/null || echo 0)\n    MS=$($BB wc -c < /var/log/messages 2>/dev/null || echo 0)\n    TR=$($BB wc -c < /var/log/ttyraw.log 2>/dev/null || echo 0)\n    PC=$($BB wc -c < /nvram/pcd_error_log.txt 2>/dev/null || echo 0)\n    UP=$($BB cut -d' ' -f1 /proc/uptime)\n    LD=$($BB cut -d' ' -f1 /proc/loadavg)\n    echo \"$i $(date +%Y-%m-%dT%H:%M:%S) up=$UP memfree=$MF cached=$CA slab=$SL vma=$VMA task=$TSK sock=$SOCK sqnode=$SQ priv=$PRIV scanstop=$SS messages=$MS ttyraw=$TR pcdlog=$PC load=$LD\" >> \"$LOG\"\n    [ \"$i\" = \"12\" ] || sleep 1800\ndone\necho \"# done $(date)\" >> \"$LOG\"\nSHEOF\n$BB chmod +x /var/tmp/longrun.sh\n$BB sh -n /var/tmp/longrun.sh && echo \"  语法 OK\"\necho\necho \"== 2. 后台启动（nohup + 断开 stdin，避免 CGI 结束时被回收）==\"\n$BB nohup /var/tmp/longrun.sh </dev/null >/dev/null 2>&1 &\necho \"  started pid=$!\"\nsleep 25\necho\necho \"== 3. 第一条样本 ==\"\n$BB cat /var/tmp/longrun.log\necho\necho \"== 4. 采样器还活着吗 ==\"\n$BB ps | $BB grep longrun | $BB grep -v grep || echo \"  （没抓到进程名：脚本可能已被 sh 解析成 sleep 子进程，看下面的 sleep 时长）\"\n$BB ps | $BB grep -E \"sleep 1800\" | $BB grep -v grep\n"
+  }
+ ]
+}
