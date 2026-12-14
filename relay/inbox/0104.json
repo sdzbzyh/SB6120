@@ -1,0 +1,13 @@
+{
+ "id": "0104",
+ "note": "只读收尾：① pcd_error_log 带行号全文 ② 那 4 条 Failed to init 与 watchdog Killed 是不是本次开机发生的（看 watchdog_rt 的 starttime 与 uptime）③ 关键证据：定义在报错行（274 行）之后的 daemon 都在跑，说明 pcd 并没有从这行起丢弃后面全部规则 ④ /nvram/0/0 的十六进制 ⑤ 两个 .old 头部。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "pcd 日志全文 + 规则装载旁证 + nvram 杂项",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. pcd_error_log.txt 带行号全文（50 行）==\"\n$BB grep -n \"\" /nvram/pcd_error_log.txt\necho\necho \"== 2. 那几条异常是不是本次开机发生的 ==\"\n$BB grep -E \"Unhandled|exited unexpectedly|Failed to init\" /nvram/pcd_error_log.txt\necho \"--- watchdog_rt 的启动时刻（开机 tick）与 uptime ---\"\nW=$(pidof watchdog_rt 2>/dev/null); echo \"  watchdog pid=$W\"\n[ -n \"$W\" ] && $BB awk '{print \"  watchdog starttime=\"$22}' /proc/$W/stat\n$BB cat /proc/uptime\necho \"--- dmesg 里有没有 OOM / kill ---\"\n$BB dmesg 2>/dev/null | $BB grep -iE \"oom|killed process|out of memory\" | $BB tail -5 || echo \"  (无)\"\necho\necho \"== 3. 证据：定义在第 274 行之后的 daemon 现在都在跑 ==\"\nfor p in docsis_mac_driver docsis_mac_manager ledd snmp_agent_cm qos_dsx_sm bpi_auth gptimer; do\n    n=$($BB pidof $p 2>/dev/null | $BB wc -w)\n    echo \"  $p: ${n:-0}\"\ndone\necho\necho \"== 4. /nvram/0/0 那个 68 字节怪文件的十六进制 ==\"\n$BB od -An -tx1 -v /nvram/0/0 2>/dev/null | $BB head -5\necho\necho \"== 5. 两个 .old 是我自己上一版的脚本（不是原厂），确认头部 ==\"\n$BB head -3 /nvram/0/sb-net.old\n"
+  }
+ ]
+}
