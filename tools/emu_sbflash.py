@@ -376,12 +376,21 @@ def main():
         if "--stdin-file" in sys.argv:
             stdin = open(sys.argv[sys.argv.index("--stdin-file") + 1], "rb").read()
         e = Emu(elf, verbose=verbose, flash=flash)
+        # cmd=flash 读的是 /var/tmp/upload.bin（先 cmd=upload 落的盘）。
+        # 想整条链路一起跑（verify → 逐块擦写 → 读回 → 改 ACTIMAGE）就预先塞一份进去。
+        if "--upload-file" in sys.argv:
+            e.extra["/var/tmp/upload.bin"] = open(
+                sys.argv[sys.argv.index("--upload-file") + 1], "rb").read()
         rc, out = e.run(["sbflash", "www", q, method, str(len(stdin))], stdin=stdin)
         if "cmd=recv" in q or "cmd=flash" in q:
             for name, lo in (("env1", 0x20000), ("env2", 0x30000)):
                 at = bytes(e.flash).find(b"ACTIMAGE=", lo, lo + 0x10000)
                 print("%s ACTIMAGE: %r" % (name, bytes(e.flash[at:at + 12]) if at > 0
                                            else "not found"))
+            want = e.extra.get("/var/tmp/upload.bin") or stdin
+            for name, lo in (("UBFI1", 0x40000), ("UBFI2", 0x3F0000)):
+                got = bytes(e.flash[lo:lo + len(want)])
+                print("%s == uploaded image: %s" % (name, got == want))
     elif cmd == "check":
         num = a[2]
         e = Emu(elf, verbose=verbose, flash=flash)

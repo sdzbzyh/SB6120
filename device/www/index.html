@@ -526,13 +526,15 @@ function pollFlash(){
   // 返回 promise：方便在控制台/自测里等它（页面逻辑不依赖返回值）
   return apiPost('cmd=flashstat').then(function(t){
     var d=kv(t);
+    // 先把槽号记下来再拼文案：原来放在函数末尾，第一次就是 done 时会拼出 UBFIundefined
+    if(d.slot) state.slot=d.slot;
     var total=parseInt(d.total,10)||0, e=parseInt(d.erased,10)||0, w=parseInt(d.wrote,10)||0;
     var el=d.elapsed?('　已用 '+d.elapsed+' 秒'):'';
     var pct=0, line='';
     if(d.state==='done'){
       pct=100;
-      line='完成 —— 镜像已进 UBFI'+state.slot+'，ACTIMAGE 已指向它'+el;
-      msg('fl-msg','ok','写入完成，ACTIMAGE 已切到 UBFI'+state.slot+'；重启后生效（本页不重启设备）。');
+      line='完成 —— 镜像已进 UBFI'+(state.slot||'?')+'，ACTIMAGE 已指向它'+el;
+      msg('fl-msg','ok','写入完成，ACTIMAGE 已切到 UBFI'+(state.slot||'?')+'；重启后生效（本页不重启设备）。');
       flashBusy(false);
       loadStatus();
     } else if(d.state==='fail'){
@@ -550,14 +552,14 @@ function pollFlash(){
         pct = total ? 50+45*Math.min(1,w/total) : 55;
         line = '写入 '+mb(w)+' / '+mb(total);
       } else if(d.phase==='erase'){
-        pct = total ? 45*Math.min(1,e/total) : 8;
+        // 3→45：起点就是 3%（header 校验那一档），单调往上，不会先掉回 0.x%
+        pct = total ? 3 + 42*Math.min(1,e/total) : 8;
         line = '擦除 '+mb(e)+' / '+mb(total);
       } else {
         pct = 3; line='校验镜像头…';
       }
       line += el;
     }
-    if(d.slot) state.slot=d.slot;
     if(pct>0) $('wprog').style.width=pct.toFixed(1)+'%';
     $('fstat').textContent=line;
     if(d.state==='running') wTimer=setTimeout(pollFlash,700);
