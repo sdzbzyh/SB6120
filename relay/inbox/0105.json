@@ -1,0 +1,13 @@
+{
+ "id": "0105",
+ "note": "**写 /nvram**：把 keep-halt 心跳从追加（>>）改成覆盖写（>），只动一个字符。先在 ramfs 里生成新文件，过四道闸门（字节数少 1、行数不变、sh -n 通过、没有 >>、keep-halt 恰好 1 行），全过才备份（/nvram/0/sys_setup.sh.bak）并覆盖；任何一项不过就原样不动。本单不重启，重启后生效——在此之前那个旧循环（pid 204）还会继续追加。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "改 nvram 心跳（四道闸门 + 备份）",
+   "body": "BB=/bin/busybox-musl\nSRC=/nvram/0/sys_setup.sh\nNEW=/var/tmp/sys_setup.new\necho \"== 0. 现状 ==\"\n$BB ls -l \"$SRC\"; $BB md5sum \"$SRC\"\necho \"  keep-halt: $($BB grep -n 'keep-halt' \"$SRC\")\"\necho \"  空间: $($BB df -k /nvram | $BB tail -1)\"\necho\necho \"== 1. 在 ramfs 里生成新版本（只把追加 >> 改成覆盖 >）==\"\n$BB sed -e 's#\" >> /var/log/scanstop.log#\" > /var/log/scanstop.log#' \"$SRC\" > \"$NEW\"\nOSZ=$($BB wc -c < \"$SRC\"); NSZ=$($BB wc -c < \"$NEW\")\nOL=$($BB wc -l < \"$SRC\");  NL=$($BB wc -l < \"$NEW\")\necho \"  字节: $OSZ -> $NSZ （应少 1）\"\necho \"  行数: $OL -> $NL （应相同）\"\necho \"--- 新文件里的 keep-halt 行 ---\"\n$BB grep -n 'keep-halt' \"$NEW\"\necho \"--- diff（应只有这一行）---\"\n$BB diff \"$SRC\" \"$NEW\"\necho\necho \"== 2. 四道闸门 ==\"\nOK=1\n$BB awk -v o=\"$OSZ\" -v n=\"$NSZ\" 'BEGIN{exit (o-n==1)?0:1}' || { echo \"  X 字节数不对\"; OK=0; }\n[ \"$OL\" = \"$NL\" ] || { echo \"  X 行数变了\"; OK=0; }\n$BB sh -n \"$NEW\" 2>/dev/null || { echo \"  X 语法不过\"; OK=0; }\n[ \"$($BB grep -c '>> /var/log/scanstop.log' \"$NEW\")\" = \"0\" ] || { echo \"  X 还有 >>\"; OK=0; }\n[ \"$($BB grep -c 'keep-halt' \"$NEW\")\" = \"1\" ] || { echo \"  X keep-halt 行数不是 1\"; OK=0; }\necho \"  OK=$OK\"\necho\necho \"== 3. 安装（先备份，再覆盖）==\"\nif [ \"$OK\" = \"1\" ]; then\n    $BB cp \"$SRC\" /nvram/0/sys_setup.sh.bak && echo \"  备份 -> /nvram/0/sys_setup.sh.bak\"\n    $BB cp \"$NEW\" \"$SRC\" && echo \"  已覆盖 $SRC\"\nelse\n    echo \"  *** 未改动 nvram ***\"\nfi\necho\necho \"== 4. 安装后复核 ==\"\n$BB ls -l \"$SRC\" /nvram/0/sys_setup.sh.bak 2>/dev/null\n$BB md5sum \"$SRC\" /nvram/0/sys_setup.sh.bak\necho \"  keep-halt 行: $($BB grep -n 'keep-halt' \"$SRC\")\"\necho \"  >> 次数: $($BB grep -c '>> /var/log/scanstop.log' \"$SRC\")\"\necho \"  空间: $($BB df -k /nvram | $BB tail -1)\"\necho\necho \"== 5. 现在跑着的还是旧循环（重启后生效）==\"\n$BB ps | $BB grep -E \"rcS|logcap\" | $BB grep -v grep\n$BB ls -l /var/log/scanstop.log\n"
+  }
+ ]
+}
