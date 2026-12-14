@@ -539,6 +539,12 @@ function pollFlash(){
       msg('fl-msg','err','写入失败：'+(d.msg||'详见设备日志 /var/tmp/flash.log')+'（原来的槽与 ACTIMAGE 未改动，仍可从旧镜像启动）');
       line='失败 —— 动的是另一个槽，原镜像没坏';
       flashBusy(false);
+    } else if(d.state==='idle'){
+      // 走到这儿说明：刚点过写入，但设备上没有进程、也没有日志 —— 与其把进度条
+      // 卡在 3% 不动，不如说清楚并把按钮解锁（正常写入时 state 只会是 running）。
+      msg('fl-msg','err','没有看到写入进程（可能刚启动就退出了）；详情见设备日志 /var/tmp/flash.log');
+      line='没有在写入';
+      flashBusy(false);
     } else {
       if(d.phase==='write'){
         pct = total ? 50+45*Math.min(1,w/total) : 55;
@@ -617,7 +623,7 @@ function runSh(cmd){
 }
 function loadDiag(){
   $('sh-run').disabled=true;
-  out('$ /cgi-bin/diag  （采样 5 秒，稍等）\n');
+  out('$ /cgi-bin/diag  （只读诊断，约 1 秒）\n');
   fetchT('cgi-bin/diag',60000)
     .then(function(t){ out(t); }).catch(function(e){ out('!! '+e.message+'\n'); })
     .then(function(){ $('sh-run').disabled=false; });

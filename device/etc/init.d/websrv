@@ -127,7 +127,7 @@ case "$1" in
             echo "---- $(date) watchdog: restart ----" >> "$LOG"
             start_server
         fi
-        # 串口控制台自愈已经移到 rcS 的 5 秒循环里（/var/log/ttyraw.log 记 raw 时刻），
+        # 串口控制台自愈已经移到 rcS 的 30 秒循环里（/var/log/ttyraw.log 记 raw 时刻），
         # 这里不再重复调用，免得 websrv.log 被 "tty iflag=..." 刷满。
         # 原厂 rcS 用 "echo 5" 打开内核 console 日志；每轮巡检压回 3（只留
         # emerg/alert/crit/err），否则内核 NOTICE 级消息会一直往串口刷。

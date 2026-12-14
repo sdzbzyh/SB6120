@@ -143,7 +143,7 @@ if [ -z "$cmd" ]; then
   /cgi-bin/sh?c=top+-b+-n+1
   /cgi-bin/sh?c=cat+/proc/tty/driver/serial
   /cgi-bin/sh?c=cat+/var/log/websrv.log
-  /cgi-bin/diag                         完整只读诊断（含 5 秒采样）
+  /cgi-bin/diag                         完整只读诊断（只读，约 1 秒）
 HTML
     exit 0
 fi

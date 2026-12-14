@@ -40,7 +40,7 @@ echo "-- stdout/stderr --"
 # 真机上就是这样抓到 /proc/207/fd/4 -> /dev/console（207 = logger）。
 ls -l /proc/[0-9]*/fd/* 2>/dev/null | grep -a "console"
 echo; echo "===== raw 模式自愈记录（最近 10 次）====="
-cat /var/log/ttyraw.log 2>/dev/null || echo "(没有记录：说明 5 秒巡检每次都读到 echo=on)"
+cat /var/log/ttyraw.log 2>/dev/null || echo "(没有记录：说明 30 秒巡检每次都读到 echo=on)"
 
 echo; echo "===== /dev/null ====="
 ls -l /dev/null 2>&1; echo "rcS 时刻: $(cat /var/tmp/boot-null 2>/dev/null)"
