@@ -37,6 +37,8 @@ pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:6px;overflow:aut
 .msg.info{display:block;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
 .bar{height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin:8px 0}
 .bar>i{display:block;height:100%;width:0;background:#2563eb;transition:width .2s}
+.bar.w{height:10px;background:#dcfce7}
+.bar.w>i{background:#16a34a}
 code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 #cli-tree details{margin:1px 0 1px 16px}
 #cli-tree>details{margin-left:0}
@@ -131,10 +133,7 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
 <section id="tab-flash">
   <h2>刷写固件（UBFI）</h2>
   <div id="fl-warn" class="msg info">
-    <b>r74 起只有这一个刷写入口</b>（80 端口，busybox httpd 原生支持 POST 请求体）。
-    镜像<b>直接流式写进 mtd</b>，不落盘、不占内存；写完自动改 <code>ACTIMAGE</code> 并重启。
-    以前那个 8080 的「刷写台」已经停了 —— 它当年只是为了绕开原厂 <code>ti_webserver</code> 吞
-    POST body 的毛病，而那个服务早被换掉了。
+    镜像<b>直接流式写进 mtd</b>，不落盘、不占内存；写完自动改 <code>ACTIMAGE</code>。
   </div>
   <div id="fl-msg" class="msg"></div>
   <div class="row">
@@ -142,17 +141,21 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
   </div>
   <div class="bar"><i id="prog"></i></div>
   <div class="row">
-    <button class="act" onclick="upload()">1. 上传并校验</button>
-    <button class="act" id="btn-write" onclick="writeSlot()" disabled>2. 写入并切换</button>
+    <button class="act" id="btn-up" onclick="upload()">1. 上传并校验</button>
+    <button class="act" id="btn-write" onclick="writeSlot()" disabled>2. 写入并切换 ACTIMAGE</button>
   </div>
+  <div class="bar w"><i id="wprog"></i></div>
+  <div id="fstat" class="hint">擦除 / 写入 / 校验三个阶段都会实时显示在这里。</div>
   <div class="row">
     <span>目标分区：</span>
     <label><input type="radio" name="slot" value="1" checked> UBFI1 (<code id="s1">-</code>)</label>
     <label><input type="radio" name="slot" value="2"> UBFI2 (<code id="s2">-</code>)</label>
   </div>
   <div class="hint">
-    只能写入“当前没有在运行”的那一份镜像。写完后 <code>ACTIMAGE</code> 会指向新镜像并重启；
-    新镜像起不来时 U-Boot 会自动回退到另一份（这就是原厂的双镜像回滚机制）。
+    只能写入“当前没有在运行”的那一份镜像。写完 <code>ACTIMAGE</code> 指向新镜像，<b>重启后才生效
+    —— 本页不会重启设备</b>（要重启请到「系统」页，或串口 <code>reboot</code>）。
+    写入过程中<b>绝不能断电</b>；写坏也不影响启动，因为动的是另一个槽，原镜像与
+    <code>ACTIMAGE</code> 都没变。新镜像起不来时 U-Boot 会自动回退到另一份（原厂的双镜像回滚机制）。
     镜像必须是本机格式（<code>puma5_ubfi</code>：Boot Script + Multi Image + LZMA kernel + SquashFS）。
   </div>
 </section>
@@ -488,16 +491,73 @@ function upload(){
   xhr.onerror=function(){ msg('fl-msg','err','上传失败（网络或服务器错误）'); };
   xhr.send(f);
 }
+// r93：写入改成"后台跑 + 轮询真进度"。sbflash 在擦除/写入时逐块打日志
+// （erased N / wrote N），api 的 cmd=flashstat 把这两组数转成百分比。
+// 写入本身仍然只有 sbflash 一条路径，网页只负责调度与显示。
+var wTimer=null;
+function mb(n){ return (n/1048576).toFixed(2)+' MB'; }
+function flashBusy(on){
+  $('btn-write').disabled=on || !state.up;
+  $('btn-up').disabled=on;
+  $('file').disabled=on;
+  document.querySelectorAll('input[name=slot]').forEach(function(r){ r.disabled=on; });
+}
 function writeSlot(){
   var slot=document.querySelector('input[name=slot]:checked').value;
-  if(!state.up){ msg('fl-msg','err','请先上传'); return; }
-  if(!confirm('将写入 UBFI'+slot+' 并重启，继续？')) return;
-  msg('fl-msg','info','正在擦除并写入 UBFI'+slot+'，请勿断电…');
-  apiPost('cmd=flash&slot='+slot).then(function(t){
+  if(!state.up){ msg('fl-msg','err','请先上传并校验'); return; }
+  if(!confirm('把镜像写入 UBFI'+slot+'？\n\n'+
+              '· 先整块擦除，再写入，最后读回比对\n'+
+              '· 写完只改 ACTIMAGE，指向 UBFI'+slot+'\n'+
+              '· 不会自动重启 —— 重启后才用新镜像\n'+
+              '· 写入过程中绝不能断电')) return;
+  msg('fl-msg','info','正在启动写入…');
+  $('wprog').style.width='0%';
+  $('fstat').textContent='准备中…';
+  apiPost('cmd=flashbg&slot='+slot).then(function(t){
     var d=kv(t);
-    if(d.ok==='1'){ msg('fl-msg','ok','写入完成，正在重启…'); setTimeout(function(){location.href='/';},4000); }
-    else msg('fl-msg','err','写入失败：'+(d.error||t));
-  }).catch(function(e){ msg('fl-msg','err','写入失败：'+e.message); });
+    if(d.ok!=='1'){ msg('fl-msg','err','没能开始写入：'+(d.error||t)); return; }
+    state.slot=slot;
+    flashBusy(true);
+    msg('fl-msg','info','正在写入 UBFI'+slot+'，请勿断电…');
+    pollFlash();
+  }).catch(function(e){ msg('fl-msg','err','请求失败：'+e.message); });
+}
+function pollFlash(){
+  apiPost('cmd=flashstat').then(function(t){
+    var d=kv(t);
+    var total=parseInt(d.total,10)||0, e=parseInt(d.erased,10)||0, w=parseInt(d.wrote,10)||0;
+    var el=d.elapsed?('　已用 '+d.elapsed+' 秒'):'';
+    var pct=0, line='';
+    if(d.state==='done'){
+      pct=100;
+      line='完成 —— 镜像已进 UBFI'+state.slot+'，ACTIMAGE 已指向它'+el;
+      msg('fl-msg','ok','写入完成，ACTIMAGE 已切到 UBFI'+state.slot+'；重启后生效（本页不重启设备）。');
+      flashBusy(false);
+      loadStatus();
+    } else if(d.state==='fail'){
+      msg('fl-msg','err','写入失败：'+(d.msg||'详见设备日志 /var/tmp/flash.log')+'（原来的槽与 ACTIMAGE 未改动，仍可从旧镜像启动）');
+      line='失败 —— 动的是另一个槽，原镜像没坏';
+      flashBusy(false);
+    } else {
+      if(d.phase==='write'){
+        pct = total ? 50+45*Math.min(1,w/total) : 55;
+        line = '写入 '+mb(w)+' / '+mb(total);
+      } else if(d.phase==='erase'){
+        pct = total ? 45*Math.min(1,e/total) : 8;
+        line = '擦除 '+mb(e)+' / '+mb(total);
+      } else {
+        pct = 3; line='校验镜像头…';
+      }
+      line += el;
+    }
+    if(d.slot) state.slot=d.slot;
+    if(pct>0) $('wprog').style.width=pct.toFixed(1)+'%';
+    $('fstat').textContent=line;
+    if(d.state==='running') wTimer=setTimeout(pollFlash,700);
+  }).catch(function(e){
+    $('fstat').textContent='进度查询失败：'+e.message+'（写入可能还在继续，稍后自动重试）';
+    wTimer=setTimeout(pollFlash,2000);
+  });
 }
 // ---- command channel ----
 function out(t){
@@ -838,8 +898,21 @@ function reboot(){
   apiPost('cmd=reboot').then(function(){ msg('sys-msg','info','已发送重启命令'); })
     .catch(function(){ msg('sys-msg','info','已发送重启命令'); });
 }
+// r93：页面刷回来后如果设备上还有一次写入在跑，自动接上进度条
+function flashResume(){
+  apiPost('cmd=flashstat').then(function(t){
+    var d=kv(t);
+    if(d.state==='running'){
+      var slot=document.querySelector('input[name=slot]:checked').value;
+      state.slot=slot;
+      flashBusy(true);
+      msg('fl-msg','info','设备上还有一次写入在进行，已接上进度显示…');
+      pollFlash();
+    }
+  }).catch(function(){});
+}
 // 每个初始化各自独立，任何一个出错都不影响其它标签页
-[loadStatus, loadEnv, loadCliTree, ethRefresh, natLoad].forEach(function(f){
+[loadStatus, loadEnv, loadCliTree, ethRefresh, natLoad, flashResume].forEach(function(f){
   try { f(); } catch(e) { if(window.console) console.error(e); }
 });</script>
 </body>

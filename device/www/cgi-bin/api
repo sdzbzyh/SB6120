@@ -229,4 +229,96 @@ case "$QUERY_STRING" in
       ;;
 esac
 
+# ---- r93：异步写 flash + 真实进度 ------------------------------------------
+# 以前 `cmd=flash` 是同步的：sbflash 擦除→写入→读回比对，几十秒里网页只能干等，
+# 看不出是"在写"还是"已经死了"。这里把**同一条 cmd=flash** 放到后台跑，把它的
+# stdout 当进度来源 —— do_write() 每擦一个块打一行 `erased N`，每写 128 KB 打一行
+# `wrote N`（device/src/sbflash.c）。网页轮询 cmd=flashstat 拿这两组数。
+# 注意：写入逻辑一行没改，还是 sbflash 那条真机上验证过的路径；本文件只负责调度与读进度。
+case "$QUERY_STRING" in
+  cmd=flashbg*)
+      slot=${QUERY_STRING#*slot=}
+      slot=${slot%%&*}
+      case "$slot" in
+        1|2) ;;
+        *) printf 'Content-Type: text/plain\r\n\r\n'; printf 'ok=0\r\nerror=bad slot\r\n'; exit 0 ;;
+      esac
+      if [ ! -s /var/tmp/upload.bin ]; then
+          printf 'Content-Type: text/plain\r\n\r\n'
+          printf 'ok=0\nerror=没有上传的镜像（/var/tmp/upload.bin 是空的）\n'
+          exit 0
+      fi
+      if [ -f /var/tmp/flash.pid ]; then
+          p=$(/bin/busybox-musl cat /var/tmp/flash.pid 2>/dev/null)
+          if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then
+              printf 'Content-Type: text/plain\r\n\r\n'
+              printf 'ok=0\nerror=上一次写入还没结束（pid %s）\n' "$p"
+              exit 0
+          fi
+      fi
+      rm -f /var/tmp/flash.log
+      printf '%s\n' "$slot" > /var/tmp/flash.slot
+      /bin/busybox-musl date +%s > /var/tmp/flash.start
+      /bin/busybox-musl nohup /usr/sbin/sbflash www "cmd=flash&slot=$slot" POST 0 \
+          >/var/tmp/flash.log 2>&1 </dev/null &
+      echo $! > /var/tmp/flash.pid
+      printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+      printf 'ok=1\npid=%s\nslot=%s\nsize=%s\n' \
+             "$!" "$slot" "$(/bin/busybox-musl stat -c %s /var/tmp/upload.bin 2>/dev/null)"
+      exit 0
+      ;;
+  cmd=flashstat*)
+      printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+      BB=/bin/busybox-musl
+      L=/var/tmp/flash.log
+      pid=$($BB cat /var/tmp/flash.pid 2>/dev/null)
+      alive=0
+      [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && alive=1
+      total=$($BB stat -c %s /var/tmp/upload.bin 2>/dev/null)
+      [ -n "$total" ] || total=0
+      erased=$($BB grep -a '^erased ' "$L" 2>/dev/null | $BB tail -1 | cut -d' ' -f2)
+      wrote=$($BB grep -a '^wrote ' "$L" 2>/dev/null | $BB tail -1 | cut -d' ' -f2)
+      nb_e=$($BB grep -ac '^erased ' "$L" 2>/dev/null)
+      nb_w=$($BB grep -ac '^wrote ' "$L" 2>/dev/null)
+      [ -n "$erased" ] || erased=0
+      [ -n "$wrote" ] || wrote=0
+      [ -n "$nb_e" ] || nb_e=0
+      [ -n "$nb_w" ] || nb_w=0
+      start=$($BB cat /var/tmp/flash.start 2>/dev/null)
+      now=$($BB date +%s)
+      # 不用 $(( ))：这台机器的 sh 历史上被裁过算术展开，用 awk 算差值最稳
+      el=$($BB awk -v a="${start:-0}" -v b="$now" 'BEGIN{print b-a}' 2>/dev/null)
+      [ -n "$el" ] || el=0
+      if $BB grep -qa '^ok=1' "$L" 2>/dev/null; then
+          state=done
+      elif $BB grep -qaE 'error=|FAILED|MEMERASE|write @' "$L" 2>/dev/null; then
+          state=fail
+      elif [ "$alive" = "1" ]; then
+          state=running
+      else
+          state=fail
+      fi
+      case "$state" in
+        done) phase=done ;;
+        fail) phase=fail ;;
+        *)
+          if [ "$nb_w" != "0" ]; then phase=write
+          elif [ "$nb_e" != "0" ]; then phase=erase
+          else phase=start ; fi
+          ;;
+      esac
+      printf 'state=%s\nphase=%s\nslot=%s\ntotal=%s\nerased=%s\nwrote=%s\nelapsed=%s\n' \
+             "$state" "$phase" "$($BB cat /var/tmp/flash.slot 2>/dev/null)" \
+             "$total" "$erased" "$wrote" "$el"
+      # 失败/拒绝时把 sbflash 的那句人话带上去（例如"该镜像正在运行，请选另一份"）
+      if [ "$state" != "running" ]; then
+          msg=$($BB grep -aE '^error=' "$L" 2>/dev/null | $BB tail -1 | cut -d= -f2-)
+          [ -n "$msg" ] && printf 'msg=%s\n' "$msg"
+          tail1=$($BB grep -aE 'FAILED|MEMERASE|write @' "$L" 2>/dev/null | $BB tail -1)
+          [ -n "$tail1" ] && printf 'msg=%s\n' "$tail1"
+      fi
+      exit 0
+      ;;
+esac
+
 exec /usr/sbin/sbflash www "$QUERY_STRING" "${REQUEST_METHOD:-GET}" "${CONTENT_LENGTH:-0}"
