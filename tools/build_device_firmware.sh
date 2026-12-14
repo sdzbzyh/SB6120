@@ -793,6 +793,7 @@ LITE_MODE = "1" if os.environ.get("LITE") == "1" else ("2" if os.environ.get("LI
 if LITE_MODE:
     p = rfs + "/etc/scripts/docsis.pcd"
     s = open(p, "rb").read()
+    n_before = s.count(b"RULE = ")
     if LITE_MODE == "2":
         # --- lite2（r87）：只关 SNMP + QoS，合计约 3.2 MB -------------------
         # r86-lite 的真机结果：eth0 RX 614 帧、br0/lan0 RX 0（§68.4）—— 桥没把物理口收进来。
@@ -831,10 +832,29 @@ if LITE_MODE:
             keep = [x for x in parts if x.strip() not in kill]
             if len(keep) != len(parts):
                 changed += 1
-                body = b",".join(keep)
+                # r89 真机定案（pcd_error_log.txt）：摘完只剩一个光秃秃的 `RULE_COMPLETED`
+                # 是**非法**的 —— pcd 报 "Invalid or missing start condition token for NONE"
+                # → "Unable to parse RULE_COMPLETED" → "premature termination"，
+                # 然后**整份文件从这一行起后面的规则全部不加载**。r86-lite/r87-lite2 网口不通
+                # 就是这个：EVENTMNGR 在第 851 行被摘成裸 RULE_COMPLETED，于是它后面的
+                # DISPATCHER / MACDRIVER / MACMANAGER / 各 manager 全没了，桥自然接不上。
+                # 合法写法：补一个"一定会完成、而且很早完成"的规则名。
+                # 注意 keep[0] 带着 "START_COND = " 前缀，别跟裸关键字比
+                if len(keep) == 1 and keep[0].rstrip().endswith(b"RULE_COMPLETED"):
+                    body = keep[0].rstrip() + b",DOCSIS_HALREADY"
+                else:
+                    body = b",".join(keep)
         out.append(body + cr)
     joined = b"\n".join(out)
-    # 后置断言：整份文件必须仍然只有 CRLF（每个 \\n 前面都得是 \\r）
+    # 后置断言 2（r89）：任何 START_COND 都不许只剩一个裸 RULE_COMPLETED —— 那会让 pcd
+    # 从这一行起放弃整份文件（见上）。同时规则总数必须与 factory 一致（不许丢规则）。
+    bare = [ln for ln in joined.split(b"\n")
+            if ln.rstrip(b"\r").strip() == b"START_COND = RULE_COMPLETED"]
+    if bare:
+        raise SystemExit("lite: %d 行 START_COND 只剩裸 RULE_COMPLETED（pcd 会中止解析）" % len(bare))
+    if joined.count(b"RULE = ") != n_before:
+        raise SystemExit("lite: 规则数从 %d 变成 %d —— 不许丢规则" % (n_before, joined.count(b"RULE = ")))
+    # 后置断言 3：整份文件必须仍然只有 CRLF（每个 \\n 前面都得是 \\r）
     bad = [i for i, ch in enumerate(joined) if ch == 0x0A and (i == 0 or joined[i - 1] != 0x0D)]
     if bad:
         raise SystemExit("lite: docsis.pcd 里 %d 处裸 LF（首个在 %d）" % (len(bad), bad[0]))
