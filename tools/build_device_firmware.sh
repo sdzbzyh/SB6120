@@ -66,7 +66,8 @@ BB_REPOINT=none
 for a in "$@"; do
     case "$a" in
         --install) OVERLAY=1 ;;
-        --lite)    LITE=1 ;;      # 关掉 SNMP / BPI / QoS 三组非核心守护进程（实验版）
+        --lite)    LITE=1 ;;      # v1：关掉 SNMP / BPI / QoS 五条规则（实验版，真机上 LAN 不通，见 §68）
+        --lite2)   LITE2=1 ;;     # v2：只关 SNMP + QoS，BPI 三件保持 factory 原样
         --bb-base)  BB_REPOINT=base ;;
         --bb-shell) BB_REPOINT=shell ;;
         --bb-all)   BB_REPOINT=all ;;
@@ -74,8 +75,9 @@ for a in "$@"; do
     esac
 done
 [ "$LITE" = "1" ] && VER="$VER-lite"
+[ "$LITE2" = "1" ] && VER="$VER-lite2"
 [ "$BB_REPOINT" != "none" ] && VER="$VER-bb$BB_REPOINT"
-export LITE BB_REPOINT
+export LITE LITE2 BB_REPOINT
 
 cd "$REPO"
 [ -x "$MKSQUASHFS" ] || { echo "missing mksquashfs: $MKSQUASHFS (run tools/build-mksquashfs.sh)" >&2; exit 1; }
@@ -787,11 +789,24 @@ else:
 # 否则 pcd 会等一个永远不会完成的规则（实测工厂配置里没有任何 ACTIVE=NO 的规则
 # 被 ACTIVE=YES 的规则依赖，所以这一步必须自己做）。
 import os
-if os.environ.get("LITE") == "1":
+LITE_MODE = "1" if os.environ.get("LITE") == "1" else ("2" if os.environ.get("LITE2") == "1" else "")
+if LITE_MODE:
     p = rfs + "/etc/scripts/docsis.pcd"
     s = open(p, "rb").read()
-    kill = [b"DOCSIS_BPIAUTH", b"DOCSIS_BPITEK", b"DOCSIS_BPISAMAP",
-            b"DOCSIS_SNMPAGENT", b"DOCSIS_QOSDSXSM"]
+    if LITE_MODE == "2":
+        # --- lite2（r87）：只关 SNMP + QoS，合计约 3.2 MB -------------------
+        # r86-lite 的真机结果：eth0 RX 614 帧、br0/lan0 RX 0（§68.4）—— 桥没把物理口收进来。
+        # 五个被关的守护里，只有 bpi_auth 调用 Dbridge_SetDbrige_Mode（strings 证据；
+        # 另三个调用者是 dbridge_init / dispatcher / docsis_mac_manager，lite 里都还在跑）。
+        # 所以 bpi_auth 最可能就是"把 LAN 口接进桥"的那一步 —— lite2 把它和 BPI 另外两件留下。
+        # 关哪几条可以用 LITE2_RULES 覆盖（逗号分隔的规则名），默认 SNMP + QoS = ~3.2 MB。
+        #   LITE2_RULES=DOCSIS_SNMPAGENT                  只关 SNMP（~2.0 MB，最小改动）
+        #   LITE2_RULES=DOCSIS_SNMPAGENT,DOCSIS_QOSDSXSM  默认
+        names = os.environ.get("LITE2_RULES", "DOCSIS_SNMPAGENT,DOCSIS_QOSDSXSM").split(",")
+        kill = [n.strip().encode() for n in names if n.strip()]
+    else:
+        kill = [b"DOCSIS_BPIAUTH", b"DOCSIS_BPITEK", b"DOCSIS_BPISAMAP",
+                b"DOCSIS_SNMPAGENT", b"DOCSIS_QOSDSXSM"]
     for name in kill:
         i = s.find(b"RULE = " + name)
         if i < 0:
@@ -826,7 +841,8 @@ if os.environ.get("LITE") == "1":
     if joined.count(b"ACTIVE = YES") + joined.count(b"ACTIVE = NO") < 1:
         raise SystemExit("lite: docsis.pcd 里 ACTIVE 行不见了")
     open(p, "wb").write(joined)
-    print("   docsis.pcd: lite -> BPI*/SNMPAGENT/QOSDSXSM = NO，%d 行 START_COND 已摘除依赖" % changed)
+    print("   docsis.pcd: lite%s -> %s = NO，%d 行 START_COND 已摘除依赖"
+          % (LITE_MODE, "/".join(x.decode() for x in kill), changed))
 
     # r75：规则关掉之后，SNMP 那套文件在 lite 里就是死重量 —— 一并摘掉。
     # 证据：`readelf -d` 扫遍整棵 rootfs，没有任何二进制的 DT_NEEDED 里有 libsnmp.so
@@ -834,10 +850,12 @@ if os.environ.get("LITE") == "1":
     #      两个**工厂脚本**按名字提到 snmp_agent_cm / snmpcmd，正常开机不会碰。
     # bpi_* / qos_dsx_sm 只有七十来 KB，留着不删（万一有脚本按名字找它们）。
     freed = 0
+    do_snmp = b"DOCSIS_SNMPAGENT" in kill
     # r86：库的真名是 lib/libusnmp.so（多一个 u）。原来写 lib/libsnmp.so，
     # os.path.exists 为假，于是 322 KB 的那份库一直躺在 lite 里 —— 而它唯一的
     # 使用者 snmp_agent_cm 已经被删掉了（grep -rl "libusnmp.so" 只命中那一个二进制）。
-    for rel in ("lib/libusnmp.so", "lib/libsnmp.so", "usr/sbin/snmp_agent_cm", "usr/sbin/snmpcmd"):
+    for rel in (("lib/libusnmp.so", "lib/libsnmp.so", "usr/sbin/snmp_agent_cm", "usr/sbin/snmpcmd")
+                if do_snmp else ()):
         f = os.path.join(rfs, rel)
         if os.path.exists(f):
             freed += os.path.getsize(f)
@@ -845,14 +863,21 @@ if os.environ.get("LITE") == "1":
     print("   lite: 删掉 SNMP 三件（libsnmp/snmp_agent_cm/snmpcmd），省 %d KB" % (freed // 1024))
     # 留个标记文件：网页「系统 → 一键体检」会据此说明这是 lite
     with open(os.path.join(rfs, "etc/sb6120-lite"), "w") as fh:
-        fh.write("lite: SNMP / BPI / QoS 未启用（docsis.pcd 五条规则 ACTIVE=NO\n"
-                 "      + libsnmp.so / snmp_agent_cm / snmpcmd 已移除）。\n")
+        off = " ".join(x.decode().replace("DOCSIS_", "") for x in kill)
+        fh.write("lite%s: 关闭 %s（docsis.pcd 这几条 ACTIVE=NO，其余规则与 factory 一致）\n"
+                 "      %s\n"
+                 % (LITE_MODE, off,
+                    "libusnmp.so / snmp_agent_cm / snmpcmd 已移除。" if do_snmp
+                    else "文件一个没删（只关规则）。"))
 
     # 网页「原生功能」页同步标成"关"，别让页面和实际对不上
     p = rfs + "/www/natfeat.htm"
     lines = open(p, "rb").read().split(b"\n")
     hit = 0
-    target = (b"snmp_agent_cm", b"bpi_auth", b"bpi_tek", b"bpi_sa_map", b"qos_dsx_sm")
+    RMAP = {b"DOCSIS_SNMPAGENT": b"snmp_agent_cm", b"DOCSIS_QOSDSXSM": b"qos_dsx_sm",
+            b"DOCSIS_BPIAUTH": b"bpi_auth", b"DOCSIS_BPITEK": b"bpi_tek",
+            b"DOCSIS_BPISAMAP": b"bpi_sa_map"}
+    target = tuple(RMAP[k] for k in kill)
     for k, line in enumerate(lines):
         f = line.split(b"|")
         # 首行是 "# group|name|cfg|proc|desc" 表头，数据行没有 '#' 前缀
