@@ -1,0 +1,13 @@
+{
+ "id": "0111",
+ "note": "长跑读数（只读，**建议 00:47 之后跑**；跑之前别重启，`/var/tmp` 是 ramfs，重启就没了）。三件事：1) 把 0110 那个 6 小时采样器的**全部样本**打出来，并用 awk 算 MemFree/slab/vma/task/pcdlog 的首末与极值（判断有没有缓慢泄漏）；2) 体检正文去掉响应头后看真实行数与有没有非 `ok` 行（0110 只看到响应头，是我探针的顺序写错了）；3) 顺手三行健康（uptime / MemFree+Cached / scanstop 尺寸 / pcdlog 字节 / sleep 环个数）。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "长跑样本 + 趋势小结 + 体检正文 + 三行健康",
+   "body": "BB=/bin/busybox-musl\nget() { printf \"GET %s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n\" \"$1\" | $BB nc 127.0.0.1 80 2>/dev/null; }\necho \"== 1. 6 小时采样器（0110 起的，12 条 ×30 min）==\"\n$BB ps | $BB grep -a longrun | $BB grep -v grep || echo \"  采样进程已结束\"\necho \"  文件: $($BB stat -c %s /var/tmp/longrun.log 2>/dev/null) 字节, $($BB wc -l < /var/tmp/longrun.log 2>/dev/null) 行\"\necho \"----- 全部样本 -----\"\n$BB cat /var/tmp/longrun.log 2>/dev/null\necho\necho \"== 2. 趋势小结（用 awk 只算关键几列，避免我肉眼数错）==\"\n$BB awk '/^[0-9]+ /{\n   n++; mf=$5; ca=$6; sl=$7; vma=$8; tk=$9; sk=$10; sq=$11; pc=$14; ld=$16;\n   sub(\"memfree=\",\"\",mf); sub(\"cached=\",\"\",ca); sub(\"slab=\",\"\",sl); sub(\"vma=\",\"\",vma);\n   sub(\"task=\",\"\",tk); sub(\"sock=\",\"\",sk); sub(\"sqnode=\",\"\",sq); sub(\"pcdlog=\",\"\",pc); sub(\"load=\",\"\",ld);\n   if(n==1){f_mf=mf; f_sl=sl; f_vma=vma; f_tk=tk; f_pc=pc}\n   l_mf=mf; l_sl=sl; l_vma=vma; l_tk=tk; l_pc=pc;\n   if(mf<min_mf||n==1)min_mf=mf; if(mf>max_mf)max_mf=mf\n }\n END{\n   printf \"  样本数=%d  MemFree: 首=%s 末=%s 最小=%s 最大=%s (kB)\\n\", n, f_mf, l_mf, min_mf, max_mf;\n   printf \"  slab: 首=%s 末=%s   vma: 首=%s 末=%s   task: 首=%s 末=%s\\n\", f_sl, l_sl, f_vma, l_vma, f_tk, l_tk;\n   printf \"  pcdlog: 首=%s 末=%s（不变=没有新错误）\\n\", f_pc, l_pc;\n }' /var/tmp/longrun.log 2>/dev/null\necho\necho \"== 3. 一键体检正文（去掉响应头，看行数与有没有非 ok）==\"\nget \"/cgi-bin/health\" | $BB tr -d '\\r' | $BB sed '1,/^$/d' > /var/tmp/hb.txt\necho \"  正文行数: $($BB wc -l < /var/tmp/hb.txt)  字节: $($BB wc -c < /var/tmp/hb.txt)\"\necho \"  非 ok 的行:\"; $BB grep -av '|ok|' /var/tmp/hb.txt | $BB sed 's/^/    /'\necho \"  前 4 行:\"; $BB head -4 /var/tmp/hb.txt | $BB sed 's/^/    /'\necho\necho \"== 4. 顺手三行健康 ==\"\necho \"  uptime: $($BB cat /proc/uptime)\"\necho \"  MemFree: $($BB awk '/^MemFree:/{print $2}' /proc/meminfo) kB   Cached: $($BB awk '/^Cached:/{print $2}' /proc/meminfo) kB\"\necho \"  scanstop.log: $($BB wc -c < /var/log/scanstop.log) 字节 / $($BB grep -ac keep-halt /var/log/scanstop.log) 行 keep-halt\"\necho \"  pcdlog: $($BB wc -c < /nvram/pcd_error_log.txt) 字节\"\necho \"  sleep 环: $($BB ps | $BB grep -cE 'sleep (10|30|60)$')\"\necho \"__DONE__\"\n"
+  }
+ ]
+}
