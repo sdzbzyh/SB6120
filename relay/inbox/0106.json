@@ -1,0 +1,20 @@
+{
+ "id": "0106",
+ "note": "**刷完 r94 重启后跑这张单**（只读）：① 版本/uptime/网络模式 ② `ps`（看 rcS 的 sleep 是不是 30）③ 三个日志体积，重点是 `scanstop.log` 应恒定 ~30 B ④ nvram 心跳脚本 md5 与第 39 行⑤ `pcd_error_log` 字节数（刷机前 3898，用来判定每开机重写还是累积）⑥ 等 90 秒确认覆盖写生效⑦ `flashstat` 应为 idle ⑧ 体检 ⑨ 首页字节。全程不写设备。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 200,
+   "note": "身份 + 进程 + 日志 + nvram + 90 秒覆盖写验证",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. 身份 ==\"\n$BB cat /etc/versions\necho \"  uptime: $($BB cat /proc/uptime)\"\necho \"  ethmode: $(cat /var/tmp/ethmode 2>/dev/null)\"\necho\necho \"== 2. 进程（应无僵尸；rcS 的 sleep 应由 5 变 30）==\"\n$BB ps\necho\necho \"== 3. 日志体积（重点：scanstop.log 应恒定 ~30 B）==\"\n$BB ls -l /var/log/messages /var/log/ttyraw.log /var/log/scanstop.log /var/log/websrv.log\necho \"  scanstop.log 行数: $($BB wc -l < /var/log/scanstop.log)\"\necho \"  scanstop.log 内容:\"\n$BB cat /var/log/scanstop.log\necho\necho \"== 4. nvram 心跳脚本（应该是 1669 B / md5 805e02a8...，第 39 行是覆盖写 >）==\"\n$BB ls -l /nvram/0/sys_setup.sh /nvram/0/sys_setup.sh.bak\n$BB md5sum /nvram/0/sys_setup.sh\n$BB grep -n 'keep-halt' /nvram/0/sys_setup.sh\necho\necho \"== 5. pcd_error_log 字节数（刷机前是 3898）与 nvram 余量 ==\"\n$BB wc -c < /nvram/pcd_error_log.txt\n$BB df -k /nvram\necho\necho \"== 6. 等 90 秒，看 scanstop.log 是覆盖写还是还在追加 ==\"\nS1=$($BB wc -c < /var/log/scanstop.log); T1=$($BB date +%H:%M:%S)\nsleep 90\nS2=$($BB wc -c < /var/log/scanstop.log); T2=$($BB date +%H:%M:%S)\necho \"  之前 $S1 B（$T1） / 之后 $S2 B（$T2）\"\necho \"  期望：两次字节数相同（覆盖写生效），且 mtime 就在刚才\"\n$BB ls -l /var/log/scanstop.log\n"
+  },
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "flashstat idle / 体检 / 首页",
+   "body": "BB=/bin/busybox-musl\nreq() {\n    printf 'POST /cgi-bin/api?%s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\nContent-Length: 0\\r\\n\\r\\n' \"$1\" \\\n      | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r'\n}\necho \"== 7. cmd=flashstat（没在写入时应 state=idle、elapsed=0）==\"\nreq \"cmd=flashstat\" | $BB sed -n '/^$/,$p' | $BB tail -8\necho\necho \"== 8. cmd=health 前 6 行（看整体是否正常）==\"\nreq \"cmd=health\" | $BB sed -n '/^$/,$p' | $BB head -8\necho\necho \"== 9. 首页字节数 ==\"\nreq \"\" | $BB sed -n '/^$/,$p' | $BB wc -c\n"
+  }
+ ]
+}
