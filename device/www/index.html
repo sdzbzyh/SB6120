@@ -398,6 +398,7 @@ function loadStatus(){
     $('t-status').innerHTML=rows||'<tr><th>无数据</th><td></td></tr>';
     $('hdr-ver').textContent=d.version||'SB6120';
     $('hdr-act').textContent='ACTIMAGE='+(d.actimage||'?');
+    setSlotDefault(d.actimage);
     loadParts();
     loadNet();
   }).catch(function(e){ msg('bk-msg','err','状态读取失败：'+e.message); });
@@ -413,6 +414,30 @@ function loadNet(){
     });
     $('t-net').innerHTML=rows||'<tr><th>无数据</th><td></td></tr>';
   }).catch(function(e){ $('t-net').innerHTML='<tr><th>读取失败</th><td>'+esc(e.message)+'</td></tr>'; });
+}
+// sbflash 的 cmd=flash 里 `act == slot` 就拒绝（"该镜像正在运行，请选另一份"），
+// 而 act 读的是 ACTIMAGE。所以默认替用户选好"另一个"槽，并把 ACTIMAGE 指向的那个置灰，
+// 免得点了写入才发现选错。只改 input 的 disabled / checked 和一个角标，不碰 label 里的内容
+// （label 里还有 <code id="s1"> 这些由 loadParts 填字的元素，改 textContent 会把它们弄丢）。
+function setSlotDefault(act){
+  var rs=document.querySelectorAll('input[name=slot]');
+  if(!rs.length) return;
+  var any=false;
+  rs.forEach(function(r){
+    var busy = (act && String(r.value)===String(act));
+    r.setAttribute('data-act', busy?'1':'0');
+    r.disabled = busy;
+    if(!busy && !any){ r.checked=true; any=true; }   // 只勾第一个能写的，别把两个都勾上
+    var lab=r.parentNode;
+    if(!lab || !lab.appendChild) return;
+    var tag=null, kids=lab.children||[];
+    for(var i=0;i<kids.length;i++){ if(kids[i].className==='srtag'){ tag=kids[i]; break; } }
+    if(!tag){ tag=document.createElement('i'); tag.className='srtag';
+              tag.style.fontStyle='normal'; tag.style.color='#b45309'; tag.style.fontSize='12px';
+              lab.appendChild(tag); }
+    tag.textContent = busy ? '　← ACTIMAGE 指向它，不能写' : '';
+  });
+  if(!any){ rs.forEach(function(r){ r.disabled=false; }); }   // ACTIMAGE 读不到就都放开
 }
 function loadParts(){
   api('cmd=parts').then(function(t){
@@ -500,7 +525,9 @@ function flashBusy(on){
   $('btn-write').disabled=on || !state.up;
   $('btn-up').disabled=on;
   $('file').disabled=on;
-  document.querySelectorAll('input[name=slot]').forEach(function(r){ r.disabled=on; });
+  document.querySelectorAll('input[name=slot]').forEach(function(r){
+    r.disabled = on || r.getAttribute('data-act')==='1';   // 写完解锁时也别把“不能写”的那个打开
+  });
 }
 function writeSlot(){
   var slot=document.querySelector('input[name=slot]:checked').value;
