@@ -324,6 +324,14 @@ python3 tools/emu_sbflash.py device/bin/sbflash recv 3 firmware/puma5_ubfi-1.0.6
 
 python3 tools/emu_sbflash.py device/bin/sbflash recv 3 <改了一个字节的镜像>
 #   -> status=invalid  [exit=1]
+
+# r95：整条“网页点写入”的链路（cmd=flash 读的是 /var/tmp/upload.bin，用 --upload-file 预置）
+python3 tools/emu_sbflash.py device/bin/sbflash www "cmd=flash&slot=2" \
+        --method POST --upload-file firmware/puma5_ubfi-1.0.6.15-r95-bball.bin --dump /tmp/dev.bin
+#   -> verify: status=valid；erased 58 bar / wrote 39 bar；verify=ok status=written status=ok ok=1
+#      env1/env2 ACTIMAGE 变 2；UBFI2 == uploaded image: True、UBFI1 未动
+#   --dump 要给一份“当前真机”的镜像：槽 1 = 正在跑的版本、槽 2 = 另一个版本，ACTIMAGE 用
+#   tools/env_tool.py set <dump> ACTIMAGE 1 -o <out> 改成 1（env 的 CRC 会被重算）
 ```
 
 `sbflash` 自己用 zig 编（freestanding，无 libc）：
