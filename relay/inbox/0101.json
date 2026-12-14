@@ -1,0 +1,13 @@
+{
+ "id": "0101",
+ "note": "0100 定案后补测（只读）：① /nvram/0/sys_setup.sh 里那个 keep-halt 循环（pid 204）就是每分钟往 scanstop.log 追加一行、一天 60 KB 的源头，先把它现在的样子抓下来 ② cli 的 soc 驱动引用计数是否随迭代上涨 ③ dmesg 里 FcUtils 报错的上下文与次数 ④ flash 余量。最后等 190 秒再测一次引用计数。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 300,
+   "note": "sys_setup 现状 + 引用计数趋势 + FcUtils + df",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. /nvram/0/sys_setup.sh 现状（keep-halt 循环就在这个文件里）==\"\n$BB ls -l /nvram/0/sys_setup.sh\n$BB md5sum /nvram/0/sys_setup.sh\necho \"--- keep-halt / cli 相关行 ---\"\n$BB grep -n \"keep-halt\\|/usr/sbin/cli\\|sleep 40\\|sleep 60\" /nvram/0/sys_setup.sh\necho \"--- rcS 怎么引它的 ---\"\n$BB grep -n \"sys_setup\" /etc/init.d/rcS\necho\necho \"== 2. scanstop.log 增长速度（现在是每分钟一行，一天约 60 KB）==\"\n$BB ls -l /var/log/scanstop.log\n$BB tail -3 /var/log/scanstop.log\necho\necho \"== 3. cli 的 soc 驱动引用计数有没有随迭代上涨 ==\"\necho \"--- 计数 ---\"\necho \"  socDriverOpen 行数: $($BB dmesg 2>/dev/null | $BB grep -c socDriverOpen)\"\necho \"  socDriverRelease 行数: $($BB dmesg 2>/dev/null | $BB grep -c socDriverRelease)\"\necho \"--- 最早 2 条 ---\"\n$BB dmesg 2>/dev/null | $BB grep socDriver | $BB head -2\necho \"--- 最近 4 条 ---\"\n$BB dmesg 2>/dev/null | $BB grep socDriver | $BB tail -4\necho\necho \"== 4. FcUtils 那条报错是什么、出现几次 ==\"\necho \"  FcUtils 行数: $($BB dmesg 2>/dev/null | $BB grep -c FcUtils)\"\n$BB dmesg 2>/dev/null | $BB grep -B2 -A2 FcUtils | $BB head -20\necho \"--- dmesg 总行数 / printk 级别 ---\"\necho \"  dmesg 行数: $($BB dmesg 2>/dev/null | $BB wc -l)\"\n$BB cat /proc/sys/kernel/printk\necho\necho \"== 5. 等 190 秒（约 3 次 keep-halt 迭代）再看引用计数 ==\"\nsleep 190\necho \"--- 190 秒后 ---\"\necho \"  socDriverOpen 行数: $($BB dmesg 2>/dev/null | $BB grep -c socDriverOpen)\"\necho \"  socDriverRelease 行数: $($BB dmesg 2>/dev/null | $BB grep -c socDriverRelease)\"\n$BB dmesg 2>/dev/null | $BB grep socDriver | $BB tail -4\necho \"  scanstop.log 现在: $($BB ls -l /var/log/scanstop.log)\"\necho\necho \"== 6. flash 余量 ==\"\n$BB df 2>/dev/null || echo \"  (no df)\"\necho \"--- /proc/mtd ---\"\n$BB cat /proc/mtd\necho \"--- mount ---\"\n$BB cat /proc/mounts | $BB head -12\n"
+  }
+ ]
+}
