@@ -1,0 +1,20 @@
+{
+ "id": "0095",
+ "note": "udhcpc 实战第 0/1 步：先复验 0053 那条'DHCP 客户端被平台杀'的老结论。A 段全是只读（模式/日志/兜底文件/网口/ARP/候选二进制）；B 段用只写日志的 -s 回调做两次探测，不改地址/路由/DNS。判读：probe.log 出现 bound ip=… 就说明客户端能用（0053 过期）；出现 Killed 或秒退就说明仍被拦，下一步查凶手。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "A 只读现状",
+   "body": "BB=/bin/busybox-musl\necho \"== A1. 现在是什么模式 ==\"\n$BB cat /var/tmp/ethmode 2>/dev/null || echo \"(没有 /var/tmp/ethmode)\"\necho\necho \"== A2. ethauto.log 最后 25 行（它自己怎么想的）==\"\n$BB tail -25 /var/tmp/ethauto.log 2>/dev/null || echo \"(没有日志)\"\necho\necho \"== A3. 兜底文件在不在 ==\"\n$BB ls -l /nvram/ethauto.static /nvram/ethauto.last 2>&1\necho \"--- ethauto.static 内容 ---\"\n$BB cat /nvram/ethauto.static 2>/dev/null\necho \"--- ethauto.last 内容 ---\"\n$BB cat /nvram/ethauto.last 2>/dev/null\necho\necho \"== A4. 网口与路由 ==\"\n$BB ifconfig lan0 2>/dev/null | $BB grep -E \"inet addr|packets|MTU\"\necho \"--- 别名 lan0:0 ---\"\n$BB ifconfig lan0:0 2>/dev/null | $BB grep \"inet addr\" || echo \"(没有别名)\"\necho \"--- route -n ---\"\n$BB route -n 2>/dev/null\necho\necho \"== A5. 邻居 ARP（follow 模式的判据）==\"\n$BB cat /proc/net/arp\necho\necho \"== A6. udhcpc 候选是谁 ==\"\n$BB ls -l /sbin/udhcpc /sbin/ti_udhcpc /bin/busybox-musl 2>&1\nif $BB --list 2>/dev/null | $BB grep -qx udhcpc; then echo \"busybox: 有 udhcpc applet\"; else echo \"busybox: 没有 udhcpc\"; fi\necho\necho \"== A7. DNS ==\"\n$BB cat /var/tmp/resolv.conf 2>/dev/null\necho\necho \"== A8. 现在有没有 udhcpc/udhcpd 在跑 ==\"\n$BB ps | $BB grep -E \"udhcpc|udhcpd\" | $BB grep -v grep || echo \"(一个都没有)\"\n"
+  },
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 180,
+   "note": "B 两次探测（只写日志）",
+   "body": "BB=/bin/busybox-musl\necho \"== B0. 造一个只写日志的 udhcpc 回调（不改地址/路由/DNS）==\"\n$BB rm -f /var/tmp/probe.log /var/tmp/p.pid /var/tmp/u1.log /var/tmp/u2.log\ncat > /var/tmp/probe.sh <<'EOF'\n#!/bin/sh\necho \"$1 ip=$ip gw=$router dns=$dns mask=$subnet\" >> /var/tmp/probe.log\nEOF\n$BB chmod +x /var/tmp/probe.sh\n$BB cat /var/tmp/probe.sh\necho\necho \"== B1. busybox udhcpc 探测（-n -t 3 -T 3：最多 9 秒就退）==\"\n$BB udhcpc -f -q -n -t 3 -T 3 -i lan0 -s /var/tmp/probe.sh -p /var/tmp/p.pid > /var/tmp/u1.log 2>&1\necho \"rc=$?\"\n$BB tail -20 /var/tmp/u1.log\necho\necho \"== B2. 原厂 /sbin/udhcpc 0.9.7 探测（放后台跑 12 秒，避免它拿到租约后常驻把工单拖死）==\"\n/sbin/udhcpc -f -n -t 3 -i lan0 -s /var/tmp/probe.sh -p /var/tmp/p2.pid > /var/tmp/u2.log 2>&1 &\nP2=$!\n$BB sleep 12\nif $BB kill -0 $P2 2>/dev/null; then\n    echo \"verdict=还活着（12 秒没被杀）-> 平台秒杀这条不成立\"\n    $BB kill $P2 2>/dev/null\nelse\n    echo \"verdict=自己退出了（拿到租约或放弃重试，看下面日志）\"\nfi\n$BB tail -20 /var/tmp/u2.log\necho\necho \"== B3. 是被杀还是正常退出（OOM / Killed）==\"\n$BB dmesg 2>/dev/null | $BB grep -iE \"oom|out of memory|killed process\" | $BB tail -8 || true\n$BB dmesg 2>/dev/null | $BB tail -5\necho\necho \"== B4. 回调被调用过吗（=拿到 OFFER/ACK 了吗）==\"\n$BB cat /var/tmp/probe.log 2>/dev/null || echo \"(没有回调：要么没拿到租约，要么进程被杀)\"\necho\necho \"== B5. 事后确认设备状态没变 ==\"\n$BB ifconfig lan0 2>/dev/null | $BB grep -E \"inet addr\"\n$BB cat /var/tmp/ethmode 2>/dev/null\n"
+  }
+ ]
+}
