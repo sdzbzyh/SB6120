@@ -1,0 +1,13 @@
+{
+ "id": "0109",
+ "note": "r95 上机核验（全程只读）：1) 现在跑的是 r94 还是 r95（sbflash 的 md5/大小、/etc/versions、ACTIMAGE）；2) 网页与 api 指纹应仍是 c38a887b…/c712529d…（r95 没动页面）；3) `flash.log` 里 `erased` 有没有几十行 —— 这是进度条修好的**真机证据**（r94 时整段擦除只会有 1 行）；4) `flashstat` 只读查询；5) 顺手读 0108 那个 6 小时采样器的进度。**刷完 r95 再跑**；如果还没刷，1) 会显示 r94 的 c60c1900…，其余步骤照样能跑。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "版本 / 指纹 / 刷写日志 / flashstat / 长跑采样",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. 现在跑的是哪一版 ==\"\n$BB cat /etc/versions\necho \"  sbflash 大小: $($BB ls -l /usr/sbin/sbflash | $BB awk '{print $5}')\"\necho \"  sbflash md5 : $($BB md5sum /usr/sbin/sbflash | cut -d' ' -f1)\"\necho \"  （r95 = f0f0076e88b8a1b46b310bd7d1aa094b / 28780 B ；r94 = c60c19007bd0773fbae1ebaf10e62678 / 28604 B）\"\nprintf 'GET /cgi-bin/api?cmd=status HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n' | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r' | $BB grep -aE 'VERSION|ACTIMAGE|slot' | $BB head -8\necho\necho \"== 2. 网页指纹（r95 应与 r94 完全相同）==\"\n$BB md5sum /www/index.html /www/cgi-bin/api\necho \"  期望 c38a887b917570e213b3ade00bfaad58 / c712529ddf97d5ecc12c78673cf88bf1\"\necho\necho \"== 3. 刷写日志 flash.log（真刷过 r95 才会出现几十行 erased）==\"\n$BB ls -l /var/tmp/flash.log 2>/dev/null || echo \"  （没有 flash.log：这次开机没写过）\"\necho \"  erased 行: $($BB grep -ac '^erased ' /var/tmp/flash.log 2>/dev/null)\"\necho \"  wrote  行: $($BB grep -ac '^wrote '  /var/tmp/flash.log 2>/dev/null)\"\necho \"  前 3 行:\"; $BB head -3 /var/tmp/flash.log 2>/dev/null\necho \"  末 3 行:\"; $BB tail -3 /var/tmp/flash.log 2>/dev/null\necho\necho \"== 4. flashstat（只读查询，POST 才放行）==\"\nprintf 'POST /cgi-bin/api?cmd=flashstat HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\nContent-Length: 0\\r\\n\\r\\n' | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r' | $BB tail -12\necho\necho \"== 5. 6 小时长跑采样器（0108）==\"\n$BB ps | $BB grep -a longrun | $BB grep -v grep || echo \"  采样进程已结束（12 条跑完或被杀）\"\n$BB ls -l /var/tmp/longrun.log 2>/dev/null\necho \"  行数: $($BB wc -l < /var/tmp/longrun.log 2>/dev/null)\"\necho \"  头 2 行:\"; $BB head -2 /var/tmp/longrun.log 2>/dev/null\necho \"  末 2 行:\"; $BB tail -2 /var/tmp/longrun.log 2>/dev/null\necho\necho \"== 6. 运行时长 ==\"\n$BB cat /proc/uptime\necho \"__DONE__\"\n"
+  }
+ ]
+}
