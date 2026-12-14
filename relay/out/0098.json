@@ -1,0 +1,16 @@
+{
+    "id":  "0098",
+    "note":  "补 0097 没跑成的那条（busybox wget 不认 --post-data）：改用 nc 手工发 HTTP/1.0 POST 打 api。**flashbg 只在 /var/tmp/upload.bin 为空时才试**（同一段脚本里先判后调），为空时后端会在启动 sbflash 之前就返回 error=没有上传的镜像，不会碰 flash。flashstat 是纯读。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-14T15:11:14",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  0.4,
+                      "out":  "$ BB=/bin/busybox-musl\nH=\"Host: 192.168.3.200\"\nreq() {   # $1 = 查询串；用 nc 走 HTTP/1.0 POST，同源闸要 POST + Host\n    printf \u0027POST /cgi-bin/api?%s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\nContent-Length: 0\\r\\n\\r\\n\u0027 \"$1\" \\\n      | $BB nc 127.0.0.1 80 2\u003e/dev/null\n}\necho \"== 1. 安全前提：/var/tmp/upload.bin 必须为空/不存在 ==\"\nif [ -s /var/tmp/upload.bin ]; then\n    echo \"  !! 存在非空镜像（$($BB stat -c %s /var/tmp/upload.bin) B）-\u003e **不做** flashbg 探测，只看 flashstat\"\n    GUARD=0\nelse\n    echo \"  ok：没有上传镜像，可以安全地试 flashbg 的拒绝逻辑\"\n    GUARD=1\nfi\necho\necho \"== 2. cmd=flashstat（只读；r93 上预期 state=fail，r94 起才是 idle）==\"\nreq \"cmd=flashstat\" | $BB sed -n \u0027/^$/,$p\u0027 | $BB tail -8\necho\necho \"== 3. cmd=flashbg\u0026slot=1（没有镜像时必须 ok=0，且不启动 sbflash）==\"\nif [ \"$GUARD\" = \"1\" ]; then\n    req \"cmd=flashbg\u0026slot=1\" | $BB sed -n \u0027/^$/,$p\u0027 | $BB tail -4\n    echo \"--- 事后确认没有任何写入进程/文件 ---\"\n    $BB ps | $BB grep -E \u0027sbflash|flash\\.log\u0027 | $BB grep -v grep || echo \"  没有 sbflash 在跑\"\n    $BB ls -l /var/tmp/flash.log /var/tmp/flash.pid 2\u003e\u00261\nelse\n    echo \"  跳过（有镜像，避免真的开始写入）\"\nfi\n----\n== 1. 安全前提：/var/tmp/upload.bin 必须为空/不存在 ==\n  ok：没有上传镜像，可以安全地试 flashbg 的拒绝逻辑\n\n== 2. cmd=flashstat（只读；r93 上预期 state=fail，r94 起才是 idle）==\n\n== 3. cmd=flashbg\u0026slot=1（没有镜像时必须 ok=0，且不启动 sbflash）==\n--- 事后确认没有任何写入进程/文件 ---\n  没有 sbflash 在跑\nls: /var/tmp/flash.log: No such file or directory\nls: /var/tmp/flash.pid: No such file or directory\n----\nexit=0\n"
+                  }
+              ]
+}
