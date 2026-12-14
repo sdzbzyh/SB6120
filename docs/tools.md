@@ -347,7 +347,8 @@ total=3298293
 status=valid
 ```
 
-`write` 的每一步都会往 stdout 打一行（`erased N` / `wrote N` / `verify=ok`），
+`write` 会往 stdout 打进度：`erased N`（设备版每擦一块一行，r95 起；`device/src/sbflash.c`
+这个宿主版一直是逐块） / `wrote N`（每 128 KB） / `verify=ok`，
 所以网页那边能把进度留在日志里。**它不会自己改 `ACTIMAGE`**，切换由上层脚本/CGI 决定。
 
 编译（设备端静态链接）：

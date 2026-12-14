@@ -764,6 +764,14 @@ static int do_write(int n, const char *path)
             oputs("MEMERASE failed at "); oputdec((u32)done); oputs("\n"); oflush();
             sys_close(fd); sys_close(sfd); return 1;
         }
+        /* r95：每擦完一个块就报一次累计进度。网页的进度条靠这一行（页面的 api
+         * 只取最后一条 `erased N`）。以前只有整段擦完才打一行，于是擦除那几十秒
+         * 页面一直停在“校验镜像头…”3%，最后一下跳到完成 —— 见 docs §86。 */
+        {
+            long shown = done + (long)info.erasesize;
+            if (shown > size) shown = size;          /* 别报超过镜像大小的数，日志才单调 */
+            oputs("erased "); oputdec((u32)shown); oputs("\n"); oflush();
+        }
     }
     oputs("erased "); oputdec((u32)size); oputs("\n");
 
@@ -783,6 +791,8 @@ static int do_write(int n, const char *path)
             off += w;
         }
         done += r;
+        /* r95：每写完一块（buf = 128 KB）报一次累计进度，理由同上 */
+        oputs("wrote "); oputdec((u32)done); oputs("\n"); oflush();
     }
     oputs("wrote "); oputdec((u32)done); oputs("\n");
     oflush();
