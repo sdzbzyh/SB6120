@@ -1,0 +1,23 @@
+{
+    "id":  "0094",
+    "note":  "full 的对照测量（r92-full 刷进槽 1 之后跑）。目的：用与 0092/0093 完全相同的口径，量出 full 的 ①私有页合计 ②MemFree 稳态 ③factd / upstream_manager 到底几个。这样就能把\u0027lite 到底省不省\u0027这条用同口径数据钉死；顺便看 factd 在 full 上到底跑不跑（若不跑，说明它缺席跟我们改的东西无关）。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-14T12:33:40",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  8.1,
+                      "out":  "$ BB=/bin/busybox-musl\necho \"== A. 身份 ==\"\necho \"  VERSION: $($BB sed -n \u00272p\u0027 /etc/versions 2\u003e/dev/null)\"\necho \"  ACTIMAGE: $(/usr/sbin/ubootenv get ACTIMAGE 2\u003e/dev/null)\"\necho \"  标记文件: $([ -f /etc/sb6120-lite ] \u0026\u0026 echo 有 || echo 无=full)\"\necho \"  uptime: $($BB cut -d\u0027 \u0027 -f1 /proc/uptime 2\u003e/dev/null)\"\necho\necho \"== B. 数进程（一律用完整路径，别用 stat 里那个 15 字符的短名）==\"\nfor p in /usr/sbin/factd /usr/sbin/upstream_manager /usr/sbin/downstream_manager /usr/sbin/docsis_mac_manager /usr/sbin/dispatcher /usr/sbin/docsis_mac_driver /usr/sbin/eventmgr_cm /usr/sbin/snmp_agent_cm /usr/sbin/qos_dsx_sm /usr/sbin/bpi_auth /usr/sbin/bpi_tek /usr/sbin/bpi_sa_map /usr/sbin/fdcs /usr/sbin/fcsd; do\n    echo \"  $(basename $p) = $($BB ps 2\u003e/dev/null | $BB grep \"$p\" | $BB grep -vc grep)\"\ndone\necho\necho \"== C. 私有页排行（名字从 cmdline 取，完整路径）==\"\nfor d in /proc/[0-9]*; do\n    c=$($BB tr \u0027\\0\u0027 \u0027 \u0027 \u003c \"$d/cmdline\" 2\u003e/dev/null | $BB cut -d\u0027 \u0027 -f1)\n    [ -n \"$c\" ] || continue\n    pr=$($BB awk \u0027/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}\u0027 \"$d/smaps\" 2\u003e/dev/null)\n    [ -n \"$pr\" ] \u0026\u0026 [ \"$pr\" != \"0\" ] \u0026\u0026 echo \"$pr $c\"\ndone | $BB sort -rn | $BB head -14\necho\necho \"== D. 私有页合计 ==\"\ntot=0\nfor d in /proc/[0-9]*; do\n    pr=$($BB awk \u0027/Private_Clean:|Private_Dirty:/{s+=$2} END{print s+0}\u0027 \"$d/smaps\" 2\u003e/dev/null)\n    [ -n \"$pr\" ] \u0026\u0026 tot=$((tot+pr))\ndone\necho \"  合计 $tot KB\"\necho\necho \"== E. 内存 ==\"\n$BB head -6 /proc/meminfo\n$BB free 2\u003e/dev/null | $BB head -3\n----\n== A. 身份 ==\n  VERSION: VERSION=1.0.6.15-r92-bball\n  ACTIMAGE: 1\n  标记文件: 无=full\n  uptime: 62.23\n\n== B. 数进程（一律用完整路径，别用 stat 里那个 15 字符的短名）==\n  factd = 0\n  upstream_manager = 1\n  downstream_manager = 4\n  docsis_mac_manager = 1\n  dispatcher = 1\n  docsis_mac_driver = 1\n  eventmgr_cm = 1\n  snmp_agent_cm = 1\n  qos_dsx_sm = 1\n  bpi_auth = 1\n  bpi_tek = 1\n  bpi_sa_map = 1\n  fdcs = 0\n  fcsd = 0\n\n== C. 私有页排行（名字从 cmdline 取，完整路径）==\nsh: can\u0027t open /proc/1787/cmdline: no such file\n952 /usr/sbin/snmp_agent_cm\n728 /usr/sbin/dispatcher\n556 /usr/sbin/docsis_mac_driver\n504 /usr/sbin/docsis_mac_manager\n428 /usr/sbin/ledd\n360 /usr/sbin/bpi_auth\n316 /usr/sbin/mlx\n304 /usr/sbin/qos_dsx_sm\n268 /usr/sbin/downstream_manager\n268 /usr/sbin/bpi_tek\n264 /usr/sbin/upstream_manager\n264 /usr/sbin/hal_tuner_mgr\n256 /usr/sbin/downstream_manager\n256 /usr/sbin/downstream_manager\n\n== D. 私有页合计 ==\n  合计 7992 KB\n\n== E. 内存 ==\nMemTotal:        30104 kB\nMemFree:          1908 kB\nBuffers:          1340 kB\nCached:           6380 kB\nSwapCached:          0 kB\nActive:          12032 kB\n              total        used        free      shared  buff/cache   available\nMem:          30104       20492        1892           0        7720           0\n-/+ buffers/cache:        20492        9612\n----\nexit=0\n"
+                  },
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  41.1,
+                      "out":  "$ BB=/bin/busybox-musl\n$BB sleep 40\necho \"== F. 静置 40 秒后的内存（同一台机器等一会儿再看，看波动有多大）==\"\n$BB head -6 /proc/meminfo\necho\necho \"== G. 网络 / 网页 ==\"\n$BB ifconfig lan0 2\u003e/dev/null | $BB grep -E \"inet addr|packets\"\necho \"  首页字节: $($BB wget -qO- http://127.0.0.1/ 2\u003e/dev/null | $BB wc -c)\"\necho \"  --- health 的版本/内存两行 ---\"\n$BB wget -qO- http://127.0.0.1/cgi-bin/health 2\u003e/dev/null | $BB grep -E \"^版本|^内存\"\n----\n== F. 静置 40 秒后的内存（同一台机器等一会儿再看，看波动有多大）==\nMemTotal:        30104 kB\nMemFree:          1756 kB\nBuffers:          1420 kB\nCached:           6520 kB\nSwapCached:          0 kB\nActive:          12400 kB\n\n== G. 网络 / 网页 ==\n          inet addr:192.168.3.200  Bcast:192.168.3.255  Mask:255.255.255.0\n          RX packets:418 errors:0 dropped:0 overruns:0 frame:0\n          TX packets:344 errors:0 dropped:0 overruns:0 carrier:0\n  首页字节: 41112\n  --- health 的版本/内存两行 ---\n版本|ok|full（原厂 DOCSIS 功能全开）\n内存|ok|MemFree=1340 kB\n----\nexit=0\n"
+                  }
+              ]
+}
