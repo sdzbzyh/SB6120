@@ -1,0 +1,13 @@
+{
+ "id": "0100",
+ "note": "收尾 0099 的两处疑问（只读）：① rcS 的 md5 与仓库那份是否一致、/proc/204|239 的 cmdline/fd/wchan/启动时刻（解释那个 sleep 60 到底是谁）② /var/log/scanstop.log 的 mtime 是 15:17，看它是不是又跑了一次。顺带 df、dmesg 告警扫描。不改任何东西。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "rcS 真相 + scanstop + df + dmesg",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. 设备上的 rcS 与仓库里的那份是否一致 ==\"\n$BB md5sum /etc/init.d/rcS\necho \"  仓库里 r93 的 rcS md5（下面这行由 PC 侧对比）: 见 relay 备注\"\necho \"  rcS 里的 sleep 值: $($BB grep -a 'sleep ' /etc/init.d/rcS | $BB tr '\\n' ';')\"\necho\necho \"== 2. pid 204 / 239 到底是什么 ==\"\nfor p in 204 239; do\n    if [ -d /proc/$p ]; then\n        echo \"--- pid $p ---\"\n        echo \"  cmdline: $($BB tr '\\0' ' ' < /proc/$p/cmdline)\"\n        echo \"  ppid:    $($BB awk '{print $4}' /proc/$p/stat)   启动时刻(开机 tick): $($BB awk '{print $22}' /proc/$p/stat)\"\n        echo \"  wchan:   $($BB cat /proc/$p/wchan 2>/dev/null)\"\n        echo \"  fd:      $($BB ls -l /proc/$p/fd 2>/dev/null | $BB tr '\\n' ';')\"\n        echo \"  environ 里有没有 PATH/脚本名线索: $($BB tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | $BB grep -E '^(PWD|SHLVL|_=)' | $BB tr '\\n' ';')\"\n    else\n        echo \"--- pid $p 不在了 ---\"\n    fi\ndone\necho\necho \"== 3. 所有 rcS 系进程与其子进程 ==\"\n$BB ps | $BB grep -E \"rcS|init.d\" | $BB grep -v grep\necho\necho \"== 4. scanstop 什么时候跑的（mtime 15:17 有点怪）==\"\n$BB ls -l /var/log/scanstop.log\n$BB cat /var/log/scanstop.log\necho\necho \"== 5. nvram / 根文件系统剩余空间 ==\"\n$BB df -h 2>/dev/null\necho\necho \"== 6. 内核里有没有告警 ==\"\n$BB dmesg 2>/dev/null | $BB grep -iE \"warn|error|fail|oom|corrupt\" | $BB tail -10\necho \"--- 末 2 行 dmesg ---\"\n$BB dmesg 2>/dev/null | $BB tail -2\n"
+  }
+ ]
+}

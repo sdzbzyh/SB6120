@@ -419,9 +419,16 @@ block = (b"# ---- SB6120 web console (see device/README.md) ----\n"
          b"( sleep 25; echo 3 > /proc/sys/kernel/printk ) >/dev/null 2>&1 &\n"
          # (b) 串口自愈：真机上 ttyS0 会在两次巡检之间被打回 raw
          #     （lflag 0x8a3b -> 0x8a30），按键不回声、但 shell 仍能收到行。
+         # r94：这段每 5 秒 fork+exec 一次 sbflash，一天 1.7 万次；而 0099 在真机上量到
+         # /var/log/ttyraw.log 从头到尾是 0 字节（mtime 停在开机）—— 也就是说它一次都没
+         # 命中过。节拍放到 30 秒，并给日志加 64 KB 上限（真命中时也不会把 ramfs 吃穿）。
          b"( while :; do\n"
-         b"    sleep 5\n"
+         b"    sleep 30\n"
          b"    /usr/sbin/sbflash tty set 2>&1 | grep -a \"echo=OFF\" >> /var/log/ttyraw.log\n"
+         b"    if [ -s /var/log/ttyraw.log ]; then\n"
+         b"        SZ=`/bin/busybox-musl stat -c %s /var/log/ttyraw.log 2>/dev/null`\n"
+         b"        [ -n \"$SZ\" ] && [ \"$SZ\" -gt 65536 ] && > /var/log/ttyraw.log\n"
+         b"    fi\n"
          b"  done ) >/dev/null 2>&1 &\n"
          # (c) 网页：原厂 ti_webserver 在 rcS 阶段绑 lan0/wan0 必然失败并退出，
          #     必须有 watchdog 在 DSDK 建好桥之后把它拉起来，否则 :80 永远没有。
