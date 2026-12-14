@@ -1,0 +1,13 @@
+{
+ "id": "0102",
+ "note": "只读：① /nvram 只余 44 KB，看看都被什么占着 ② pcd_error_log.txt 是否在踩点增长 ③ 隔 300 秒复核 scanstop.log 的斜率（顺便看 jffs2 余量有没有被 jffs2 GC 吃掉）。不改任何东西。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 420,
+   "note": "nvram 清单 + pcd_error_log + 300 秒斜率",
+   "body": "BB=/bin/busybox-musl\necho \"== 1. /nvram 里都放了什么（唯一可写 flash，只剩 44 KB）==\"\n$BB du -k /nvram 2>/dev/null | $BB sort -k1 -n -r | $BB head -12\necho \"--- 明细 ---\"\n$BB ls -l /nvram /nvram/0 2>/dev/null\necho\necho \"== 2. pcd_error_log.txt 会不会一直长（它在 flash 上）==\"\n$BB ls -l /nvram/pcd_error_log.txt\necho \"  行数: $($BB wc -l < /nvram/pcd_error_log.txt 2>/dev/null)\"\necho \"--- 尾部 5 行 ---\"\n$BB tail -5 /nvram/pcd_error_log.txt\necho\necho \"== 3. 再取一次余量 + scanstop.log 斜率（隔 300 秒）==\"\n$BB df -k /nvram\n$BB ls -l /var/log/scanstop.log\nsleep 300\necho \"--- 300 秒后 ---\"\n$BB df -k /nvram\n$BB ls -l /var/log/scanstop.log\necho \"  （300 秒应长 ~5 行 ≈ 135 B；超过 300 B 说明别的进程也在写）\"\n"
+  }
+ ]
+}
