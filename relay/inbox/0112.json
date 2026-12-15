@@ -1,0 +1,13 @@
+{
+ "id": "0112",
+ "note": "**回退演练 ①：写入前基线**（全程只读）。跑完这一单之后，请在刷写页上传 `firmware/puma5_ubfi-1.0.6.15-r94-bball.bin`（就是槽 2 里现在那份 r94）→ 槽位选 **槽 2**（页面会自己勾好）→ 点「写入」，**盯着绿色进度条**。写完先**别重启**，直接推 0113。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "基线：版本/槽内容/flash.log 不存在/flashstat idle",
+   "body": "BB=/bin/busybox-musl\nget() { printf \"GET %s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n\" \"$1\" | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r'; }\necho \"== 写入前基线（全程只读）==\"\n$BB cat /etc/versions\necho \"  uptime: $($BB cat /proc/uptime)\"\nget \"/cgi-bin/api?cmd=status\" | $BB grep -aE \"^(version|actimage)=\"\necho \"-- slot1:\"; get \"/cgi-bin/api?cmd=check&slot=1\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"-- slot2:\"; get \"/cgi-bin/api?cmd=check&slot=2\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  期望：slot1=0xe61c068b(r95)、slot2=0x6e45f5aa(r94)\"\necho \"  flash.log 存在吗: $($BB ls -l /var/tmp/flash.log 2>/dev/null || echo '不存在（这次开机还没写过）')\"\necho \"-- flashstat:\"; printf 'POST /cgi-bin/api?cmd=flashstat HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\nContent-Length: 0\\r\\n\\r\\n' | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r' | $BB tail -8\necho \"__DONE__\"\n"
+  }
+ ]
+}

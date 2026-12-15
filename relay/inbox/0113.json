@@ -1,0 +1,13 @@
+{
+ "id": "0113",
+ "note": "**回退演练 ②：写入后、重启前**（只读）—— 这是进度条修复的**真机证据**：`erased` 应该接近 57 行、`wrote` 接近 38 行（96 KB 一块），而且单调递增。跑完再重启（页面「系统」页或串口 `reboot`）。两次写入都可用这一单，跑完别重启就再推一次也行。",
+ "steps": [
+  {
+   "via": "post",
+   "path": "/cgi-bin/sh",
+   "timeout": 120,
+   "note": "flash.log 行数/头尾/单调性/flashstat=done/两槽 crc/ACTIMAGE",
+   "body": "BB=/bin/busybox-musl\nget() { printf \"GET %s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n\" \"$1\" | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r'; }\nL=/var/tmp/flash.log\necho \"== 写入后、重启前（全程只读）—— 这次写入的真机证据就在这里 ==\"\necho \"  日志: $($BB stat -c %s $L 2>/dev/null) 字节\"\necho \"  erased 行: $($BB grep -ac '^erased ' $L 2>/dev/null)   （r95 逐块打印 → 期望 ~57；段末还有 1 行）\"\necho \"  wrote  行: $($BB grep -ac '^wrote '  $L 2>/dev/null)   （96 KB 一块 → 期望 ~38；段末还有 1 行）\"\necho\necho \"-- 头 6 行:\"; $BB head -6 $L 2>/dev/null\necho \"-- 末 6 行:\"; $BB tail -6 $L 2>/dev/null\necho\necho \"-- erased 单调性检查（不单调的行会打出来，没有就说明一路涨）:\"\n$BB awk '/^erased /{ if($2+0 < prev) printf \"    非单调: %s -> %s\\n\", prev, $2; prev=$2+0 }' $L 2>/dev/null\necho \"    最后一条 erased: $($BB grep -a '^erased ' $L 2>/dev/null | $BB tail -1)\"\necho \"    最后一条 wrote : $($BB grep -a '^wrote '  $L 2>/dev/null | $BB tail -1)\"\necho\necho \"-- flashstat（应为 done，erased/wrote 满额）:\"\nprintf 'POST /cgi-bin/api?cmd=flashstat HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\nContent-Length: 0\\r\\n\\r\\n' | $BB nc 127.0.0.1 80 2>/dev/null | $BB tr -d '\\r' | $BB tail -10\necho\necho \"-- 写完的槽里到底是什么（crc_payload）+ ACTIMAGE 是否已指过去:\"\nget \"/cgi-bin/api?cmd=status\" | $BB grep -aE \"^(version|actimage)=\"\necho \"  slot1:\"; get \"/cgi-bin/api?cmd=check&slot=1\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  slot2:\"; get \"/cgi-bin/api?cmd=check&slot=2\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  （r85 0x2f2fab58 / r94 0x6e45f5aa / r95 0xe61c068b）\"\necho \"  uptime: $($BB cat /proc/uptime)\"\necho \"__DONE__\"\n"
+  }
+ ]
+}
