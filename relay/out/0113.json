@@ -1,0 +1,16 @@
+{
+    "id":  "0113",
+    "note":  "**回退演练 ②：写入后、重启前**（只读）—— 这是进度条修复的**真机证据**：`erased` 应该接近 57 行、`wrote` 接近 38 行（96 KB 一块），而且单调递增。跑完再重启（页面「系统」页或串口 `reboot`）。两次写入都可用这一单，跑完别重启就再推一次也行。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-15T09:08:44",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  4.2,
+                      "out":  "$ BB=/bin/busybox-musl\nget() { printf \"GET %s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n\" \"$1\" | $BB nc 127.0.0.1 80 2\u003e/dev/null | $BB tr -d \u0027\\r\u0027; }\nL=/var/tmp/flash.log\necho \"== 写入后、重启前（全程只读）—— 这次写入的真机证据就在这里 ==\"\necho \"  日志: $($BB stat -c %s $L 2\u003e/dev/null) 字节\"\necho \"  erased 行: $($BB grep -ac \u0027^erased \u0027 $L 2\u003e/dev/null)   （r95 逐块打印 → 期望 ~57；段末还有 1 行）\"\necho \"  wrote  行: $($BB grep -ac \u0027^wrote \u0027  $L 2\u003e/dev/null)   （96 KB 一块 → 期望 ~38；段末还有 1 行）\"\necho\necho \"-- 头 6 行:\"; $BB head -6 $L 2\u003e/dev/null\necho \"-- 末 6 行:\"; $BB tail -6 $L 2\u003e/dev/null\necho\necho \"-- erased 单调性检查（不单调的行会打出来，没有就说明一路涨）:\"\n$BB awk \u0027/^erased /{ if($2+0 \u003c prev) printf \"    非单调: %s -\u003e %s\\n\", prev, $2; prev=$2+0 }\u0027 $L 2\u003e/dev/null\necho \"    最后一条 erased: $($BB grep -a \u0027^erased \u0027 $L 2\u003e/dev/null | $BB tail -1)\"\necho \"    最后一条 wrote : $($BB grep -a \u0027^wrote \u0027  $L 2\u003e/dev/null | $BB tail -1)\"\necho\necho \"-- flashstat（应为 done，erased/wrote 满额）:\"\nprintf \u0027POST /cgi-bin/api?cmd=flashstat HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\nContent-Length: 0\\r\\n\\r\\n\u0027 | $BB nc 127.0.0.1 80 2\u003e/dev/null | $BB tr -d \u0027\\r\u0027 | $BB tail -10\necho\necho \"-- 写完的槽里到底是什么（crc_payload）+ ACTIMAGE 是否已指过去:\"\nget \"/cgi-bin/api?cmd=status\" | $BB grep -aE \"^(version|actimage)=\"\necho \"  slot1:\"; get \"/cgi-bin/api?cmd=check\u0026slot=1\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  slot2:\"; get \"/cgi-bin/api?cmd=check\u0026slot=2\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  （r85 0x2f2fab58 / r94 0x6e45f5aa / r95 0xe61c068b）\"\necho \"  uptime: $($BB cat /proc/uptime)\"\necho \"__DONE__\"\n----\n== 写入后、重启前（全程只读）—— 这次写入的真机证据就在这里 ==\n  日志: 448 字节\n  erased 行: 1   （r95 逐块打印 → 期望 ~57；段末还有 1 行）\n  wrote  行: 1   （96 KB 一块 → 期望 ~38；段末还有 1 行）\n\n-- 头 6 行:\nContent-Type: text/plain\r\nCache-Control: no-store\r\n\r\nscript=Boot Script File\nscript_bytes=7208\nmulti=Multi Image File\n-- 末 6 行:\nwrote 3726336\nverify=ok\nstatus=written\nenv: ACTIMAGE set (replaced)\nstatus=ok\nok=1\n\n-- erased 单调性检查（不单调的行会打出来，没有就说明一路涨）:\n    最后一条 erased: erased 3726336\n    最后一条 wrote : wrote 3726336\n\n-- flashstat（应为 done，erased/wrote 满额）:\nContent-Type: text/plain; charset=utf-8\nCache-Control: no-store\n\nstate=done\nphase=done\nslot=1\ntotal=3726336\nerased=3726336\nwrote=3726336\nelapsed=322\n\n-- 写完的槽里到底是什么（crc_payload）+ ACTIMAGE 是否已指过去:\nversion=1.0.6.15-r94-bball\nactimage=1\n  slot1:\ncrc_payload=0xe61c068b dcrc=0xe61c068b\nstatus=valid\n  slot2:\ncrc_payload=0x6e45f5aa dcrc=0x6e45f5aa\nstatus=valid\n  （r85 0x2f2fab58 / r94 0x6e45f5aa / r95 0xe61c068b）\n  uptime: 558.40 441.34\n__DONE__\n----\nexit=0\n"
+                  }
+              ]
+}
