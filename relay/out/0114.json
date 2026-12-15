@@ -1,0 +1,16 @@
+{
+    "id":  "0114",
+    "note":  "**回退演练 ③：重启后**（只读）。切到槽 2 的 r94 之后，这一单应看到 `VERSION=1.0.6.15-r94-bball`、`actimage=2`、slot2 的 `crc_payload=0x6e45f5aa`；`flash.log` 应该又不见了（ramfs）。确认能起 r94 = **回退成功**。之后再把 r95 写回槽 1（页面会自动勾槽 1），写完先推 0113、再重启、再推一次 0114 收尾。",
+    "host":  "192.168.3.200",
+    "http":  "192.168.3.200:80",
+    "at":  "2026-12-15T09:00:20",
+    "steps":  [
+                  {
+                      "via":  "post",
+                      "cmd":  null,
+                      "rc":  0,
+                      "sec":  4,
+                      "out":  "$ BB=/bin/busybox-musl\nget() { printf \"GET %s HTTP/1.0\\r\\nHost: 192.168.3.200\\r\\n\\r\\n\" \"$1\" | $BB nc 127.0.0.1 80 2\u003e/dev/null | $BB tr -d \u0027\\r\u0027; }\necho \"== 重启后（只读）==\"\n$BB cat /etc/versions\necho \"  uptime: $($BB cat /proc/uptime)   （小数字=刚起来）\"\nget \"/cgi-bin/api?cmd=status\" | $BB grep -aE \"^(version|actimage|ip)=\"\necho \"  slot1:\"; get \"/cgi-bin/api?cmd=check\u0026slot=1\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  slot2:\"; get \"/cgi-bin/api?cmd=check\u0026slot=2\" | $BB grep -aE \"^(crc_payload|status)\"\necho \"  （此时 EXPECT：版本=被切过去的那个槽里的版本，actimage 指向它）\"\necho\necho \"  flash.log 还在吗: $($BB ls -l /var/tmp/flash.log 2\u003e/dev/null || echo \u0027不在 —— 重启把 ramfs 清了，符合预期\u0027)\"\necho \"  rcS: $($BB md5sum /etc/init.d/rcS | cut -d\u0027 \u0027 -f1)\"\necho \"  sbflash: $($BB stat -c %s /usr/sbin/sbflash) 字节 / $($BB md5sum /usr/sbin/sbflash | cut -d\u0027 \u0027 -f1)\"\necho \"  scanstop: $($BB wc -c \u003c /var/log/scanstop.log) 字节 / $($BB grep -ac keep-halt /var/log/scanstop.log) 行\"\necho \"  pcdlog: $($BB wc -c \u003c /nvram/pcd_error_log.txt) 字节\"\nget \"/cgi-bin/health\" | $BB tr -d \u0027\\r\u0027 | $BB sed \u00271,/^$/d\u0027 \u003e /var/tmp/hb.txt\necho \"  体检正文: $($BB wc -l \u003c /var/tmp/hb.txt) 行，非 ok 的:\"\n$BB grep -av \u0027|ok|\u0027 /var/tmp/hb.txt | $BB sed \u0027s/^/    /\u0027\necho \"__DONE__\"\n----\n== 重启后（只读）==\nIMAGE_NAME=sb6120-1_0_6_15-r94-bball.img\nVERSION=1.0.6.15-r94-bball\nFSSTAMP=20140306152638\n  uptime: 49.81 28.60   （小数字=刚起来）\nversion=1.0.6.15-r94-bball\nip=192.168.100.1\nactimage=2\n  slot1:\ncrc_payload=0xe61c068b dcrc=0xe61c068b\nstatus=valid\n  slot2:\ncrc_payload=0x6e45f5aa dcrc=0x6e45f5aa\nstatus=valid\n  （此时 EXPECT：版本=被切过去的那个槽里的版本，actimage 指向它）\n\n  flash.log 还在吗: 不在 —— 重启把 ramfs 清了，符合预期\n  rcS: 00b8e876cb78e0097be91fac088b99d3\n  sbflash: 28604 字节 / c60c19007bd0773fbae1ebaf10e62678\n  scanstop: 39 字节 / 1 行\n  pcdlog: 3898 字节\n  体检正文: 21 行，非 ok 的:\n    系统时间|warn|现在是 Thu Jan  1 08:00:53 HKT 1970（没有 RTC，等 NTP 或手动 settime）\n__DONE__\n----\nexit=0\n"
+                  }
+              ]
+}
